@@ -39,6 +39,7 @@ import { openSavePanel } from './savefile.js';
 
 const SAVE_KEY = 'shadowkeep.save.v1';
 const POOL_DEPTH = 8;          // px of water in a swamp pool (the hollow it lies in is 16 deep: the water stays below the ground's edge, whatever its waves do)
+const FEET = 138, FEET_DOWN = 88;          // where the hero's feet sit, in pixels from the top of the 216 px screen: usually, and on his way down a descent (see Game.lookAhead)
 const CHASE_DELAY = 140 + 180;          // steps (60 a second) from the Bell Tower's flames igniting to their first step upward: 140 to get moving, plus 3 seconds
 const DOOR_CLEAR = 200;          // px: no enemy starts within this distance of a door you have just come through (about half a screen)
 const FLYERS = new Set(['bat', 'ghost', 'wraith', 'fireskull', 'wyrm', 'frostwyrm', 'emberwyrm', 'tome', 'grimoire']);
@@ -815,13 +816,25 @@ export class Game {
     ctx.fillStyle = 'rgba(2,1,6,0.72)'; ctx.fillRect(0, 0, W, H); drawText(ctx, 'GATHERING THE DEAD...', W / 2, H / 2 - 12, { align: 'center', color: '#e8b84a', scale: 1.4 });
     ctx.fillStyle = '#1a1020'; ctx.fillRect(W / 2 - 60, H / 2 + 6, 120, 5); ctx.fillStyle = '#e6a23a'; ctx.fillRect(W / 2 - 60, H / 2 + 6, Math.round(120 * Math.min(1, this.worldFrac || 0)), 5);
   }
-  snapCamera() { const p = this.player, r = this.room; this.camera.x = this.camTargetX(p, r); this.camera.y = this.camTargetY(p, r); }
+  snapCamera() { const p = this.player, r = this.room; this.lookDown = p.y < r.ph * 0.6; this.lookMark = p.y; this.camFeet = this.lookDown ? FEET_DOWN : FEET; this.camera.x = this.camTargetX(p, r); this.camera.y = this.camTargetY(p, r); }
+  // LOOKING DOWN A DESCENT (def.descent: the shafts).  Everywhere else the hero's feet sit FEET pixels from the top of the screen, which shows only five tiles under him - not even the next ledge down.  In a
+  // descent, while he is on his way down they sit at FEET_DOWN instead (eight tiles in view below), and a fall pulls the view ahead of him.  Climb back up a few tiles and it returns to the usual place.
+  lookAhead(p, r) {
+    if (!r.descent) { this.camFeet = FEET; return; }
+    if (p.vy > 4.5) { this.lookDown = true; this.lookMark = p.y; }          // (a long fall: look where it goes)
+    else if (p.onGround) {
+      if (this.lookDown) { if (p.y > this.lookMark) this.lookMark = p.y; else if (p.y < this.lookMark - 56) { this.lookDown = false; this.lookMark = p.y; } }
+      else if (p.y < this.lookMark) this.lookMark = p.y; else if (p.y > this.lookMark + 40) { this.lookDown = true; this.lookMark = p.y; }
+    }
+    this.camFeet += ((this.lookDown ? FEET_DOWN : FEET) - this.camFeet) * 0.045;
+  }
   camTargetX(p, r) { return r.pw <= W ? (r.pw - W) / 2 : clamp(p.x + p.dir * 18 - W / 2, 0, r.pw - W); }
-  camTargetY(p, r) { const foot = r.camFloor && p.y < r.camFloor - 24 ? r.camFloor : r.ph; return r.ph <= H ? (r.ph - H) / 2 : clamp(p.y - 30 - H / 2, 0, foot - H); }          // (camFloor: a room with a hollow under its floor shows no more depth than usual until the hero goes down into it)          // (the hero stands about two thirds of the way down the picture, as everywhere: on the bridge too, where the river still shows below him)
+  camTargetY(p, r) { const foot = r.camFloor && p.y < r.camFloor - 24 ? r.camFloor : r.ph, lead = r.descent ? Math.max(0, p.vy || 0) * 7 : 0; return r.ph <= H ? (r.ph - H) / 2 : clamp(p.y - (this.camFeet || FEET) + lead, 0, foot - H); }          // (camFloor: a room with a hollow under its floor shows no more depth than usual until the hero goes down into it)          // (the hero stands about two thirds of the way down the picture, as everywhere: on the bridge too, where the river still shows below him)
   updateCamera() {
     const p = this.player, r = this.room, c = this.camera, gz = this.gaze;
     this.fx.rainCount = 0.52; this.fx.rainK = r && r.id === 'v0' && p ? Math.max(0, Math.min(1, 1 - (p.x - r.pw * 0.38) / (r.pw * 0.5 - 24))) : 1;          // (the rain on the hill thins out as he walks towards the way down to Prague, and is gone by the time he reaches it)
     if (gz && gz.t < gz.pan + 62) { const tx = r.pw <= W ? (r.pw - W) / 2 : clamp(gz.x - W / 2, 0, r.pw - W), ty = r.ph <= H ? (r.ph - H) / 2 : clamp(gz.y - H / 2, 0, r.ph - H); c.x += (tx - c.x) * 0.12; c.y += (ty - c.y) * 0.12; return; }          // (a lever thrown: the camera looks at the gate it opens)
+    this.lookAhead(p, r);
     c.x += (this.camTargetX(p, r) - c.x) * 0.1; c.y += (this.camTargetY(p, r) - c.y) * 0.12;
   }
 

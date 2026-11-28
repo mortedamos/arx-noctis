@@ -33,7 +33,9 @@ ArxNWorks
 Arx Noctis is the work of one director, and AI tools were part of the process that enabled its creation.
 
 The music was made with Suno for this game. suno.com/@abstractchord957
+
 The fifteen portraits on the castle walls were made by ArxNWorks with Google Gemini and heavily edited for use in this project. 
+
 The game's code was written with the help of an AI assistant (Claude, by Anthropic), directed and edited by the project owner.
 
 ---

@@ -56,11 +56,13 @@ function inSpikes(room, e) {
   for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) if (room.get(tx, ty) === TILE.SPIKE) { const sy = ty * T + 6; if (by + e.h > sy && bx + e.w > tx * T + 1 && bx < tx * T + T - 1) return true; }
   return false;
 }
-// o: x,y (feet), dir, scale (air speed as a fraction of RUN), vx0, jump, hold (steps jump is held), dj (step of double jump), dash (step of air dash), drop
+// o: x,y (feet), dir, scale (air speed as a fraction of RUN), vx0, jump, hold (steps jump is held), dj (step of double jump), dash (step of air dash), drop, turn (step at which he steers anew) and turnTo (which way then: -1 back, 0 let go)
 export function simulate(room, o) {
   const e = { x: o.x, y: o.y, w: PW, h: PH, vx: o.vx0 || 0, vy: o.jump ? JUMP : 0, dropThrough: o.drop ? 10 : 0, onGround: false, hitX: 0, hitCeil: false };
-  let dashT = 0, canDouble = true, dashed = false; const target = (o.dir || 0) * RUN * (o.scale === undefined ? 1 : o.scale);
+  let dashT = 0, canDouble = true, dashed = false, target = (o.dir || 0) * RUN * (o.scale === undefined ? 1 : o.scale);
+  const turn = o.turn === undefined ? -1 : o.turn, trace = o.trace || null;          // (read once: this loop runs millions of times while a castle is made)
   for (let step = 0; step < 240; step++) {
+    if (step === turn) target = (o.turnTo || 0) * (o.dir || 0) * RUN;
     if (o.jump && step >= (o.hold === undefined ? 1e9 : o.hold) && e.vy < -2.4 && !dashT) e.vy = -2.4;          // short hop
     if (step === o.dj && canDouble) { e.vy = DJUMP; canDouble = false; }
     if (step === o.dash && !dashed && o.dir) { dashT = DASH_T; dashed = true; }
@@ -70,6 +72,7 @@ export function simulate(room, o) {
       e.vy = Math.min(e.vy + GRAV, MAXFALL);
     }
     moveX(e, room); moveY(e, room); if (e.dropThrough > 0) e.dropThrough--;
+    if (trace) trace.push([e.x, e.y]);
     if (e.onGround && (step > 0 || !o.jump)) return { x: e.x, y: e.y, step };
     if (e.y > room.ph + 40 || inSpikes(room, e)) return null;
   }
@@ -146,6 +149,31 @@ export function reach(room, S, starts, abilities) {
   const abil = new Set(abilities), akey = [...abil].sort().join(','), seen = new Set(starts), q = [...starts];
   while (q.length) { const sid = q.pop(); for (const n of expand(room, S, S.list[sid], abil, akey)) if (!seen.has(n)) { seen.add(n); q.push(n); } }
   return seen;
+}
+
+// THE DEEPEST SINGLE FALL.  reach() only needs to find ONE way from ledge to ledge; this asks the opposite question of an open shaft: from anywhere the hero can get to, how far down can ONE leap take him?
+// He tries to cheat: walks or jumps off, drops through planks, double jumps late, lets go of the stick or turns back in mid-air to slip in under a ledge.  -> { rows, from: [tx, ty], to: [tx, ty] }
+export function deepestFall(def0, abilities, stopAt = 1e9) {
+  const def = openGates(def0), meta = def.meta || {}, room = roomOf(def), S = surfaces(room), abil = abilities || meta.abilities || [], dj = abil.includes('djump');
+  const startP = meta.start || (meta.entry && (meta.entry.L || meta.entry.R)); let best = { rows: 0 };
+  const start = startP ? S.id[startP.gy * def.w + startP.tx] : -1; if (start < 0) return best;
+  const turns = [[undefined, 0], [6, -1], [14, -1], [24, -1], [14, 0], [36, -1]], djs = dj ? [undefined, 8, 22, 36, 56] : [undefined];
+  for (const sid of reach(room, S, [start], abil)) {
+    const sf = S.list[sid], L = sf.x0 * T, R = (sf.x1 + 1) * T, y = sf.ty * T;
+    if (stopAt < 1e9 && def.h - sf.ty <= stopAt) continue;          // (too near the foot of the room for any leap from here to be too far)
+    const fall = o => {
+      const r = simulate(room, o); if (!r) return; const rows = Math.round(r.y / T) - sf.ty;
+      if (rows > best.rows) best = { rows, from: [Math.floor(o.x / T), sf.ty], to: [Math.floor(r.x / T), Math.round(r.y / T)], o };
+    };
+    const takeoffs = [[L - 7.5, -1, { jump: false }], [R + 7.5, 1, { jump: false }]];          // (walking off either end)
+    for (const px of new Set([L + 8, (L + R) / 2, R - 8])) for (const dir of [-1, 1]) takeoffs.push([px, dir, { jump: true }]);
+    if (sf.planks.length) for (const px of plankPoints(sf)) for (const dir of [-1, 1]) takeoffs.push([px, dir, { jump: false, drop: true }]);
+    for (const [x, dir, how] of takeoffs) for (const scale of [0.4, 1]) for (const [turn, turnTo] of turns) for (const j of djs) {
+      fall({ x, y: how.drop ? y + 2 : y, dir, scale, vx0: dir * scale * RUN * (how.drop ? 0 : 1), turn, turnTo, dj: j, ...how });
+      if (best.rows > stopAt) return best;          // (the generator only wants to know whether it is too far)
+    }
+  }
+  return best;
 }
 
 // ------------------------------------------------------------------------------------------------ whole-room validation

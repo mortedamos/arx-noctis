@@ -113,9 +113,9 @@ export function dropItem(g, kind, x, y) {
 }
 export function randomDrop(g, x, y, bonus = 0) {
   const r = Math.random();
-  // about three kills in ten leave something (it used to be six in ten), and a coin drop is two coins worth 15 each (it was three worth 10)
-  if (r < 0.08 + bonus) dropItem(g, 'heart', x, y); else if (r < 0.14 + bonus) dropItem(g, 'mana', x, y); else if (r < 0.26 + bonus) dropItem(g, 'coin', x, y); else if (r < 0.275 + bonus) dropItem(g, 'gem', x, y);
-  else if (r < 0.30 + bonus) dropItem(g, 'it_' + randomItemId(), x, y);      // now and then a thrown weapon / bandage
+  // about one kill in four leaves something (it used to be six in ten), and a coin drop is two coins worth 15 each (it was three worth 10).  A heart, the health restore: 4 in 100 (it was 8)
+  if (r < 0.04 + bonus) dropItem(g, 'heart', x, y); else if (r < 0.10 + bonus) dropItem(g, 'mana', x, y); else if (r < 0.22 + bonus) dropItem(g, 'coin', x, y); else if (r < 0.235 + bonus) dropItem(g, 'gem', x, y);
+  else if (r < 0.26 + bonus) dropItem(g, 'it_' + randomItemId(), x, y);      // now and then a thrown weapon / bandage
 }
 
 // ------------------------------------------------------------------------------------------------ statue (breakable: 2-3 hits, but pays out 2-3 times what a candle does - and turns up about 2.5x less often)

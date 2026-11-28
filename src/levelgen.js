@@ -12,11 +12,13 @@ import { ITEMS, ITEM_ORDER } from './itemdata.js';
 const offerOf = (item, o = {}) => ({ item, qty: o.qty || ITEMS[item].pack, price: o.price || ITEMS[item].price, stock: o.stock || 3 });          // what a merchant sells: one pack, for its price, three times at most
 import { TILE } from './world.js';
 import { moverAt } from './movers.js';
-import { validateRoom, checkSpawns, roomOf, surfaces, reach, simulate, simulateChain } from './validate.js';
+import { validateRoom, checkSpawns, roomOf, surfaces, reach, simulate, simulateChain, deepestFall } from './validate.js';
+import { layCavern, MAX_FALL } from './cavern.js';
 import { mulberry32 } from './util.js';
 import { packMap, mapCells } from './maplayout.js';
 
-export const GEN_VERSION = 21;          // (21: past the Mire Mother, the Weeping Falls lead down to a shrine and a waystone (her return door is gone); the mire's upper floors are rebuilt.  20: floor caches under cracked floors; the Cooper's House floor breaks (no lever); a taller Stone Bridge Tower; the Belfry's top leads left to a waystone; the Bellfounder's Cache under the Bell Tower Descent.  19: the Lower Road leads down to the Mire; the Restless Tower is now the Oubliette, going DOWN to the Moonlit Chapel; the Freezing Deep and Black Ice Falls lead down to the Frozen Caverns; the Index and Black Stairs climb to the Library and the Throne; the Pier Falls and Bell Tower Descent are serpentines.  18: the Moonlit Chapel is entered from the Great Hall, by a door at the top of a new tall stair between the Entrance Hall and the Portrait Gallery; the Gate of Arx Noctis has one door.  17: the Cistern is entered from under Karluv Bridge, and the Frozen Caverns lie beyond it)
+export const GEN_VERSION = 22;          // (22: the Lower Road is an OPEN descent - wider, made of caverns, a split way and stepped terraces; see cavern.js)
+//                                        // (21: past the Mire Mother, the Weeping Falls lead down to a shrine and a waystone (her return door is gone); the mire's upper floors are rebuilt.  20: floor caches under cracked floors; the Cooper's House floor breaks (no lever); a taller Stone Bridge Tower; the Belfry's top leads left to a waystone; the Bellfounder's Cache under the Bell Tower Descent.  19: the Lower Road leads down to the Mire; the Restless Tower is now the Oubliette, going DOWN to the Moonlit Chapel; the Freezing Deep and Black Ice Falls lead down to the Frozen Caverns; the Index and Black Stairs climb to the Library and the Throne; the Pier Falls and Bell Tower Descent are serpentines.  18: the Moonlit Chapel is entered from the Great Hall, by a door at the top of a new tall stair between the Entrance Hall and the Portrait Gallery; the Gate of Arx Noctis has one door.  17: the Cistern is entered from under Karluv Bridge, and the Frozen Caverns lie beyond it)
 const MAX_TRY = 60;
 
 // ------------------------------------------------------------------------------------------------ seeded random helpers
@@ -123,7 +125,7 @@ const SPEC = {
   // THE GLACIAL LATTICE: a beam of light through three lenses (a bit set = CLEAR); 1 and 3 clear and 2 frosted split it onto both side crystals.  Lever 1 toggles lens 1 and frosts 2; lever 2 toggles 2 and 3; lever 3
   // clears 1 and toggles 3.  No start needs more than two pulls, so it starts where two are needed (hardest)
   lz: { kind: 'interior', zone: 11, name: 'The Glacial Lattice', parent: 'fb', look: 'puzzle', w: [24, 24], theme: 'ice', ambient: 0.34, tint: [0.0, 0.03, 0.08], empty: true, puzzle: { look: 'lens', foes: ['wraith', 'frostwyrm', 'skeleton'], count: 3, hardest: true, goal: [0, 2], rules: [{ flip: [0], off: [1] }, { flip: [1, 2] }, { on: [0], flip: [2] }], chest: { kind: 'seal', id: 'lz_chest' } } },
-  lr: { kind: 'shaft', zone: 7, name: 'The Lower Road', sideDoor: { to: 'wv' }, w: [28, 32], T: 7, S: 6, G: 6, levels: [12, 12], water: { pools: 4 }, spikes: true, torchEvery: 2, barrels: [1, 2], abilities: ['djump'], theme: 'swamp', opts: { ...LOOK[7], ambient: 0.34, weather: null, fog: 0.4 }, foes: [['swampthing', 3], ['zombie', 3], ['swampspider', 2], ['ghost', 2], ['bat', 2]] },
+  lr: { kind: 'cavern', zone: 7, name: 'The Lower Road', sideDoor: { to: 'wv' }, w: [44, 48], T: 7, deep: 72, water: { pools: 4 }, barrels: [1, 2], abilities: ['djump'], theme: 'swamp', opts: { ...LOOK[7], ambient: 0.34, weather: null, fog: 0.4 }, foes: [['swampthing', 3], ['zombie', 3], ['swampspider', 2], ['ghost', 2], ['bat', 2]] },
   tw: { kind: 'teleport', zone: 7, name: 'Waystone Boardwalk', outdoor: true, abilities: ['djump'], opts: LOOK[7] },
   w1: { kind: 'corridor', zone: 7, name: 'Mire Edge', w: [88, 102], outdoor: true, abilities: ['djump'], pools: [0, 3], opts: { ...LOOK[7], fog: 0.75 },
     mods: [{ t: 'skull', id: 'skull2' }, { t: 'djLedge', kind: 'hpup', id: 'w1_hp' }, { t: 'cell', gate: 'crack', chest: true, kind: 'key', id: 'key_mire' }, { t: 'tablet', id: 'tab12', near: 'start', text: 'THE MIRE TAKES WHAT THE GRAVE REFUSES. DO NOT STAND STILL.' }],
@@ -1152,7 +1154,7 @@ function genShaft(id, spec, r) {
     for (let d = 0; d <= 2 && side < 0; d++) for (const k of [Math.floor(n / 2) - d, Math.ceil(n / 2) + d]) if (side < 0 && fit(k)) side = k;
     if (side < 0) return { ok: false, errs: ['no level for the way out to the side'], def: { tiles: [], w: 0, h: 0 } };
   }
-  const b = new B(id, spec.name, spec.zone, W, H, { ...spec.opts, horizon: floor, ...(spec.theme ? { theme: spec.theme } : {}) }); b.def.interior = true;
+  const b = new B(id, spec.name, spec.zone, W, H, { ...spec.opts, horizon: floor, ...(spec.theme ? { theme: spec.theme } : {}) }); b.def.interior = true; b.def.descent = true;          // (descent: the camera looks down the way he is going - Game.lookAhead)
   const set = (x, y, v) => b.put(x, y, v), at = (x, y) => (x < 0 || x >= W || y < 0 || y >= H ? TILE.SOLID : b.def.tiles[y * W + x]);
   b.floor(0, W, floor).ceil(0, W, 2);
   const spans = k => k === n ? [[0, W - 1]] : [[0, COLS[opens[k]][0] - 1], [COLS[opens[k]][1] + 1, W - 1]].filter(([a, z]) => z >= a);
@@ -1276,6 +1278,94 @@ function genShaft(id, spec, r) {
     for (const s of spots) if (r.chance(0.05)) b.d('crystals', s.x, s.y, { n: r.i(2, 4) });
   } else for (const s of spots) if (r.chance(spec.dress === 'bones' ? 0.07 : 0.04)) b.d('img', s.x, s.y, { img: 'dg_urn_' + r.i(1, 3), back: true });
   if (spec.sideDoor && !shaftDoor(b, spec.sideDoor, meta, down, rows)) return { ok: false, errs: ['no place for the side door'], def: b.def };
+  const sp = checkSpawns(b.def); if (sp.length) return { ok: false, errs: sp, def: b.def };
+  return { ok: true, def: b.def };
+}
+
+// ------------------------------------------------------------------------------------------------ THE OPEN DESCENT (the Lower Road): wide, and made of unlike sections - see cavern.js for the rock.  Here go the doors,
+// the pools, the light and the haunts, and the proof: walked down AND back up with the real physics, and no single leap more than MAX_FALL tiles (a shelf is set in the way of one that is; if that will not do,
+// the shape is thrown out and another made).
+function genCavern(id, spec, r) {
+  const W = r.i(spec.w[0], spec.w[1]), T = spec.T || 7, floor = T + spec.deep, H = floor + 2, bad = e => ({ ok: false, errs: [e], def: b.def });
+  const b = new B(id, spec.name, spec.zone, W, H, { ...spec.opts, horizon: floor, ...(spec.theme ? { theme: spec.theme } : {}) }); b.def.interior = true; b.def.descent = true;
+  const at = (x, y) => (x < 0 || x >= W || y < 0 || y >= H ? TILE.SOLID : b.def.tiles[y * W + x]), air = (x, y) => at(x, y) === TILE.EMPTY;
+  b.floor(0, W, floor).ceil(0, W, 2);
+  const rock = layCavern(b, r, { T, floor }); if (!rock) return bad('no way to lay the sections');
+  b.def.sections = rock.marks.map(m => m.kind + ' ' + m.top + '-' + m.bottom);          // (for the tools and for tuning)
+  for (const x of [0, W - 1]) for (let y = T - 3; y < T; y++) b.put(x, y, TILE.EMPTY);          // (the doorways at the top)
+  // the doors: in at the top left, out at the foot, on the side away from the last way down
+  const topDoor = spec.doorL ? { x: 4, gy: T } : null, bottomSpec = spec.doorB || spec.doorR || null, lastGap = rock.gaps[rock.gaps.length - 1], doorLeft = lastGap.x0 > W / 2;
+  const bottom = bottomSpec ? { x: doorLeft ? 4 : W - 5, gy: floor } : null;
+  if (bottom) for (let x = bottom.x - 3; x <= bottom.x + 3; x++) for (let y = floor - 4; y < floor; y++) if (x > 0 && x < W - 1) b.put(x, y, TILE.EMPTY);
+  // the pools: one-tile hollows in flat stretches of rock, nowhere a door or a way through
+  const pools = [], nearDoor = (x, y, m) => (topDoor && y === T && x < topDoor.x + m) || (bottom && y === floor && Math.abs(x - bottom.x) < m) || (y === floor && Math.abs(x - (W >> 1)) < 3);
+  if (spec.water) {
+    const flats = [];
+    for (let y = T + 5; y <= floor; y++) for (let x = 3; x < W - 9; x++) {
+      const fits = Array.from({ length: 6 }, (_, i) => x + i).every(c => at(c, y) === TILE.SOLID && [1, 2, 3].every(k => air(c, y - k)) && !nearDoor(c, y, 8) && (y + 1 >= H || at(c, y + 1) === TILE.SOLID || [2, 3, 4].every(k => air(c, y + k)))) && !rock.gaps.some(g => Math.abs(g.y - y) <= 2 && x + 6 > g.x0 - 2 && x < g.x1 + 2);
+      if (fits) flats.push({ x, y });
+    }
+    for (const f of r.shuffle(flats)) {
+      if (pools.length >= spec.water.pools) break;
+      if (pools.some(p => Math.abs(p.row - f.y) < 7)) continue;
+      const px = f.x + 1, pw = 4, y = f.y;
+      for (let x = px - 1; x <= px + pw; x++) { if (y + 1 < H) b.put(x, y + 1, TILE.SOLID); b.put(x, y, x >= px && x < px + pw ? TILE.EMPTY : TILE.SOLID); }
+      pools.push({ x0: px * 16, x1: (px + pw) * 16, y: y * 16, yb: (y + 1) * 16, row: y });
+    }
+    if (pools.length) b.def.pools = pools.map(({ row, ...p }) => p);
+  }
+  if (topDoor) { b.door(topDoor.x, topDoor.gy, spec.doorL.to, 3, 12, spec.doorL.kind || 'crypt'); patchDoor(b, spec.doorL); }
+  if (bottom) { b.door(bottom.x, bottom.gy, bottomSpec.to, 3, 12, bottomSpec.kind || 'crypt'); patchDoor(b, bottomSpec); if (bottomSpec.lock) b.d('sigils', bottom.x, bottom.gy, { flags: bottomSpec.lock }); }
+  const sign = bottom && bottomSpec.label ? { tx: bottom.x + (doorLeft ? 4 : -4), gy: floor } : null;
+  const meta = { abilities: [...new Set([...(spec.abilities || []), ...(hasDJ(spec) ? ['djump'] : [])])], back: BACK[spec.zone], must: [], items: [], entry: { L: topDoor ? null : { tx: 1, gy: T }, R: null } };
+  meta.start = topDoor ? { tx: topDoor.x, gy: topDoor.gy } : { tx: 1, gy: T };
+  const down = bottom ? { tx: bottom.x, gy: bottom.gy } : { tx: W >> 1, gy: floor };
+  meta.must.push({ ...down, name: 'the way out below' }); if (sign) meta.must.push({ ...sign, name: 'sign' });
+  b.def.meta = meta; b.def.entries = { L: meta.entry.L, R: null };
+  // proof: no single leap too far (set a shelf in the way of one that is), then the way down and the way back
+  let fall = deepestFall(b.def, meta.abilities, MAX_FALL);
+  for (let mend = 0; fall.rows > MAX_FALL && mend < 16; mend++) {
+    // fly the very leap again, and set a shelf somewhere on its way down that really does stop it
+    const path = [], from = fall.from[1], tried = new Set(); let stopped = false; simulate(roomOf(b.def), { ...fall.o, trace: path });
+    for (let i = 1; i < path.length && !stopped; i++) {
+      const [px, py] = path[i], x = Math.floor(px / 16), y = Math.ceil(py / 16);
+      if (py <= path[i - 1][1] || y < from + 5 || y > from + MAX_FALL - 1 || tried.has(x + ',' + y)) continue; tried.add(x + ',' + y);
+      for (const [l, rt] of [[2, 2], [3, 1], [1, 3], [1, 1]]) {
+        const undo = rock.shelf(x - l, x + rt, y); if (!undo) continue;
+        const q = simulate(roomOf(b.def), fall.o); if (q && Math.round(q.y / 16) - from <= MAX_FALL) { stopped = true; break; }
+        undo();
+      }
+    }
+    if (!stopped) break;
+    fall = deepestFall(b.def, meta.abilities, MAX_FALL);
+  }
+  if (fall.rows > MAX_FALL) return bad('a single leap drops ' + fall.rows + ' tiles');
+  const v = validateRoom(b.def); if (!v.ok) return { ok: false, errs: v.errs, def: b.def };
+  const back = validateRoom({ ...b.def, meta: { ...meta, entry: {}, start: down, must: [{ ...meta.start, name: 'the way back up' }] } }); if (!back.ok) return { ok: false, errs: back.errs, def: b.def };
+  if (sign) b.tablet(sign.tx, sign.gy, signText(bottomSpec), 'sign_' + id + '_0', bottomSpec.tag);
+  for (const t of (spec.mods || []).filter(m => m.t === 'tablet')) { const tx = topDoor ? 8 : 5; b.tablet(tx, T, t.text, t.id); meta.must.push({ tx, gy: T, name: 'tablet' }); }
+  // the haunts: spread over everything below the way in
+  const wet = (x, y, m) => pools.some(p => p.row === y && x >= p.x0 / 16 - m && x < p.x1 / 16 + m);
+  const spots = [];
+  for (let y = T + 4; y <= floor; y++) for (let x = 2; x < W - 2; x++) if ([-1, 0, 1].every(i => at(x + i, y) === TILE.SOLID && [1, 2, 3].every(k => air(x + i, y - k))) && !wet(x, y, 2) && !nearDoor(x, y, 8)) spots.push({ x, y });
+  const used = [], take = () => { for (let t = 0; t < 120 && spots.length; t++) { const s = r.pick(spots); if (used.some(u => Math.abs(u.y - s.y) < 4 && Math.abs(u.x - s.x) < 7)) continue; used.push(s); return s; } return null; };
+  for (const p of r.shuffle(rock.prizes.slice()).slice(0, 3)) {          // something down the side of the split way that does not lead on
+    const s = spots.find(q => q.y === p.y && Math.abs(q.x - p.x) <= 3); if (!s || used.some(u => u.y === s.y && Math.abs(u.x - s.x) < 7)) continue;
+    used.push(s); if (!b.def.spawns.some(q => q.type === 'statue')) b.e('statue', s.x, s.y, { drop: r.pick(['potion', 'heart', 'mana', 'coin']) }); else b.e('barrel', s.x, s.y, { drop: 'coin' }); b.candle(s.x + (s.x < W / 2 ? 2 : -2), s.y);
+  }
+  for (const [type, count] of spec.foes || []) for (let i = 0; i < count; i++) { const s = take(); if (!s) break; b.e(type, s.x, FLYERS.has(type) ? s.y - 2 : s.y); }
+  for (let i = 0, m = spec.barrels ? r.i(spec.barrels[0], spec.barrels[1]) : 0; i < m; i++) { const s = take(); if (s) b.e('barrel', s.x, s.y, { drop: 'coin' }); }
+  // light and furniture
+  for (let y = T - 3, k = 0; y < floor - 2; y += 6, k++) for (const x of [k % 2 ? 3 : 14, k % 2 ? W - 16 : W - 4]) if (air(x, y) && air(x, y - 1)) b.torches([x], y);
+  if (bottom) b.d('brazier', bottom.x + (doorLeft ? 8 : -8), floor);
+  for (const p of pools) { const fx = ((p.x0 + p.x1) >> 5); let ty = p.row - 2; while (ty > 1 && at(fx, ty) !== TILE.SOLID) ty--; if (p.row - ty >= 3) b.d('waterfall', fx, p.row + 1, { top: (ty + 1) * 16, w: 14 }); }
+  for (const m of rock.marks) if (m.kind === 'cavern' || m.kind === 'terrace') for (let n = 0, t = 0; n < 2 && t < 30; t++) {          // long thin falls through the open chambers, from whatever hangs over them
+    const x = r.i(4, W - 5); let y0 = m.top + 1; while (y0 < m.bottom && !air(x, y0)) y0++; let y1 = y0; while (y1 < floor && air(x, y1)) y1++;
+    if (y1 - y0 >= 6 && !wet(x, y1, 1)) { b.d('waterfall', x, y1, { top: y0 * 16, w: 12 + r.i(0, 8) }); n++; }
+  }
+  for (const s of spots) if (r.chance(0.025)) b.d('img', s.x, s.y, { img: r.pick(['swamp_props', 'cemetery_stone-1', 'cemetery_stone-2', 'cemetery_stone-3', 'dg_urn_1', 'dg_urn_2']), back: true });
+  for (const s of spots) if (r.chance(0.04)) b.d('img', s.x, s.y, { img: r.pick(['gy_lily', 'gy_posy']) });
+  if (spec.sideDoor && !shaftDoor(b, spec.sideDoor, meta, down, rock.rows)) return bad('no place for the side door');
   const sp = checkSpawns(b.def); if (sp.length) return { ok: false, errs: sp, def: b.def };
   return { ok: true, def: b.def };
 }
@@ -1598,7 +1688,7 @@ function genChasm(id, spec, r) {
   return { ok: true, def: b.def };
 }
 
-const GEN = { warder: genWarder, hoardwell: genHoardWell, shaft: genShaft, chasm: genChasm, despair: genDespair, abyss: genAbyss, well: genWell, shop: genShop, gatetower: genGateTower, cellar: genCellar, gears: genGears, disco: genDisco, authored: id => ({ ok: true, def: authoredDef(id) }), corridor: genCorridor, tower: genTower, arena: genArena, sanctuary: genSanctuary, teleport: genTeleport, interior: genInterior };
+const GEN = { warder: genWarder, hoardwell: genHoardWell, shaft: genShaft, cavern: genCavern, chasm: genChasm, despair: genDespair, abyss: genAbyss, well: genWell, shop: genShop, gatetower: genGateTower, cellar: genCellar, gears: genGears, disco: genDisco, authored: id => ({ ok: true, def: authoredDef(id) }), corridor: genCorridor, tower: genTower, arena: genArena, sanctuary: genSanctuary, teleport: genTeleport, interior: genInterior };
 
 // ------------------------------------------------------------------------------------------------ authored fallback + linking
 function authoredDef(id) {

@@ -115,7 +115,7 @@ export function setStyle(s) { if (STYLES[s]) style = s; }
 const PITCH = 2 ** (-4 / 12);          // the instruments speak four semitones under an octave above the notes (all voices "a little lower")
 const LEVEL = { marimba: 0.85, kalimba: 0.66, harp: 1.7, piano: 0.62, drop: 1.15, flute: 0.95, glass: 0.7 };          // (so that each is about as loud as the others)
 const PLUCKS = new WeakMap(), BRISK = 0.6;
-const VOLUME = 1.4;          // every voice, over the level it was first balanced at (the user: "slightly" louder in game); SFX volume and MUTE still rule
+const VOLUME = 2.8;          // every voice, over the level it was first balanced at (1.4 was still hard to hear over the music: the user asked for more); SFX volume and MUTE still rule
 // a plucked string (Karplus-Strong): a burst of soft noise running round a delay one wavelength long, losing a little brightness every turn
 function pluck(ctx, f) {
   let m = PLUCKS.get(ctx); if (!m) PLUCKS.set(ctx, m = new Map()); if (m.has(f)) return m.get(f);
