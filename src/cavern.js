@@ -16,9 +16,10 @@ export function layCavern(b, r, { T, floor }) {
   const W = b.w, core = new Set(), ledges = [], planks = [], key = (x, y) => y * W + x, inside = (x, y) => x >= 0 && x < W && y >= 0 && y < b.h;
   const get = (x, y) => (inside(x, y) ? b.def.tiles[y * W + x] : TILE.SOLID);
   const stand = (x, y) => { if (inside(x, y)) { b.put(x, y, TILE.SOLID); core.add(key(x, y)); } };          // rock he is meant to walk on
+  const loose = new Set();          // the rock that is only there for its shape (hanging, ragged, the walls): genCavern may take some away again
   const keep = new Set();          // the air over and beside every gap: a leap across it needs the height, so nothing else may hang there
   const free = (x, y) => !keep.has(key(x, y)) && ![1, 2, 3].some(k => core.has(key(x, y + k)));          // may more rock go at (x, y) without taking the headroom of a floor under it?
-  const extra = (x, y) => { if (inside(x, y) && free(x, y)) b.put(x, y, TILE.SOLID); };
+  const extra = (x, y) => { if (inside(x, y) && free(x, y)) { if (get(x, y) !== TILE.SOLID) loose.add(key(x, y)); b.put(x, y, TILE.SOLID); } };
   const clamp = (v, a, z) => Math.max(a, Math.min(z, v));
   // a ledge to stand on, from x0 to x1 (run into the wall if it ends close to one); its ragged underside is added when everything else is down
   const ledge = (x0, x1, y, thick = 2) => {
@@ -168,5 +169,5 @@ export function layCavern(b, r, { T, floor }) {
     for (let x = x0; x <= x1; x++) b.put(x, y, TILE.SOLID);
     return () => { for (let x = x0; x <= x1; x++) b.put(x, y, TILE.EMPTY); };
   };
-  return { rows, gaps: gaps.map((c, i) => ({ x0: span(c)[0], x1: span(c)[1], y: marks[i].top })), marks, prizes, shelf };
+  return { rows, gaps: gaps.map((c, i) => ({ x0: span(c)[0], x1: span(c)[1], y: marks[i].top })), marks, prizes, shelf, loose };
 }

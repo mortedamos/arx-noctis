@@ -12,7 +12,7 @@ import { ITEMS, ITEM_ORDER } from './itemdata.js';
 const offerOf = (item, o = {}) => ({ item, qty: o.qty || ITEMS[item].pack, price: o.price || ITEMS[item].price, stock: o.stock || 3 });          // what a merchant sells: one pack, for its price, three times at most
 import { TILE } from './world.js';
 import { moverAt } from './movers.js';
-import { validateRoom, checkSpawns, roomOf, surfaces, reach, simulate, simulateChain, deepestFall } from './validate.js';
+import { validateRoom, checkSpawns, roomOf, surfaces, reach, simulate, simulateChain, deepestFall, findTraps } from './validate.js';
 import { layCavern, MAX_FALL } from './cavern.js';
 import { mulberry32 } from './util.js';
 import { packMap, mapCells } from './maplayout.js';
@@ -1340,6 +1340,14 @@ function genCavern(id, spec, r) {
     fall = deepestFall(b.def, meta.abilities, MAX_FALL);
   }
   if (fall.rows > MAX_FALL) return bad('a single leap drops ' + fall.rows + ' tiles');
+  // ...and nowhere he can get to and not get out of (a pocket under a hanging stub of rock, say): take away the shaping rock round such a place - never a floor - and if that does not free it, try another shape
+  const ways = [meta.start, down], traps = findTraps(b.def, ways, meta.abilities);
+  if (traps.length) {
+    const inPool = (x, y) => pools.some(p => (y === p.row || y === p.row + 1) && x >= p.x0 / 16 - 1 && x <= p.x1 / 16);
+    for (const s of traps) for (let y = s.ty - 7; y < s.ty; y++) for (let x = Math.max(0, s.x0 - 3); x <= Math.min(W - 1, s.x1 + 3); x++) if (rock.loose.has(y * W + x) && !inPool(x, y)) b.put(x, y, TILE.EMPTY);
+    if (findTraps(b.def, ways, meta.abilities).length) return bad('a place with no way out');
+    if (deepestFall(b.def, meta.abilities, MAX_FALL).rows > MAX_FALL) return bad('freeing a trap opened too long a drop');
+  }
   const v = validateRoom(b.def); if (!v.ok) return { ok: false, errs: v.errs, def: b.def };
   const back = validateRoom({ ...b.def, meta: { ...meta, entry: {}, start: down, must: [{ ...meta.start, name: 'the way back up' }] } }); if (!back.ok) return { ok: false, errs: back.errs, def: b.def };
   if (sign) b.tablet(sign.tx, sign.gy, signText(bottomSpec), 'sign_' + id + '_0', bottomSpec.tag);

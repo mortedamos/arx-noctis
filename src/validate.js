@@ -58,7 +58,7 @@ function inSpikes(room, e) {
 }
 // o: x,y (feet), dir, scale (air speed as a fraction of RUN), vx0, jump, hold (steps jump is held), dj (step of double jump), dash (step of air dash), drop, turn (step at which he steers anew) and turnTo (which way then: -1 back, 0 let go)
 export function simulate(room, o) {
-  const e = { x: o.x, y: o.y, w: PW, h: PH, vx: o.vx0 || 0, vy: o.jump ? JUMP : 0, dropThrough: o.drop ? 10 : 0, onGround: false, hitX: 0, hitCeil: false };
+  const e = { x: o.x, y: o.y, w: o.w || PW, h: PH, vx: o.vx0 || 0, vy: o.jump ? JUMP : 0, dropThrough: o.drop ? 10 : 0, onGround: false, hitX: 0, hitCeil: false };
   let dashT = 0, canDouble = true, dashed = false, target = (o.dir || 0) * RUN * (o.scale === undefined ? 1 : o.scale);
   const turn = o.turn === undefined ? -1 : o.turn, trace = o.trace || null;          // (read once: this loop runs millions of times while a castle is made)
   for (let step = 0; step < 240; step++) {
@@ -130,18 +130,25 @@ function samplePoints(sf) {
   return pts;
 }
 
+// is there rock where a hero this wide would have to be?
+function inRock(room, x, y, w) {
+  for (let ty = Math.floor((y - PH + 1) / T); ty <= Math.floor((y - 1) / T); ty++) for (let tx = Math.floor((x - w / 2 + 1) / T); tx <= Math.floor((x + w / 2 - 1) / T); tx++) if (room.solid(tx, ty)) return true;
+  return false;
+}
 function expand(room, S, sf, abil, akey) {
   const key = sf.id + '|' + akey; if (S.memo.has(key)) return S.memo.get(key);
   const out = new Set(), L = sf.x0 * T, R = (sf.x1 + 1) * T, y = sf.ty * T;
   const land = r => { if (!r) return; const id = surfaceAt(room, S, r.x, r.y); if (id >= 0 && id !== sf.id) out.add(id); };
-  for (const dir of [-1, 1]) { const x = dir < 0 ? L - 7.5 : R + 7.5; for (const s of [0, 0.4, 1]) land(simulate(room, { x, y, dir, vx0: dir * s * RUN, scale: s, jump: false })); }     // walk off an end
+  // (S.pw: the walks of findTraps - a hero that wide, who may not start a move from inside rock)
+  const go = S.pw ? o => (inRock(room, o.x, o.y, S.pw) ? null : simulate(room, { ...o, w: S.pw })) : o => simulate(room, o);
+  for (const dir of [-1, 1]) { const past = S.pw ? S.pw / 2 + 1 : 7.5, x = dir < 0 ? L - past : R + past; for (const s of [0, 0.4, 1]) land(go({ x, y, dir, vx0: dir * s * RUN, scale: s, jump: false })); }     // walk off an end
   const pts = samplePoints(sf);
-  if (sf.allPlat) for (const px of pts) for (const [dir, s] of [[0, 0], [-1, 0.4], [1, 0.4]]) land(simulate(room, { x: px, y: y + 2, dir, vx0: dir * s * RUN, scale: s, jump: false, drop: true }));   // drop through
+  if (sf.allPlat) for (const px of pts) for (const [dir, s] of [[0, 0], [-1, 0.4], [1, 0.4]]) land(go({ x: px, y: y + 2, dir, vx0: dir * s * RUN, scale: s, jump: false, drop: true }));   // drop through
   // ...and a LONG drop (open air for eight rows or more under the planks, like the trapdoor in Karluv Bridge) can be broken by a double jump and a dash at any moment of the fall
-  if (sf.planks.length && !sf.allPlat) for (const px of plankPoints(sf)) if (deepBelow(room, Math.floor(px / T), sf.ty)) for (const v of dropVariants(abil)) for (const dir of [-1, 1]) land(simulate(room, { x: px, y: y + 2, dir, vx0: dir * v.sc * RUN, scale: v.sc, jump: false, drop: true, dj: v.dj, dash: v.dash }));
+  if (sf.planks.length && !sf.allPlat) for (const px of plankPoints(sf)) if (deepBelow(room, Math.floor(px / T), sf.ty)) for (const v of dropVariants(abil)) for (const dir of [-1, 1]) land(go({ x: px, y: y + 2, dir, vx0: dir * v.sc * RUN, scale: v.sc, jump: false, drop: true, dj: v.dj, dash: v.dash }));
   for (const px of pts) for (const dir of [-1, 1]) {
     const runUp = dir > 0 ? px - L : R - px;
-    for (const v of variants(abil, runUp)) land(simulate(room, { x: px, y, dir, jump: true, ...v, vx0: dir * v.vx0 }));
+    for (const v of variants(abil, runUp)) land(go({ x: px, y, dir, jump: true, ...v, vx0: dir * v.vx0 }));
   }
   const arr = [...out]; S.memo.set(key, arr); return arr;
 }
@@ -149,6 +156,36 @@ export function reach(room, S, starts, abilities) {
   const abil = new Set(abilities), akey = [...abil].sort().join(','), seen = new Set(starts), q = [...starts];
   while (q.length) { const sid = q.pop(); for (const n of expand(room, S, S.list[sid], abil, akey)) if (!seen.has(n)) { seen.add(n); q.push(n); } }
   return seen;
+}
+
+// SOFT LOCKS.  validateRoom proves that there IS a way through; this asks whether he can get anywhere that he cannot get out of again.  Everywhere he could possibly get to from `ways` (the way in and the way out, as { tx, gy })
+// must have a way back to one of them.  The quick proof is a hero a few pixels fatter than he is (so threading a hole one tile wide does not count); whatever that cannot clear is searched much harder (`escapes`).
+// -> the surfaces that trap him
+export function findTraps(def0, ways, abilities) {
+  const def = openGates(def0), room = roomOf(def), abil = abilities || [], S = surfaces(room), strict = surfaces(room); S.pw = PW; strict.pw = PW + 4;
+  const goals = ways.map(p => S.id[p.gy * def.w + p.tx]).filter(id => id >= 0), all = [...reach(room, S, goals, abil)], good = new Set(goals);
+  for (const sid of all) { const can = reach(room, strict, [sid], abil); if (goals.some(g => can.has(g))) good.add(sid); }
+  let left = all.filter(id => !good.has(id));
+  for (let grew = true; grew && left.length;) { grew = false; for (const id of left) if (escapes(room, S, S.list[id], good, abil)) { good.add(id); grew = true; } left = left.filter(id => !good.has(id)); }
+  return left.map(id => S.list[id]);
+}
+// Is there ANY way from this surface to a good one that a player could really make?  Every few pixels, short and full jumps, a second jump early or late, turning back or steering late in the air, walking off and dropping
+// through - and a move counts only if it needs neither the pixel nor the frame: two to either side of both must serve as well.
+function escapes(room, S, sf, good, abil) {
+  const L = sf.x0 * T, R = (sf.x1 + 1) * T, y = sf.ty * T;
+  const lands = o => { const r = simulate(room, o); if (!r) return false; const id = surfaceAt(room, S, r.x, r.y); return id !== sf.id && good.has(id); };
+  const firm = o => lands(o) && [-2, 2].every(d => inRock(room, o.x + d, o.drop ? o.y - 2 : o.y, PW) || lands({ ...o, x: o.x + d })) && (o.dj === undefined || [-2, 2].every(d => lands({ ...o, dj: o.dj + d })));
+  const djs = abil.includes('djump') ? [undefined, 10, 18, 24, 30, 38, 50] : [undefined];
+  const steer = [[0, [[undefined, 0], [8, 1], [16, 1], [28, 1], [40, 1]]], [0.4, [[undefined, 0], [8, -1], [16, -1], [28, -1], [16, 0]]], [1, [[undefined, 0], [8, -1], [16, -1], [28, -1], [16, 0]]]];
+  const moves = (x, from, how) => {
+    for (const dir of [-1, 1]) for (const [scale, turns] of steer) for (const vx0 of scale && how.jump ? [0, dir * scale * RUN] : [0]) for (const [turn, turnTo] of turns) for (const dj of djs) for (const hold of how.jump ? [999, 9] : [999])
+      if (firm({ x, y: from, dir, scale, vx0, turn, turnTo, dj, hold, ...how })) return true;
+    return false;
+  };
+  for (let x = L - 4; x <= R + 4; x += 5) if (!inRock(room, x, y, PW) && moves(x, y, { jump: true })) return true;
+  for (const x of [L - 7.5, R + 7.5]) if (!inRock(room, x, y, PW) && moves(x, y, { jump: false })) return true;
+  for (const x of plankPoints(sf)) if (moves(x, y + 2, { jump: false, drop: true })) return true;
+  return false;
 }
 
 // THE DEEPEST SINGLE FALL.  reach() only needs to find ONE way from ledge to ledge; this asks the opposite question of an open shaft: from anywhere the hero can get to, how far down can ONE leap take him?
