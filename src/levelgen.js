@@ -20,8 +20,8 @@ import { packMap, mapCells } from './maplayout.js';
 export const GEN_VERSION = 22;          // (22: the Lower Road is an OPEN descent - wider, made of caverns, a split way and stepped terraces; see cavern.js)
 //                                        // (21: past the Mire Mother, the Weeping Falls lead down to a shrine and a waystone (her return door is gone); the mire's upper floors are rebuilt.  20: floor caches under cracked floors; the Cooper's House floor breaks (no lever); a taller Stone Bridge Tower; the Belfry's top leads left to a waystone; the Bellfounder's Cache under the Bell Tower Descent.  19: the Lower Road leads down to the Mire; the Restless Tower is now the Ossuary, going DOWN to the Moonlit Chapel; the Freezing Deep and Black Ice Falls lead down to the Frozen Caverns; the Index and Black Stairs climb to the Library and the Throne; the Pier Falls and Bell Tower Descent are serpentines.  18: the Moonlit Chapel is entered from the Great Hall, by a door at the top of a new tall stair between the Entrance Hall and the Portrait Gallery; the Gate of Arx Noctis has one door.  17: the Cistern is entered from under Karluv Bridge, and the Frozen Caverns lie beyond it)
 // A change to SOME rooms that leaves every other stone where it was does not call for a new GEN_VERSION (which sends every saved hero back to the start): count it here and name the rooms, and only a hero saved inside one of
-// them is moved, to that room's way in.  rooms: the change each one last had.  (1: the Ossuary got its second door, to the Drowned Vault.  2: Letosnik Abyss got its way into the Hoarfrost Plunge.  3: the Frozen Gallery, the Drowned Aqueduct and the Sluice were cut to fit the map.  4: the Broken Wall was shortened to make room for the Knight's Post.)
-export const PATCH = { n: 4, rooms: { h5: 1, ls: 2, i1: 3, q3: 3, q1: 3, p1: 4 } };
+// them is moved, to that room's way in.  rooms: the change each one last had.  (1: the Ossuary got its second door, to the Drowned Vault.  2: Letosnik Abyss got its way into the Hoarfrost Plunge.  3: the Frozen Gallery, the Drowned Aqueduct and the Sluice were cut to fit the map.  4: the Broken Wall was shortened to make room for the Knight's Post.  5: the Bell Tower Descent was opened up.)
+export const PATCH = { n: 5, rooms: { h5: 1, ls: 2, i1: 3, q3: 3, q1: 3, p1: 4, vd: 5 } };
 const MAX_TRY = 60;
 
 // ------------------------------------------------------------------------------------------------ seeded random helpers
@@ -78,7 +78,7 @@ const SPEC = {
   v3: { kind: 'tower', zone: 6, name: 'The Bell Tower', bell: true, chase: true, w: [28, 32], h: [34, 38], top: [8, 10], opts: { ...LOOK[6], ambient: 0.4 },
     mods: [{ t: 'tablet', id: 'tab10', text: 'HE CALLS IT MERCY, TO BURN WHAT HE CANNOT PROTECT. THE WARDEN WAITS IN THE SQUARE BELOW THE HILL ROAD.' }], topItem: { kind: 'hpup', id: 'v3_hp' }, candles: [3, 4], mix: { bat: [2, 3], fireskull: [2, 3], zombie: [1, 2] } },          // (a max HP up on the top landing, where a max MP up used to lie)
   // THE BELL TOWER DESCENT: back down to street level.  In at the top on the left (off the Bell Tower's top landing), down a ragged serpentine, out along the floor on the right into the Burning Square.  As tall as the Bell Tower.
-  vd: { kind: 'shaft', sameHeightAs: 'v3', trapFloor: { room: 'vdh', tx: 13, gy: 3 }, bottomEdge: true, S: 5, G: 6, zone: 6, name: 'Bell Tower Descent', w: [28, 32], h: [34, 38], top: [8, 10], opts: { ...LOOK[6], ambient: 0.4 }, torchEvery: 1, barrels: [1, 1], foes: [['bat', 2], ['fireskull', 1], ['zombie', 1]] },
+  vd: { kind: 'shaft', sameHeightAs: 'v3', open: true, trapFloor: { room: 'vdh', tx: 13, gy: 3 }, bottomEdge: true, S: 6, G: 8, zone: 6, name: 'Bell Tower Descent', w: [34, 35], h: [34, 38], top: [8, 10], opts: { ...LOOK[6], ambient: 0.4 }, torchEvery: 1, barrels: [1, 1], foes: [['bat', 2], ['fireskull', 1], ['zombie', 1]] },
   // under its foot, through a stretch of cracked floor (the Alembic Strike): one room with a hoard in it, and a door back up
   vdh: { kind: 'hoardwell', zone: 6, name: "The Bellfounder's Cache", parent: 'vd', below: 'vd' },
   vb: { kind: 'arena', zone: 6, name: 'The Burning Square', w: [40, 46], outdoor: true, boss: 'cinder', reward: 'mantle', plats: 2, rise: 3, seal: 'both', candles: [3, 3], decor: 'village',
@@ -1202,7 +1202,8 @@ function genShaft(id, spec, r) {
   for (let k = 0; k < n; k++) for (const [x0, x1] of spans(k)) b.rect(x0, rows[k], x1 - x0 + 1, 1);
   // the openings: the plank step(s), and the stub of rock against the wall under a side opening
   for (let k = 0; k < n; k++) {
-    const o = opens[k], gap = rows[k + 1] - rows[k], steps = gap <= S + 1 ? [rows[k] + Math.floor(gap / 2)] : [rows[k] + Math.floor(gap / 3), rows[k] + Math.floor(2 * gap / 3)];
+    const o = opens[k], gap = rows[k + 1] - rows[k], steps = gap <= (hasDJ(spec) ? S + 1 : Math.min(S + 1, 6)) ?          // (without the double jump one step serves a drop of six rows at most: three up to it, three on)
+       [rows[k] + Math.floor(gap / 2)] : [rows[k] + Math.floor(gap / 3), rows[k] + Math.floor(2 * gap / 3)];
     const px = o === 'L' ? G - 3 : o === 'R' ? W - G : mx + 1;
     steps.forEach((y, i) => b.plat(px + (o === 'M' ? i : 0), 3, y));
     if ((o === 'L' || o === 'R') && rows[k + 1] - (steps[0] + 1) >= 2) for (const x of o === 'R' ? [W - 2, W - 1] : [0, 1]) { set(x, steps[0] + 1, TILE.SOLID); if (spec.spikes) set(x, steps[0], TILE.SPIKE); }          // (not in a low shaft: the stub would stop the way along the level below)
@@ -1237,14 +1238,14 @@ function genShaft(id, spec, r) {
   if (pools.length) b.def.pools = pools;
   if (spec.flow) pools[pools.length - 1].depth = 15;
   const inPool = (x, k, m = 0) => poolAt.some(([a, z, q]) => q === k && x >= a - m && x <= z + m);
-  // ragged ledges: rubble lying on them (never in running water), rock hanging beneath them, snags on the walls
-  for (let k = 1; k <= n; k++) for (let tries = 0, made = 0; !spec.flow && rows[k] - rows[k - 1] >= 5 && tries < 12 && made < 2; tries++) {          // (rubble only where there is headroom over it)
+  // ragged ledges: rubble lying on them (never in running water), rock hanging beneath them, snags on the walls.  (None of it in an open descent: spec.open)
+  for (let k = 1; k <= n; k++) for (let tries = 0, made = 0; !spec.flow && !spec.open && rows[k] - rows[k - 1] >= 5 && tries < 12 && made < 2; tries++) {          // (rubble only where there is headroom over it)
     const [x0, x1] = r.pick(spans(k)), len = r.i(2, 3), x = r.i(x0 + 2, Math.max(x0 + 2, x1 - len - 2));
     if (x + len > x1 - 2 || !Array.from({ length: len + 4 }, (_, i) => x - 2 + i).every(c => plain(c, k) && !inPool(c, k, 1) && !inHump(c, k, 1))) continue;
     for (let i = 0; i < len; i++) set(x + i, rows[k] - 1, TILE.SOLID); made++;
   }
-  for (let k = 0; k < n; k++) for (const [x0, x1] of spans(k)) for (let x = x0 + 1; x < x1 - 1; x += r.i(3, 6)) if (r.chance(0.45) && rows[k + 1] - rows[k] >= 6 && !inPool(x, k, 1) && !inHump(x, k + 1, 1) && !(topDoor && k === 0 && x < 6)) { set(x, rows[k] + 1, TILE.SOLID); if (r.chance(0.5)) set(x + 1, rows[k] + 1, TILE.SOLID); }
-  for (let k = 1; k < n; k++) { const x = opens[k] === 'R' ? 0 : W - 1, y = rows[k] - r.i(1, 2); if (!spec.flow && !(k === side && x === 0) && at(x, y) === TILE.EMPTY) set(x, y, TILE.SOLID); }
+  for (let k = 0; k < n && !spec.open; k++) for (const [x0, x1] of spans(k)) for (let x = x0 + 1; x < x1 - 1; x += r.i(3, 6)) if (r.chance(0.45) && rows[k + 1] - rows[k] >= 6 && !inPool(x, k, 1) && !inHump(x, k + 1, 1) && !(topDoor && k === 0 && x < 6)) { set(x, rows[k] + 1, TILE.SOLID); if (r.chance(0.5)) set(x + 1, rows[k] + 1, TILE.SOLID); }
+  for (let k = 1; k < n; k++) { const x = opens[k] === 'R' ? 0 : W - 1, y = rows[k] - r.i(1, 2); if (!spec.flow && !spec.open && !(k === side && x === 0) && at(x, y) === TILE.EMPTY) set(x, y, TILE.SOLID); }
   // headroom: wherever rubble below and rock above would leave less than three rows to walk in, clear them
   for (let k = 1; k <= n; k++) for (let x = 0; x < W; x++) {
     if (at(x, rows[k]) !== TILE.SOLID || inHump(x, k, 1)) continue;
