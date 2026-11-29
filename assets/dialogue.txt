@@ -352,15 +352,15 @@ The Lady: The hall rang with feasting once. Be careful. I am not the only ghost 
 
 ; in room dv, past its gate (the side that has no lever)
 [tablet tabdrowned]
-This gate it opened from the other side.
+This gate is opened from the other side.
 
 ; in room hp, at the gate (the side that has no lever)
 [tablet tabplunge]
-This gate it opened from the other side.
+This gate is opened from the other side.
 
 ; on the Parapets: in the gatehouse, west of the gate (the side that has no lever)
 [tablet tabparapet]
-This gate it opened from the other side.
+This gate is opened from the other side.
 
 ; on the Parapets: in the Watch Room
 [tablet tabwatch]

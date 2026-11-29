@@ -459,12 +459,33 @@ function charlesBridge(g, x, ry, t) {
   // the saints along both walls, and a lamp here and there
   for (let i = 1; i < SPANS * 2; i += 2) for (const side of [-1, 1]) { const p = at(i / (SPANS * 2) + (side > 0 ? 0.03 : -0.02)), X = Math.round(p.x + side * p.w), H0 = Math.round(2 + 6 * p.k), top = Math.round(p.y - 2.4 * p.k) - H0, wd = p.k > 0.6 ? 2 : 1; g.fillStyle = '#121a2e'; g.fillRect(X - (wd >> 1), top, wd, H0); g.fillRect(X - 1, top + 1, 3, 1); g.fillStyle = '#7f8bb0'; g.fillRect(X - (wd >> 1), top, 1, 1); }
   for (const u of [0.3, 0.64]) { const p = at(u), f = 0.75 + 0.25 * Math.sin(t * 0.11 + u * 30); g.fillStyle = 'rgba(255,170,70,' + (0.28 * f).toFixed(3) + ')'; g.fillRect(Math.round(p.x - p.w) - 2, Math.round(p.y - 6 * p.k) - 2, 5, 5); g.fillStyle = 'rgba(255,220,140,' + (0.95 * f).toFixed(3) + ')'; g.fillRect(Math.round(p.x - p.w), Math.round(p.y - 6 * p.k), 1, 1); }
-  // the bridge tower at the far end, its gate open onto the roadway
-  const fx = Math.round(far.x), fy = Math.round(far.y) + 1;
-  g.fillStyle = '#161d31'; g.fillRect(fx - 6, fy - 20, 12, 20); g.fillStyle = '#39446a'; g.fillRect(fx - 6, fy - 20, 2, 20); g.fillRect(fx - 7, fy - 21, 14, 1);
-  poly([[fx - 6, fy - 21], [fx, fy - 31], [fx + 6, fy - 21]], '#10162a'); for (const sx of [-6, 5]) { g.fillStyle = '#10162a'; g.fillRect(fx + sx, fy - 26, 1, 6); }
-  g.fillStyle = '#05080f'; g.fillRect(fx - 2, fy - 6, 5, 6); g.fillRect(fx - 1, fy - 7, 3, 1);
-  g.fillStyle = 'rgba(255,200,110,0.85)'; g.fillRect(fx - 2, fy - 15, 1, 2); g.fillRect(fx + 2, fy - 15, 1, 2);
+  bridgeTower(g, Math.round(far.x), Math.round(far.y) + 1);
+}
+// THE BRIDGE TOWER at the far end, its gate open onto the roadway.  It is built in the colours of the town behind it (town_mid as the view tints it): warm brick and tan on the face the light catches, wine and
+// violet in its shadow, slate-violet roofs.  (fx: its middle; fy: its foot)
+const TOWN = { tan: '#71505a', warm: '#65404e', brick: '#5a3246', wine: '#42234a', violet: '#301e51', deep: '#231e51', slate: '#262157', slateLit: '#3c2f60' };
+const TOWER_SIZE = 0.65;          // (it is painted a pixel to a unit, 20 x 42, and set down this much smaller)
+let TOWER = null;
+function bridgeTower(g, fx, fy) {
+  if (!TOWER) { TOWER = canvasOf(20, 42); paintBridgeTower(TOWER.getContext('2d'), 10, 41); }
+  const s = TOWER_SIZE, sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.drawImage(TOWER, fx - 10 * s, fy - 41 * s, 20 * s, 42 * s); g.imageSmoothingEnabled = sm;
+}
+function paintBridgeTower(g, fx, fy) {
+  const box = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(fx + x, fy + y, w, h); };
+  // the shaft: the lit face, and the side in shadow
+  box(-7, -23, 9, 23, TOWN.warm); box(2, -23, 5, 23, TOWN.wine); box(6, -23, 1, 23, TOWN.violet); box(-7, -23, 1, 23, TOWN.tan);
+  for (let y = -20, k = 0; y < -1; y += 3, k++) { for (let x = -6 + (k % 2) * 2; x < 1; x += 4) box(x, y, 2, 1, k % 3 ? TOWN.tan : TOWN.brick); box(3 + (k % 2), y + 1, 2, 1, TOWN.violet); }          // (its courses of stone)
+  box(-8, -12, 10, 1, '#8a6468'); box(2, -12, 6, 1, TOWN.brick); box(-7, -11, 14, 1, TOWN.violet);          // the string course over the gate
+  // the gallery windows, two of them lit
+  for (const [x, lit] of [[-5, true], [-2, false], [3, true]]) { box(x, -19, 2, 4, TOWN.deep); box(x, -20, 1, 1, TOWN.deep); if (lit) box(x, -18, 1, 2, '#e0a064'); }
+  // the gate, ringed with dressed stone
+  box(-5, -8, 8, 8, '#8a6468'); box(-4, -9, 6, 1, '#8a6468'); box(-4, -7, 6, 7, '#150f33'); box(-3, -8, 4, 1, '#150f33');
+  // the cornice, the steep roof and its finial, and the little spires at the corners
+  box(-8, -24, 16, 1, '#8a6468'); box(-8, -23, 16, 1, TOWN.violet);
+  for (let i = 0; i < 12; i++) { const half = Math.max(1, Math.round(7 * (1 - i / 12))); box(-half, -25 - i, half + 1, 1, TOWN.slateLit); box(1, -25 - i, half - 1, 1, TOWN.slate); if (i % 3 === 2) box(-half, -25 - i, half * 2, 1, TOWN.slate); box(-half, -25 - i, 1, 1, '#80607e'); box(half, -25 - i, 1, 1, '#100c2c'); }          // (rows of slates; its edges - one catching the light, one dark - keep its outline against the roofs behind)
+  box(0, -39, 1, 3, TOWN.deep); box(0, -40, 1, 1, '#d8a860');
+  for (const [x, face] of [[-9, TOWN.tan], [7, TOWN.wine]]) { box(x, -29, 2, 8, face); box(x, -22, 2, 1, TOWN.violet); box(x, -31, 2, 2, TOWN.slateLit); box(x, -33, 1, 2, TOWN.slateLit); box(x, -31, 1, 2, '#80607e'); box(x, -34, 1, 1, '#d8a860'); }
+  box(-4, -29, 2, 2, TOWN.deep); box(-4, -30, 2, 1, TOWN.slateLit);          // (a dormer in the roof)
 }
 
 // THE VIEW FROM THE PARAPETS: a storm sky and its moon, far peaks, and under the keep the lands he came through - Prague alight on the river with its bridge, the graveyard, the mire.  Layers of the game's own pictures, tinted to
