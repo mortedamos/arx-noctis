@@ -435,6 +435,38 @@ function drawCistern(g, room, camX, camY, t) {
   g.fillStyle = 'rgba(0,6,8,0.3)'; g.fillRect(0, 0, W, H);
 }
 
+// CHARLES BRIDGE, seen from high up and nearly end-on: it leaves the Old Town's bridge tower on the far bank and comes toward the keep, a little aslant, growing as it comes, until the near hills hide its
+// end.  Its moonlit roadway is on top, one flank shows beneath it with its round arches and cutwaters, and the saints stand along both sides.  (x: where the near end is; ry: the far bank)
+function charlesBridge(g, x, ry, t) {
+  const far = { x: x + 84, y: ry + 1 }, near = { x: x + 10, y: ry + 44 };
+  const at = u => { const s = u * 0.55 + u * u * 0.45; return { x: far.x + (near.x - far.x) * s, y: far.y + (near.y - far.y) * s, w: 2 + 7 * s, h: 3 + 9 * s, k: 0.3 + 0.7 * s }; };          // (u: 0 at the far end .. 1; farther things smaller and closer together)
+  const poly = (pts, col) => { g.fillStyle = col; g.beginPath(); pts.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py))); g.closePath(); g.fill(); };
+  const line = (pts, col, lw) => { g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); pts.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py))); g.stroke(); };
+  const U = Array.from({ length: 25 }, (_, i) => i / 24).map(at), SPANS = 7;
+  // its shadow on the water, then the flank under the downstream side
+  poly([...U.map(p => [p.x + p.w, p.y + p.h]), ...U.slice().reverse().map(p => [p.x + p.w + 5 * p.k, p.y + p.h + 6 * p.k])], 'rgba(10,18,36,0.45)');
+  poly([...U.map(p => [p.x + p.w, p.y]), ...U.slice().reverse().map(p => [p.x + p.w, p.y + p.h])], '#232c46');
+  for (let i = 0; i < SPANS; i++) {
+    const a = at((i + 0.14) / SPANS), m = at((i + 0.5) / SPANS), b = at((i + 0.86) / SPANS);
+    g.fillStyle = '#4c6896'; g.beginPath(); g.moveTo(a.x + a.w, a.y + a.h); g.quadraticCurveTo(m.x + m.w, m.y - m.h * 0.35, b.x + b.w, b.y + b.h); g.closePath(); g.fill();          // an arch, the water seen through it
+    g.strokeStyle = '#8f9cc0'; g.lineWidth = 0.7; g.beginPath(); g.moveTo(a.x + a.w, a.y + a.h); g.quadraticCurveTo(m.x + m.w, m.y - m.h * 0.35, b.x + b.w, b.y + b.h); g.stroke();
+  }
+  for (let i = 1; i < SPANS; i++) { const p = at(i / SPANS), X = p.x + p.w, Y = p.y + p.h; poly([[X - 1, Y - p.h * 0.55], [X + 4.5 * p.k, Y], [X - 1, Y + 1.5 * p.k]], '#151d31'); line([[X - 1, Y - p.h * 0.55], [X + 4.5 * p.k, Y]], '#6d7a9e', 0.6); }          // the cutwaters
+  // the roadway and its two low walls
+  poly([...U.map(p => [p.x - p.w, p.y]), ...U.slice().reverse().map(p => [p.x + p.w, p.y])], '#7a84a6');
+  poly([...U.map(p => [p.x - p.w * 0.35, p.y]), ...U.slice().reverse().map(p => [p.x + p.w * 0.35, p.y])], '#8b95b6');
+  for (const side of [-1, 1]) { const top = U.map(p => [p.x + side * p.w, p.y - 2.4 * p.k]); poly([...top, ...U.slice().reverse().map(p => [p.x + side * p.w, p.y])], '#2c3552'); line(top, '#aab4d4', 0.8); }
+  // the saints along both walls, and a lamp here and there
+  for (let i = 1; i < SPANS * 2; i += 2) for (const side of [-1, 1]) { const p = at(i / (SPANS * 2) + (side > 0 ? 0.03 : -0.02)), X = Math.round(p.x + side * p.w), H0 = Math.round(2 + 6 * p.k), top = Math.round(p.y - 2.4 * p.k) - H0, wd = p.k > 0.6 ? 2 : 1; g.fillStyle = '#121a2e'; g.fillRect(X - (wd >> 1), top, wd, H0); g.fillRect(X - 1, top + 1, 3, 1); g.fillStyle = '#7f8bb0'; g.fillRect(X - (wd >> 1), top, 1, 1); }
+  for (const u of [0.3, 0.64]) { const p = at(u), f = 0.75 + 0.25 * Math.sin(t * 0.11 + u * 30); g.fillStyle = 'rgba(255,170,70,' + (0.28 * f).toFixed(3) + ')'; g.fillRect(Math.round(p.x - p.w) - 2, Math.round(p.y - 6 * p.k) - 2, 5, 5); g.fillStyle = 'rgba(255,220,140,' + (0.95 * f).toFixed(3) + ')'; g.fillRect(Math.round(p.x - p.w), Math.round(p.y - 6 * p.k), 1, 1); }
+  // the bridge tower at the far end, its gate open onto the roadway
+  const fx = Math.round(far.x), fy = Math.round(far.y) + 1;
+  g.fillStyle = '#161d31'; g.fillRect(fx - 6, fy - 20, 12, 20); g.fillStyle = '#39446a'; g.fillRect(fx - 6, fy - 20, 2, 20); g.fillRect(fx - 7, fy - 21, 14, 1);
+  poly([[fx - 6, fy - 21], [fx, fy - 31], [fx + 6, fy - 21]], '#10162a'); for (const sx of [-6, 5]) { g.fillStyle = '#10162a'; g.fillRect(fx + sx, fy - 26, 1, 6); }
+  g.fillStyle = '#05080f'; g.fillRect(fx - 2, fy - 6, 5, 6); g.fillRect(fx - 1, fy - 7, 3, 1);
+  g.fillStyle = 'rgba(255,200,110,0.85)'; g.fillRect(fx - 2, fy - 15, 1, 2); g.fillRect(fx + 2, fy - 15, 1, 2);
+}
+
 // THE VIEW FROM THE PARAPETS: a storm sky and its moon, far peaks, and under the keep the lands he came through - Prague alight on the river with its bridge, the graveyard, the mire.  Layers of the game's own pictures, tinted to
 // the night, drawn small and slow-scrolling so that they lie far below; the river, the bridge, the fires and the mist are drawn here.  The horizon stands high: this is a view DOWN.
 let VISTA = null;
@@ -456,13 +488,13 @@ function drawVista(g, room, camX, camY, t) {
     else { g.fillStyle = 'rgba(255,200,120,0.5)'; g.fillRect(Math.round(x), Math.round(y), 1, 1); }          // (a lit window)
   }
   g.restore();
-  // the Vltava, with the moon on it, and Charles's bridge across
-  const ry = hz + 44; g.fillStyle = '#4a6a9c'; for (let x = 0; x < W; x += 4) { const w = x + camX * 0.1; g.fillRect(x, Math.round(ry + Math.sin(w * 0.021) * 3), 4, Math.round(10 + Math.sin(w * 0.013 + 1) * 3)); }
-  g.fillStyle = 'rgba(170,200,235,0.55)'; for (let i = 0; i < 22; i++) { const x = wrap(hash1(i * 5.7) * 520 - camX * 0.1 + t * 0.03, 520) - 60; if (Math.sin(t * 0.04 + i * 1.9) > 0.1) g.fillRect(Math.round(x), Math.round(ry + 3 + hash1(i * 9.1) * 6), 2 + (i % 3), 1); }
-  const bx = wrap(180 - camX * 0.1, 760) - 180; g.fillStyle = '#10182a';
-  g.fillRect(Math.round(bx), ry - 3, 120, 4); for (let k = 0; k <= 8; k++) g.fillRect(Math.round(bx + k * 15 - 2), ry, 5, 12); for (const k of [0, 8]) { g.fillRect(Math.round(bx + k * 15 - 4), ry - 15, 8, 14); g.fillRect(Math.round(bx + k * 15 - 2), ry - 19, 4, 4); }
+  // the Vltava, broad below, with the moon on it
+  const ry = hz + 34, water = g.createLinearGradient(0, ry, 0, ry + 36); water.addColorStop(0, '#5877a8'); water.addColorStop(1, '#314a75'); g.fillStyle = water;
+  for (let x = 0; x < W; x += 4) { const w = x + camX * 0.1, top = Math.round(ry + Math.sin(w * 0.021) * 2); g.fillRect(x, top, 4, ry + 38 - top); }
+  g.fillStyle = 'rgba(170,200,235,0.55)'; for (let i = 0; i < 34; i++) { const x = wrap(hash1(i * 5.7) * 520 - camX * 0.1 + t * 0.03, 520) - 60, d = hash1(i * 9.1); if (Math.sin(t * 0.04 + i * 1.9) > 0.1) g.fillRect(Math.round(x), Math.round(ry + 3 + d * 28), 2 + Math.round(d * 3), 1); }
+  charlesBridge(g, wrap(150 - camX * 0.1, 640) - 130, ry, t);
   // the graveyard on its hills, and the mire nearer in
-  layerScaled(g, A.graves, 0.4, camX * 0.15, hz + 52);
+  layerScaled(g, A.graves, 0.4, camX * 0.15, hz + 60);
   for (let i = -1; i < 5; i++) {          // (the mire: clumps of its great gnarled trees, small and far below, with the water between)
     const span = 150, x = i * span + 40 - wrap(camX * 0.24, span), k = Math.round((x + camX * 0.24) / span), sc = 0.24 + 0.08 * hash1(k * 3.3), w = A.mire.width * sc, h = A.mire.height * sc;
     if (hash1(k * 7.7) < 0.75) g.drawImage(A.mire, Math.round(x + hash1(k) * 40), Math.round(H - h + 6), Math.round(w), Math.round(h));

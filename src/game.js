@@ -62,7 +62,7 @@ const hsl2rgb = h => { const k = h / 60, i = Math.floor(k) % 6, f = k - Math.flo
 // Both tables below climb in that order: when the order of the castle changes, change them with it (and the 'abilities' of the zone's rooms in levelgen.js).
 const ZONE_HP = { 6: 1, 1: 1.15, 7: 1.4, 2: 1.95, 9: 2.15, 11: 2.35, 3: 2.9, 4: 3.2, 8: 3.4, 10: 3.5, 12: 4.0, 5: 4.2 };          // (how much tougher the ordinary monsters are in each zone: it climbs through the game)
 // BOSSES have far more life than the monsters of their zone, and hit harder, and both grow the later the zone: [life factor, damage factor]
-const BOSS_K = { 6: [2.0, 1.25], 1: [2.3, 1.3], 7: [2.6, 1.4], 2: [3.2, 1.55], 9: [3.4, 1.6], 11: [3.6, 1.65], 3: [4.0, 1.75], 4: [4.3, 1.85], 8: [4.5, 1.9], 10: [4.7, 1.95], 5: [5.2, 2.15] };
+const BOSS_K = { 6: [2.0, 1.25], 1: [2.3, 1.3], 7: [2.6, 1.4], 2: [3.2, 1.55], 9: [3.4, 1.6], 11: [3.6, 1.65], 3: [4.0, 1.75], 4: [4.3, 1.85], 8: [4.5, 1.9], 10: [4.7, 1.95], 12: [4.6, 1.92], 5: [5.2, 2.15] };
 
 // the boss flags a sealed door asks for -> where that master is to be found (the door's dialogue lists the ones that still live)
 const LOCK_HINTS = {
@@ -263,7 +263,7 @@ export class Game {
   applyCode(code) {
     if (code !== 'all') return; const S = this.save;
     for (const k of Object.keys(S.abilities)) S.abilities[k] = true;
-    for (const f of ['got_mantle', 'got_lantern', 'got_shard', 'got_spring', 'got_alembic', 'got_astrolabe', 'got_ouroboros', 'got_shoes', 'got_athanor']) S.flags[f] = true;
+    for (const f of ['got_mantle', 'got_lantern', 'got_shard', 'got_spring', 'got_alembic', 'got_astrolabe', 'got_ouroboros', 'got_shoes', 'got_athanor', 'got_signet']) S.flags[f] = true;
     for (let n = 1; n <= PAGE_COUNT; n++) { S.flags['page' + n] = true; markPage(n); }
     for (const id of Object.keys(ITEMS)) addItem(S, id, ITEMS[id].max);
     for (const id of this.world.stones || []) S.flags['tp_' + id] = true;
@@ -425,7 +425,8 @@ export class Game {
   // the Mirror Shard: an enemy's arrow, bone, orb or thrown item is sent back (at the nearest foe in front, else straight back), faster, and now it hurts them
   reflectable(pr) { return pr.owner === 'enemy' && !pr.reflected && typeof pr.vx === 'number' && typeof pr.vy === 'number' && !(pr instanceof Column) && !(pr instanceof Shockwave) && !(pr instanceof FirePatch) && pr.kind !== 'wisp'; }
   reflect(pr, p) {
-    const sp = Math.max(2.6, Math.hypot(pr.vx, pr.vy) * 1.25); const ang = Math.atan2(-pr.vy, -pr.vx);          // (a reflected shot is only turned aside: it flies back the way it came and hurts nothing)
+    const sp = Math.max(2.6, Math.hypot(pr.vx, pr.vy) * 1.25); const ang = Math.atan2(-pr.vy, -pr.vx);          // (a reflected shot is only turned aside: it flies back the way it came and hurts nothing - unless he wears the Reverberation Signet: see updateProjectiles)
+    pr.dmg0 = pr.dmg;
     pr.owner = 'player'; pr.reflected = true; pr.vx = Math.cos(ang) * sp; pr.vy = Math.sin(ang) * sp; pr.grav = 0; pr.pierce = false; pr.life = Math.max(pr.life || 0, 140); pr.dmg = 0;
     A.sfx('block'); this.fx.ring(pr.x, pr.y, 22, [0.8, 0.9, 1], 12, 0.25); this.fx.sparks(pr.x, pr.y, 8, [[1, 1, 1], [0.7, 0.85, 1]], 3, {}); this.popup(pr.x, pr.y - 12, 'REFLECTED', '#cfe2ff');
   }
@@ -563,13 +564,24 @@ export class Game {
       if (pr instanceof Column) continue;
       const box = pr.box;
       if (pr.owner === 'player') {
-        if (!pr.reflected) for (const e of this.enemies) if (!e.dead && e.hitBy(box)) { if (e.hurt(pr.dmg, pr.vx >= 0 ? 1 : -1, { id: -(this.attackCounter + 5000 + Math.floor(Math.random() * 1e6)), color: '#ffb060', kb: 1.4, fire: !!pr.fireTiles })) { pr.explode(this); break; } }
+        if (pr.reflected && this.save.flags.got_signet) this.signetHit(pr, box);          // the Reverberation Signet: what the Lacuna turns aside now wounds
+        if (!pr.reflected) for (const e of this.enemies) if (!e.dead && e.hitBy(box)) { if (e.parry && e.parry(pr, this)) break; if (e.hurt(pr.dmg, pr.vx >= 0 ? 1 : -1, { id: -(this.attackCounter + 5000 + Math.floor(Math.random() * 1e6)), color: '#ffb060', kb: 1.4, fire: !!pr.fireTiles })) { pr.explode(this); break; } }
         for (const o of this.props) if (o.hit && !o.dead && overlap(box, o.box)) { o.hit(this, pr.dmg, 1); pr.explode(this); break; }
       } else if (!p.dead && overlap(box, p.hurtbox)) {
         if (p.hurt(pr.dmg, pr.x, { kb: pr instanceof FirePatch ? 1 : 2 })) { if (!(pr instanceof Shockwave) && !(pr instanceof FirePatch) && !pr.pierce) pr.explode ? pr.explode(this) : (pr.dead = true); }
       }
     }
     this.projectiles = this.projectiles.filter(p => !p.dead);
+  }
+
+  // THE REVERBERATION SIGNET (the Black Knight's): a shot knocked aside with the Lacuna Shard hurts whatever it flies into, as hard as the arm that turned it (his sword's power), or as hard as it was if that is harder.  The masters of the
+  // castle are proof against it, and nobody who is no foe is touched.
+  signetHit(pr, box) {
+    if (pr.dead) return;
+    for (const e of this.enemies) {
+      if (e.dead || e.invuln || e.isBoss || e.talk || e.calm || !e.hitBy(box)) continue;
+      if (e.hurt(Math.max(pr.dmg0 || 0, this.player.atkPower), pr.vx >= 0 ? 1 : -1, { id: -Math.floor(Math.random() * 1e9) - 1e6, color: '#d9c8ff', kb: 1.2 })) { this.fx.ring(pr.x, pr.y, 18, [0.85, 0.75, 1], 12, 0.25); pr.explode ? pr.explode(this) : (pr.dead = true); return; }
+    }
   }
 
   // -------------------------------------------------------------------------------- bosses

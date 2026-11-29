@@ -24,7 +24,7 @@ class Thrown {
   hb() { return { x: this.x - this.w / 2, y: this.y - this.h / 2, w: this.w, h: this.h }; }
   solidAt(g, x, y) { return g.room.solid(Math.floor(x / T), Math.floor(y / T)); }
   // enemies currently touched (that haven't been hit by this throw yet)
-  touching(g) { const b = this.hb(), out = []; for (const e of g.enemies) if (!e.dead && !this.hits.has(e) && e.hitBy(b)) out.push(e); return out; }
+  touching(g) { const b = this.hb(), out = []; for (const e of g.enemies) if (!e.dead && !this.hits.has(e) && e.hitBy(b)) { if (e.parry && e.parry(this, g)) return []; out.push(e); } return out; }          // (parry: the Black Knight turns it back on its thrower)
   strike(g, e, dmg, color, extra = {}) { this.hits.add(e); return e.hurt(dmg, this.dir, { id: hitId(), color, kb: 1.1, ...extra }); }
   explode() { this.dead = true; }
   step(g) {                                                       // returns 'wall' | 'floor' | null after moving one step
@@ -39,7 +39,7 @@ class Thrown {
 }
 
 class Dagger extends Thrown {
-  constructor(g, x, y, dir, dmg) { super(x, y, dir * 5.4, 0, { dmg, w: 8, h: 4, grav: 0.015, life: 55 }); }
+  constructor(g, x, y, dir, dmg) { super(x, y, dir * 5.4, 0, { dmg, w: 8, h: 4, grav: 0.015, life: 55, look: 'dagger' }); }
   update(g) {
     const r = this.step(g);
     if (r === 'wall' || r === 'floor') { g.fx.sparks(this.x + this.dir * 4, this.y, 4, [[1, 1, 1], [0.7, 0.75, 0.9]], 1.6); A.sfx('block'); this.dead = true; return; }
@@ -53,7 +53,7 @@ class Dagger extends Thrown {
 // and trails white sparks.  It breaks on walls and on the first thing it hits.
 const seen = (g, x0, y0, x1, y1) => { for (let i = 1; i < 8; i++) { const k = i / 8; if (g.room.solid(Math.floor((x0 + (x1 - x0) * k) / T), Math.floor((y0 + (y1 - y0) * k) / T))) return false; } return true; };
 class MagicArrow extends Thrown {
-  constructor(g, x, y, dir, dmg) { super(x, y, dir * 4, -0.3, { dmg, w: 8, h: 6, life: 160 }); this.ang = dir > 0 ? -0.07 : Math.PI + 0.07; this.spd = 4; this.target = null; }
+  constructor(g, x, y, dir, dmg) { super(x, y, dir * 4, -0.3, { dmg, w: 8, h: 6, life: 160, look: 'marrow' }); this.ang = dir > 0 ? -0.07 : Math.PI + 0.07; this.spd = 4; this.target = null; }
   pick(g) {
     let best = null, bs = 1e9; const ca = Math.cos(this.ang), sa = Math.sin(this.ang);
     for (const e of g.enemies) {
@@ -98,7 +98,7 @@ class GroundFlame {
 }
 
 class ThrownTorch extends Thrown {
-  constructor(g, x, y, dir, dmg, burn) { super(x, y, dir * 1.8, -3.9, { dmg, burn, w: 8, h: 8, grav: 0.14, life: 160, spin: 0.22 * dir }); }          // (a high lob: up and over, landing about as far as before)
+  constructor(g, x, y, dir, dmg, burn) { super(x, y, dir * 1.8, -3.9, { dmg, burn, w: 8, h: 8, grav: 0.14, life: 160, spin: 0.22 * dir, look: 'torch' }); }          // (a high lob: up and over, landing about as far as before)
   update(g) {
     const r = this.step(g);
     g.fx.fire(this.x, this.y, { scale: 0.5, n: 1 }); g.fx.light(this.x, this.y, 78, 0.95, [1, 0.72, 0.35]); g.fx.glow(this.x, this.y, 26, [1, 0.6, 0.2], 0.4);          // (its flame lights the air round it as it flies)
@@ -134,7 +134,7 @@ class SaltBed {
   draw() {}
 }
 class SaltThrow extends Thrown {
-  constructor(g, x, y, dir, dmg) { super(outOfWall(g, x, y, dir), y, dir * 1.95, -2.05, { dmg, w: 10, h: 8, grav: 0.16, life: 120 }); this.cloud = g.fx.salt.throwSalt(this, saltWorld(g)); }          // (a flatter arc than the old flask's: it rises two thirds as high and lands a little shorter)
+  constructor(g, x, y, dir, dmg) { super(outOfWall(g, x, y, dir), y, dir * 1.95, -2.05, { dmg, w: 10, h: 8, grav: 0.16, life: 120, look: 'salt' }); this.cloud = g.fx.salt.throwSalt(this, saltWorld(g)); }          // (a flatter arc than the old flask's: it rises two thirds as high and lands a little shorter)
   burst(g, at) { this.dead = true; A.sfx('salt'); g.addProjectile(new SaltBed(g, this.dmg, this.cloud, { x: this.x, y: this.y, dir: this.dir, ...at })); }
   update(g) {
     g.fx.light(this.x, this.y, 36, 0.55, [0.95, 0.95, 0.9]);
@@ -150,6 +150,40 @@ class SaltThrow extends Thrown {
   }
   draw() {}
 }
+
+// ------------------------------------------------------------------------------------------------ turned back
+// A THROWN THING TURNED ON ITS THROWER (the Black Knight): it hangs a moment where it was stopped, then flies back at where he stood - the dagger and the arrow straight, the torch and the salt in an arc.
+// It is an enemy's shot like any other: it hurts, and the Lacuna Shard can knock it aside again.
+class Turned {
+  constructor(g, shot, tx, ty, dmg) {
+    this.look = shot.look || 'dagger'; this.x = shot.x; this.y = shot.y; this.owner = 'enemy'; this.dmg = dmg; this.kScaled = true; this.dead = false; this.t = 0; this.w = 9; this.h = 8; this.life = 150; this.rot = shot.rot || 0; this.k = { glow: null };
+    const HANG = 8, dx = tx - this.x, dy = ty - this.y; this.hang = HANG;
+    if (this.look === 'torch' || this.look === 'salt') { const frames = clamp(Math.abs(dx) / 3, 26, 52); this.grav = 0.14; this.vx = clamp(dx / frames, -3.4, 3.4); this.vy = dy / frames - 0.5 * this.grav * frames; }
+    else { const a = Math.atan2(dy, dx); this.grav = 0; this.vx = Math.cos(a) * 3.4; this.vy = Math.sin(a) * 3.4; }
+    if (this.look === 'salt') this.cloud = g.fx.salt.throwSalt(this, saltWorld(g));
+  }
+  get box() { return { x: this.x - this.w / 2, y: this.y - this.h / 2, w: this.w, h: this.h }; }
+  get dir() { return this.vx >= 0 ? 1 : -1; }
+  update(g) {
+    this.t++; if (this.hang > 0) { this.hang--; g.fx.glow(this.x, this.y, 12, [1, 0.55, 0.2], 0.6); return; }
+    this.vy += this.grav || 0; this.x += this.vx; this.y += this.vy; if (this.look === 'torch') this.rot += 0.22 * this.dir;
+    if (--this.life <= 0) { this.dead = true; return; }
+    if (this.look === 'torch') { g.fx.fire(this.x, this.y, { scale: 0.5, n: 1 }); g.fx.light(this.x, this.y, 70, 0.9, [1, 0.72, 0.35]); }
+    else if (this.t % 2 === 0) g.fx.emit({ x: this.x - this.vx, y: this.y - this.vy, vx: 0, vy: 0, life: 14, s0: 5, s1: 1, c0: [1, 0.65, 0.25], c1: [0.6, 0.1, 0.3], a0: 0.9, a1: 0, kind: 6 });          // (it trails the colour of his blade)
+    if (g.room.solid(Math.floor(this.x / T), Math.floor(this.y / T))) this.explode(g);
+  }
+  explode(g) { this.dead = true; g.fx.sparks(this.x, this.y, 6, [[1, 0.9, 0.6], [1, 0.5, 0.2]], 2); if (this.look === 'torch') { g.fx.burst(this.x, this.y, 8, COLORS.fire, { speed: 1.6, s0: 10 }); A.sfx('fire'); } }
+  draw(ctx, cx, cy) {
+    const x = Math.round(this.x - cx), y = Math.round(this.y - cy), d = this.dir;
+    if (this.look === 'torch') { ctx.save(); ctx.translate(x, y); ctx.rotate(this.rot); ctx.fillStyle = '#6a4220'; ctx.fillRect(-1, -2, 2, 8); ctx.fillStyle = '#2a1a0c'; ctx.fillRect(-2, -3, 4, 3); ctx.restore(); return; }
+    if (this.look === 'salt') return;          // (the grains are the effects layer's)
+    ctx.save(); ctx.translate(x, y); ctx.rotate(this.grav ? 0 : Math.atan2(this.vy, this.vx));
+    if (this.look === 'marrow') { ctx.fillStyle = '#9bb0ff'; ctx.fillRect(-8, -3, 3, 2); ctx.fillRect(-8, 1, 3, 2); ctx.fillStyle = '#e9efff'; ctx.fillRect(-6, -0.5, 10, 1); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(3, -2.5); ctx.lineTo(8, 0); ctx.lineTo(3, 2.5); ctx.closePath(); ctx.fill(); }
+    else { ctx.fillStyle = '#dfe6f5'; ctx.fillRect(-4, -1, 8, 2); ctx.fillStyle = '#ffffff'; ctx.fillRect(1, -1, 3, 1); ctx.fillStyle = '#8a5a2a'; ctx.fillRect(-6, -1, 3, 2); }
+    ctx.restore();
+  }
+}
+export function turnBack(g, shot, tx, ty, dmg) { const q = new Turned(g, shot, tx, ty, dmg); return q; }
 
 // ------------------------------------------------------------------------------------------------ salt (the player's, and the twin's: mirror.js)
 // what a grain can strike in this room (see salt.js)

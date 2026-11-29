@@ -194,6 +194,10 @@ The Reflection: Then she knows what you became. I remember the man who was. He h
 [boss THE REFLECTION after]
 The Reflection: Break the glass, and you only see yourself in pieces.
 
+; on the Parapets: the Black Knight, before the gatehouse
+[boss THE BLACK KNIGHT before]
+The Black Knight: None shall pass.
+
 [boss THE SERAPH OF ASH before]
 The Seraph of Ash: Lay down your sword, Stranger. Grief is heavier than steel, and that blade is both. I can take it from you.
 The Stranger: I do not want it taken. I need it.
@@ -348,15 +352,15 @@ The Lady: The hall rang with feasting once. Be careful. I am not the only ghost 
 
 ; in room dv, past its gate (the side that has no lever)
 [tablet tabdrowned]
-THE GATE IS WORKED FROM THE OTHER SIDE.
+This gate it opened from the other side.
 
 ; in room hp, at the gate (the side that has no lever)
 [tablet tabplunge]
-THE GATE IS WORKED FROM THE OTHER SIDE.
+This gate it opened from the other side.
 
 ; on the Parapets: in the gatehouse, west of the gate (the side that has no lever)
 [tablet tabparapet]
-THE GATE IS WORKED FROM THE OTHER SIDE.
+This gate it opened from the other side.
 
 ; on the Parapets: in the Watch Room
 [tablet tabwatch]
@@ -364,7 +368,7 @@ The Lady: Look how small it all is from here. I used to think nothing could reac
 
 ; in room h3
 [tablet tab4]
-The Lady:  These stairs climb to the chapel. The bells have not rung since the Lord of Darkness came.
+The Lady:  Arx Noctis climbs so high. Towers of darkness dominating the sky... 
 
 ; in room c1
 [tablet tab5]

@@ -46,6 +46,7 @@ export const BEST = {
   boss_drowned: ['THE DROWNED WARDEN', 'It keeps the flooded gate that the water was made to hold.'],
   boss_vampire: ['THE CRIMSON COUNT', 'Master of the crypts. He wakes his household one by one.'],
   boss_colossus: ['THE BRAZEN HIEROPHANT', 'The engineer\'s great work: a brass priest of the machine that holds the sun below the hills.'],
+  boss_blackknight: ['THE BLACK KNIGHT', 'A shadow in black plate, set to hold the wall. Whoever sent him is long gone; he has had no word to stand aside.'],
   boss_mirror: ['THE REFLECTION', 'It steps out of the glass wearing your face, and carries whatever you carry.'],
   boss_librarian: ['THE LIBRARIAN', 'He was asked only to keep the keys. He keeps everything, and nothing may be borrowed.'],
   boss_rimewyrm: ['THE RIMEWYRM', 'The cold that came up from the foundations learned to move. It guards the key the Library asks for, and wears the ice like a second skin.'],

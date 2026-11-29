@@ -6,6 +6,7 @@ import { W, H, rand, clamp, noise1, TAU } from './util.js';
 import { Cloak } from './cloak.js';
 import { Post } from './post.js';
 import { Slashes } from './slash.js';
+import { FlameBlades } from './flameblade.js';
 import { SaltGrains } from './salt.js';
 
 const FXS = 2;   // effect canvas is rendered at 2x the pixel-art resolution (soft glows over crisp sprites)
@@ -388,6 +389,7 @@ export class FX {
     this.focus = null;                              // the hero's position {x, y}: wisps will not let it come near
     this.cloak = new Cloak(this.scene);          // the hero's white cloak (see cloak.js)
     this.slashes = new Slashes(this.scene);      // the sword swipes (see slash.js)
+    this.blades = new FlameBlades(this.scene);   // flaming blades (see flameblade.js)
     this.salt = new SaltGrains(this.scene);      // thrown salt and the beds it lies in (see salt.js)
     this.alpha = new PSystem(800, false, this.scene, 1);
     this.add = new PSystem(5000, true, this.scene, 2);
@@ -400,11 +402,14 @@ export class FX {
 
   // a sword swipe, for whoever has just swung (see Slashes.add in slash.js; nothing happens unless that frame of that sheet had a painted swipe)
   swipe(o) { return this.slashes.add(o); }
+  // a flaming blade, wherever its wielder holds it this step (see flameblade.js); dropBlade takes it away
+  blade(key, o) { this.blades.set(key, o); }
+  dropBlade(key) { this.blades.drop(key); }
 
   // wipe everything (used when changing rooms)
   reset() {
     this.water = []; this.waterU.uN.value = 0; this.waterMesh.visible = false;
-    this.slashes.reset(); this.salt.reset();
+    this.slashes.reset(); this.salt.reset(); this.blades.reset();
     this.add.n = 0; this.alpha.n = 0; this.gusts.length = 0; this.wisps.set(0); this.lights.length = 0; this.pendingThunder.length = 0; this.flashA = 0; this.hurt = 0;
     for (const q of this.quads) { q.m.visible = false; this.quadPool.push(q.m); } this.quads.length = 0;
     for (const b of this.bolts) { for (const m of b.parts) { this.scene.remove(m); m.material.dispose(); } for (const g of b.geos) g.dispose(); } this.bolts.length = 0;
@@ -655,7 +660,7 @@ export class FX {
         for (let i = 0; i < 6; i++) { const g = this.gusts[i]; if (g) { F.uG.value[i].set(g.x, g.y, g.vx, g.vy); F.uGP.value[i].set(g.r, g.k); } else { F.uG.value[i].set(0, 0, 0, 0); F.uGP.value[i].set(1, 0); } } } }
     { const R = this.rainU; R.uCount.value = this.rainCount === undefined ? 0.52 : this.rainCount; R.uAmt.value += ((this.ambient === 'rain' ? (this.rainK === undefined ? 1 : this.rainK) : 0) - R.uAmt.value) * 0.06; this.rainMesh.visible = R.uAmt.value > 0.01; if (this.rainMesh.visible) R.uTime.value = this.time; }          // (rain: one full-screen shader, fading in and out)
     if (this.waterMesh.visible) { this.pickWater(); this.waterU.uCam.value.set(this.camX + this.shakeX, this.camY + this.shakeY); this.waterU.uTime.value = this.time; }
-    this.add.mat.uniforms.uTime.value = this.time; this.alpha.mat.uniforms.uTime.value = this.time;
+    this.add.mat.uniforms.uTime.value = this.time; this.alpha.mat.uniforms.uTime.value = this.time; this.blades.tick(this.time);
     this.add.upload(); this.alpha.upload(); this.salt.upload();
     for (const q of this.quads) {
       const t = q.hold ? 0.5 : clamp(q.life / q.max, 0, 1), m = q.m, uu = m.userData.mat.uniforms;

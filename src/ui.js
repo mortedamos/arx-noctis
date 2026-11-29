@@ -358,7 +358,7 @@ export function controlsScreen(ctx) {
 // what the hero has found, for the pause screen: the four powers (dim and unnamed until found), the Magic Shoes and the other relics once found, and the keys he carries
 const POWERS = [['djump', 'feather', 'AETHER FEATHER'], ['dash', 'boot', 'QUICKSILVER'], ['ember', 'ember', 'SULPHUR'], ['thunder', 'thunder', 'VITRIOL']];
 // what the pause screen lists as FOUND: the four powers, the relics the bosses leave, and the keys you carry (each with what it is and what it does, for the cursor to read out)
-const RELICS = [['got_mantle', 'mantle', 'SALAMANDER', 'mantle'], ['got_lantern', 'lantern', 'IGNIS VAPOUR', 'lantern'], ['got_shard', 'shard', 'LACUNA', 'shard'], ['got_spring', 'spring', 'PERPETUUM', 'spring'], ['got_shoes', 'shoes', 'HERMES SHOES', 'shoes'], ['got_alembic', 'alembic', 'ALEMBIC STRIKE', 'alembic'], ['got_astrolabe', 'astrolabe', 'ASTROLABE', 'astrolabe'], ['got_ouroboros', 'ouroboros', 'OUROBOROS', 'ouroboros'], ['got_athanor', 'athanor', 'ATHANOR', 'athanor']];
+const RELICS = [['got_mantle', 'mantle', 'SALAMANDER', 'mantle'], ['got_lantern', 'lantern', 'IGNIS VAPOUR', 'lantern'], ['got_shard', 'shard', 'LACUNA', 'shard'], ['got_spring', 'spring', 'PERPETUUM', 'spring'], ['got_shoes', 'shoes', 'HERMES SHOES', 'shoes'], ['got_alembic', 'alembic', 'ALEMBIC STRIKE', 'alembic'], ['got_astrolabe', 'astrolabe', 'ASTROLABE', 'astrolabe'], ['got_ouroboros', 'ouroboros', 'OUROBOROS', 'ouroboros'], ['got_athanor', 'athanor', 'ATHANOR', 'athanor'], ['got_signet', 'signet', 'REVERBERATION', 'signet']];
 const KEY_USE = { key_grave: "THE GRAVEKEEPER'S VAULT, OFF THE MOURNING FIELDS.", key_hall: "THE STEWARD'S VAULT, OFF THE PORTRAIT GALLERY.", key_chapel: "THE VERGER'S VAULT, OFF THE BELL GALLERY.", key_crypt: 'THE DOOR OF THE ORLOJ TOWER, HIGH ABOVE SMOULDERING LANE IN PRAGUE.', key_mire: "THE FERRYMAN'S VAULT, OFF THE WEEPING HOLLOW.", key_gear: "THE ENGINEER'S VAULT, OFF THE ESCAPEMENT.", key_frost: 'THE DOOR OF THE LIBRARY OF AGES, AT THE CROSSING HALL.', key_gold: 'THE DOOR OF THE SHADOW THRONE, AT THE CROSSING HALL.' };
 export function foundItems(g) {
   const S = g.save, F = S.flags, AB = (g.info && g.info.ABILITIES) || {}, UP = (g.info && g.info.UPGRADES) || {}, rows = [];
@@ -368,21 +368,24 @@ export function foundItems(g) {
   for (const k of KEYS) if (F['has_' + k.id] && !F['unlocked_' + k.id]) rows.push({ ic: 'key', name: k.name, has: true, key: k, title: k.name, desc: 'IT OPENS ' + (KEY_USE[k.id] || 'ONE LOCKED DOOR.') + ' THE DOOR IS DRAWN WITH ITS PADLOCK IN THE KEY\'S OWN COLOUR.' });
   return rows;
 }
-// the list: where each row's middle is (the keys sit in one row under the list).  It is set small: with every power and relic found (and the seals) there are fourteen rows, and the eight keys under them must still be on the screen
-const FOUND_Y = 57, FOUND_STEP = 9, FOUND_TEXT = 0.8;
-function foundLayout(rows) {
-  const list = rows.filter(r => !r.key), y0 = FOUND_Y + list.length * FOUND_STEP + 1, pos = [];
-  let ki = 0; for (const r of rows) { if (r.key) { pos.push({ x: 19 + ki * 14.5, y: y0 + 15, key: true }); ki++; } else pos.push({ x: 20, y: FOUND_Y + pos.length * FOUND_STEP, key: false }); }
-  return { pos, y0, list };
+// the list: where each row's middle is.  It never leaves its box: the keys are pinned in one row at its foot, and the list above them SCROLLS (top = the first row shown) when there is more than fits.
+const FOUND_Y = 57, FOUND_STEP = 9, FOUND_TEXT = 0.8, FOUND_KEYS = 184;          // (FOUND_KEYS: where the word KEYS stands; the keys are 15 below it)
+function foundLayout(rows, top = 0) {
+  const list = rows.filter(r => !r.key), end = rows.length > list.length ? FOUND_KEYS - 3 : 205, vis = Math.floor((end - FOUND_Y + FOUND_STEP / 2) / FOUND_STEP), last = Math.max(0, list.length - vis), at = clamp(top, 0, last), pos = [];
+  let ki = 0, li = 0; for (const r of rows) { if (r.key) { pos.push({ x: 19 + ki * 14.5, y: FOUND_KEYS + 15, key: true }); ki++; } else { const i = li++ - at, hidden = i < 0 || i >= vis; pos.push({ x: 20, y: hidden ? -999 : FOUND_Y + i * FOUND_STEP, key: false, hidden }); } }
+  return { pos, y0: FOUND_KEYS, list, top: at, vis, last, end };
 }
+// the first row to show, so that row `sel` of the list is in view with one to spare on either side of it
+function foundScroll(rows, top, sel) { const L = foundLayout(rows, top); if (sel < 0 || sel >= L.list.length) return L.top; return clamp(sel - 1 < L.top ? sel - 1 : sel + 2 > L.top + L.vis ? sel + 2 - L.vis : L.top, 0, L.last); }
 // is a tap on that thing?
-const foundAt = (p, t) => (p.key ? Math.abs(t.x - p.x) <= 7.25 && Math.abs(t.y - p.y) <= 10 : t.x >= 8 && t.x <= 132 && Math.abs(t.y - p.y) <= FOUND_STEP / 2);
+const foundAt = (p, t) => !p.hidden && (p.key ? Math.abs(t.x - p.x) <= 7.25 && Math.abs(t.y - p.y) <= 10 : t.x >= 8 && t.x <= 132 && Math.abs(t.y - p.y) <= FOUND_STEP / 2);
 function foundPanel(ctx, g, pm) {
-  const rows = foundItems(g), L = foundLayout(rows), sel = pm && pm.foc === 'found' ? pm.sel : -1;
+  const rows = foundItems(g), L = foundLayout(rows, pm ? pm.top : 0), sel = pm && pm.foc === 'found' ? pm.sel : -1;
   panel(ctx, 8, 36, 124, 174); drawText(ctx, 'FOUND', 70, 42, { align: 'center', color: GOLD, scale: 1.3 });
   let ki = 0;
+  if (L.top > 0) drawText(ctx, '^', 122, FOUND_Y - 8, { align: 'center', color: DIM }); if (L.top < L.last) drawText(ctx, 'v', 122, L.end - 1, { align: 'center', color: DIM });          // (there is more above, or below)
   rows.forEach((r, i) => {
-    const p = L.pos[i], on = i === sel;
+    const p = L.pos[i], on = i === sel; if (p.hidden) return;
     if (!r.key) { if (on) { ctx.fillStyle = 'rgba(232,184,74,0.18)'; ctx.fillRect(10, p.y - 4.5, 120, FOUND_STEP); } icon(ctx, r.ic, p.x, p.y, 0.6, r.has ? 1 : 0.2); drawText(ctx, r.name, 29, p.y - 3, { scale: FOUND_TEXT, color: !r.has ? '#4a4458' : on ? GOLD : PALE }); if (on) drawText(ctx, '>', 11, p.y - 3, { scale: FOUND_TEXT, color: GOLD }); }
     else {
       if (ki === 0) drawText(ctx, 'KEYS', 14, L.y0, { scale: FOUND_TEXT, color: DIM }); ki++;
@@ -394,7 +397,7 @@ function foundPanel(ctx, g, pm) {
 
 export class PauseMenu {
   constructor(g) {
-    this.g = g; this.mode = 'main'; this.foc = 'menu'; this.sel = 0; this.opts = optionsMenu(() => { this.mode = 'main'; });
+    this.g = g; this.mode = 'main'; this.foc = 'menu'; this.sel = 0; this.top = 0; this.opts = optionsMenu(() => { this.mode = 'main'; });
     this.note = null; this.armed = 0;          // (a line of feedback under the menu - { text, bad, t } - and the countdown of a QUICK LOAD that has been asked for once)
     const say = (text, bad = false) => { this.note = { text, bad, t: 170 }; };
     this.main = new Menu([{ label: 'RESUME', action: () => g.resume() }, { label: 'MAP', action: () => g.openMap() }, { label: 'BESTIARY', action: () => { this.mode = 'bestiary'; this.best = new BestiaryScreen(g, () => { this.mode = 'main'; }); } }, { label: () => 'LETTERS  ' + savePages(g.save).size + '/' + PAGE_COUNT, action: () => { this.mode = 'letters'; this.book = new LetterBook(() => { this.mode = 'main'; }, savePages(g.save)); } },
@@ -406,12 +409,13 @@ export class PauseMenu {
   }
   // LEFT moves the cursor over to the list of found things: UP / DOWN read each one out (what it is, what it does); RIGHT, BACK or OK returns to the menu.  A tap on a thing reads it out too.
   update() { if (this.mode === 'main') {
-      const rows = foundItems(this.g), L = foundLayout(rows);
+      const rows = foundItems(this.g), L = foundLayout(rows, this.top);
       for (const t of Input.taps) { const i = L.pos.findIndex(p => foundAt(p, t)); if (i >= 0 && t.x < 132) { this.foc = 'found'; this.sel = i; A.sfx('select'); } }
       if (this.foc === 'found') {
         if (this.sel >= rows.length) this.sel = Math.max(0, rows.length - 1);
         if (Input.pressed.up && rows.length) { this.sel = (this.sel + rows.length - 1) % rows.length; A.sfx('click'); } if (Input.pressed.down && rows.length) { this.sel = (this.sel + 1) % rows.length; A.sfx('click'); }
         if (Input.pressed.right || Input.pressed.back || Input.pressed.confirm) { this.foc = 'menu'; A.sfx('back'); }
+        this.top = foundScroll(rows, this.top, this.sel);          // (the list follows the cursor)
       } else {
         if (this.armed > 0) this.armed--; if (this.note && --this.note.t <= 0) this.note = null;
         const row = this.main.rows.find(r => r.includes(this.main.i)), edge = !row || row[0] === this.main.i, i0 = this.main.i;          // (LEFT in the table moves along its row; from the first cell it goes on to the list of found things)

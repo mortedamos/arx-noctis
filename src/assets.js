@@ -54,6 +54,10 @@ Object.assign(META, { ars_mage1_r0: { face: -1, dy: 2 }, ars_mage1_r1: { face: -
 // the Gothic Hero (Ansimuz): feet on the bottom row of each cell, faces right.  hero_attack's body sits a little left of the cell centre.
 Object.assign(META, { hero_idle: { ax: 0.5 }, hero_run: { ax: 0.5 }, hero_attack: { ax: 0.47 }, hero_jump: { ay: 1 }, hero_jump_attack: {}, hero_crouch: {}, hero_hurt: {} });
 
+// the Black Knight (Fellor's pack, cut by tools/cut-knight.ps1): 119x60 cells, faces right, his feet on the bottom row; he stands left of the cell's middle, the rest is room for his blade
+export const KNIGHT_SHEETS = ['idle', 'run', 'draw', 'slash1', 'slash2', 'slash3', 'thrust', 'heavy', 'arc', 'sweep', 'art', 'roll', 'jump', 'parry', 'hurt', 'death', 'buff'].map(n => 'bk_' + n);
+Object.assign(META, Object.fromEntries(KNIGHT_SHEETS.map(id => [id, { ax: 0.3697 }])));
+
 // the swamp creature and the Ars Notoria battle sprites are drawn facing LEFT (the townsfolk face RIGHT - the Gothicvania Town demo flips them with scale.x = -1 to go left)
 const FACES_LEFT = /^(ars_|swamp_thing)/;
 
@@ -84,6 +88,7 @@ export async function loadAll(progress = () => {}) {
   ]);
   buildCyberTooth(cyberImg);              // the skull-headed serpent: one big grid sliced into strips
   buildRecolors();
+  liftFire();                             // the Black Knight's painted fire is taken out of his pictures (three.js burns it: see flameblade.js)
   liftSwipes();                           // the painted sword swipes are taken out of the hero's pictures (three.js draws them: see slash.js).  Before the twin, the white cloak and the enchantments, so none of them has one
   buildEvil();                            // the mirror twin: the hero in silver and violet (hero_*_evil)
   buildWhiteCape();                       // the hero's baked red cape -> white (used while the White Cloak option is on)
@@ -154,6 +159,22 @@ function buildLady() {
   }
   g.putImageData(d, 0, 0);
   addSheet('ghost_lady', c, s.n, s.w, s.h, { face: s.face, ax: s.ax, ay: s.ay, dx: s.dx, dy: s.dy });
+}
+
+// THE BLACK KNIGHT'S BLADE is painted in flat orange.  Those pixels are taken out of every frame and remembered (SHEET[id].fire[f] = [[x, y, how hot], ...]), and drawn back as fire by flameblade.js.
+// (the oranges of the pack: red high, green well above blue.  Its white dust, its grey flashes and the red glow of his anger stay in the picture)
+function liftFire() {
+  for (const id of KNIGHT_SHEETS) {
+    const s = SHEET[id]; if (!s) continue;
+    const c = canvasOf(s.img.width, s.img.height), g = c.getContext('2d'); g.drawImage(s.img, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height), p = d.data; s.fire = Array.from({ length: s.n }, () => []);
+    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+      const i = (y * c.width + x) * 4, R = p[i], G = p[i + 1], B = p[i + 2];
+      if (p[i + 3] < 40 || R <= 190 || G <= B + 30 || R - B <= 80) continue;
+      s.fire[Math.floor(x / s.w)].push([x % s.w, y, G > 170 ? 1 : G > 145 ? 0.55 : 0.2]); p[i + 3] = 0;
+    }
+    g.putImageData(d, 0, 0); s.img = c;
+  }
 }
 
 // The great swamp trees were drawn to hang from the top of a screen: their canopy is a flat dark BLOCK with a straight top and straight sides.  In the two-floor rooms the camera sees over it, and it showed as a

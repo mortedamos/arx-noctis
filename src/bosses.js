@@ -6,7 +6,7 @@
 //   3. a windup that always lasts at least ~0.75s before anything can hurt you; after an attack the boss is open for a beat
 // Passive body contact only does a fraction of damage; the full amount is reserved for the moment the attack is live.
 import { Enemy } from './enemies.js';
-import { drawSheet } from './assets.js';
+import { drawSheet, SHEET } from './assets.js';
 import { ICON } from './procart.js';
 import * as D from './dialogue.js';
 import { isHer, voice } from './story.js';
@@ -19,6 +19,7 @@ import { PW as HPW, PH as HPH } from './physics.js';
 import { heroFrame, JUMP_CY, JATK_CY, TwinDagger, TwinTorch, TwinSalt, TwinArrow } from './mirror.js';
 import { clamp, rand, approach, overlap } from './util.js';
 import { Icicle } from './icicles.js';
+import { turnBack } from './items.js';
 
 // name shown over the boss + colour + pictogram for each attack
 const ATTACKS = {
@@ -41,12 +42,21 @@ const ATTACKS = {
   punch: { label: 'IRON FIST', rgb: [255, 208, 74], glyph: 'chevrons' },          // (the Boiler Golem: a blow at chest height - duck under it)
   scoop: { label: 'UPPERCUT', rgb: [255, 150, 70], glyph: 'diag' },          // (a low scooping blow - jump it)
   fireball: { label: 'FIREBALL', rgb: [255, 130, 50], icon: 'ember' },
+  fireball3: { label: 'FIRE VOLLEY', rgb: [255, 110, 40], icon: 'ember' },          // (the Black Knight, angered)
   tentacles: { label: 'TENTACLES', rgb: [150, 110, 220], glyph: 'bars' },
   spores: { label: 'SPORE BURST', rgb: [140, 255, 120], icon: 'orb' },
   lunge: { label: 'BLOOD LUNGE', rgb: [255, 70, 90], glyph: 'chevrons' },
   bolts: { label: 'BLOOD BOLTS', rgb: [255, 60, 90], icon: 'orb' },
   mist: { label: 'MIST STEP', rgb: [190, 110, 255], glyph: 'diag' },
   slash: { label: 'SWORD', rgb: [214, 214, 255], glyph: 'chevrons' },
+  combo: { label: 'FLAMING CUTS', rgb: [255, 150, 60], glyph: 'chevrons' },          // (the Black Knight, and the six below)
+  combo3: { label: 'FLAMING CUTS', rgb: [255, 150, 60], glyph: 'chevrons' },
+  heavy: { label: 'SLAM', rgb: [255, 208, 74], glyph: 'down' },
+  sweep: { label: 'SWEEP', rgb: [255, 120, 60], glyph: 'chevrons' },
+  thrust: { label: 'FIRE THRUST', rgb: [255, 130, 50], icon: 'ember' },
+  art: { label: 'BLADE DANCE', rgb: [255, 90, 50], glyph: 'chevrons' },
+  burst: { label: 'INFERNO', rgb: [255, 110, 40], icon: 'ember' },
+  arc: { label: 'RISING CUT', rgb: [255, 150, 90], glyph: 'diag' },
   dash: { label: 'SHADOW DASH', rgb: [170, 110, 255], glyph: 'chevrons' },
   dagger: { label: 'DAGGERS', rgb: [200, 205, 240], icon: 'dagger' },
   torch: { label: 'TORCH', rgb: [255, 140, 60], icon: 'torchi' },
@@ -204,8 +214,8 @@ export class Column {
 
 // -------------------------------------------------------------------------------------------- Boss base
 // how bosses read the player (see Boss.choose): which of their attacks are for when you are close, far off, or in the air
-const CLOSE_ATK = new Set(['punch', 'scoop', 'gearslam', 'slam', 'stomp', 'lunge', 'strikes', 'tentacles', 'leap', 'dive', 'vents', 'shelves', 'spikes']);
-const FAR_ATK = new Set(['fireball', 'embers', 'breath', 'bolts', 'tideorbs', 'spores', 'skulls', 'feathers', 'gears', 'geysers', 'pillars', 'mist', 'summon', 'charge', 'gallop', 'pages', 'tomes', 'ink', 'frostbreath', 'souls', 'wake', 'blink']);
+const CLOSE_ATK = new Set(['combo', 'combo3', 'sweep', 'burst', 'punch', 'scoop', 'gearslam', 'slam', 'stomp', 'lunge', 'strikes', 'tentacles', 'leap', 'dive', 'vents', 'shelves', 'spikes']);
+const FAR_ATK = new Set(['thrust', 'art', 'fireball', 'embers', 'breath', 'bolts', 'tideorbs', 'spores', 'skulls', 'feathers', 'gears', 'geysers', 'pillars', 'mist', 'summon', 'charge', 'gallop', 'pages', 'tomes', 'ink', 'frostbreath', 'souls', 'wake', 'blink']);
 const AIR_ATK = new Set(['fireball', 'feathers', 'bolts', 'skulls', 'pillars', 'spores', 'embers', 'breath', 'tideorbs', 'pages', 'ink', 'frostbreath', 'souls']);
 const combo_min = w => Math.max(58, Math.round(w * 0.5));
 export class Boss extends Enemy {
@@ -1482,4 +1492,219 @@ export class BossDrowned extends Boss {
   }
 }
 
-export const BOSS_TYPES = { boss_risen: BossRisen, boss_librarian: BossLibrarian, boss_rimewyrm: BossRimewyrm, boss_drowned: BossDrowned, boss_vampire: BossVampire, boss_beast: BossBeast, boss_nightmare: BossNightmare, boss_angel: BossAngel, boss_colossus: BossColossus, boss_shadow: BossShadow, boss_cinder: BossCinder, boss_bramble: BossBramble, boss_mirror: BossMirror, boss_golem: BossGolem };
+// ============================================================================================== THE BLACK KNIGHT (the Parapets: the Knight's Post, between the Broken Wall and the Gatehouse)
+// NONE SHALL PASS.  A creature of shadow in black armour with a burning sword (Fellor's Black Knight Asset Pack; the blade's fire is three.js: flameblade.js).
+// A FAST SWORDSMAN.  He runs faster than you, dashes in, leaps on you, and gives little rest between strokes: FLAMING CUTS (a run of slashes that walks forward), SLAM (the sword raised high, then down - two waves
+// of fire run along the floor), SWEEP (a long flat cut), FIRE THRUST (a stream of flame ahead of him), SHADOW DASH (across the floor to you, cutting as he arrives), LEAP, FIREBALL (fire flung off the blade with
+// each cut), and in the second half BLADE DANCE (many cuts, advancing) and INFERNO (the fire bursts all round him).  He DODGES your strokes (a spring backwards, or a roll through you), and TELEPORTS: into
+// his own shadow and up out of another, behind you with a cut ready or well away to throw fire - to ambush you, or when you crowd him.  And WHATEVER IS THROWN AT HIM COMES BACK (see parry).
+const KS = 1.5;          // (his pictures are drawn half as big again: 46 px tall beside the hero's 40)
+// each attack is a run of parts.  sheet: the animation (bk_*); wind: the frames held while he gathers himself, over T steps (the warning); then the frames from..to at `per` steps each; live: the frame ranges that cut
+// (each range can hurt once); step: how fast he moves forward on the live frames
+const KMOVES = {
+  combo: [{ sheet: 'slash1', wind: [0, 1, 2], T: 24, from: 3, to: 8, per: 2, live: [[3, 4]], step: 3.2 }, { sheet: 'slash2', wind: [0], T: 8, from: 1, to: 8, per: 2, live: [[1, 2]], step: 3.2 }],
+  combo3: [{ sheet: 'slash1', wind: [0, 1, 2], T: 20, from: 3, to: 8, per: 2, live: [[3, 4]], step: 3.4 }, { sheet: 'slash2', wind: [0], T: 6, from: 1, to: 6, per: 2, live: [[1, 2]], step: 3.4 }, { sheet: 'slash3', wind: [5], T: 8, from: 6, to: 10, per: 3, live: [[6, 7]], step: 3.8 }],
+  heavy: [{ sheet: 'heavy', wind: [0, 1, 2, 3, 4, 5, 6, 7], T: 40, from: 8, to: 18, per: 2, live: [[9, 10]], step: 1.6, waves: 9 }],
+  sweep: [{ sheet: 'sweep', wind: [0, 1, 2, 3, 4], T: 28, from: 5, to: 12, per: 3, live: [[5, 6]], step: 3.6 }],
+  thrust: [{ sheet: 'thrust', wind: [0, 1], T: 32, from: 2, to: 10, per: 4, live: [[2, 8]], step: 0.8, stream: true }],
+  art: [{ sheet: 'art', wind: [0, 1, 2], T: 30, from: 3, to: 34, per: 2, live: [[3, 5], [10, 12], [15, 17], [23, 28]], step: 3, turn: [10, 23] }],
+  burst: [{ sheet: 'parry', wind: [0, 1, 2, 3, 4, 5], T: 36, from: 6, to: 23, per: 2, live: [[7, 10]], step: 0, burst: 62 }],
+  arc: [{ sheet: 'arc', wind: [0], T: 15, from: 1, to: 7, per: 3, live: [[1, 2]], step: 2.6 }],
+  // fire off the blade: two cuts, a ball with each - or, angered, one great sweep that throws three (shoot: the frame the fire leaves it; spread: the angles)
+  fireball: [{ sheet: 'arc', wind: [0], T: 24, from: 1, to: 7, per: 2, live: [[1, 2]], step: 0, shoot: 1, spread: [0] }, { sheet: 'slash2', wind: [0], T: 12, from: 1, to: 6, per: 2, live: [[1, 2]], step: 0, shoot: 1, spread: [0] }],
+  fireball3: [{ sheet: 'sweep', wind: [0, 1, 2, 3, 4], T: 28, from: 5, to: 12, per: 3, live: [[5, 6]], step: 0, shoot: 5, spread: [-0.22, 0, 0.22] }, { sheet: 'arc', wind: [0], T: 14, from: 1, to: 7, per: 2, live: [[1, 2]], step: 0, shoot: 1, spread: [0] }],
+};
+// what he chooses from, by how far off you are (angered: more of it, and his two great ones)
+const K_PICK = {
+  near: [['combo', 'combo', 'sweep', 'arc', 'heavy', 'thrust'], ['combo3', 'combo3', 'sweep', 'arc', 'heavy', 'art', 'burst', 'blink']],
+  mid: [['dash', 'dash', 'leap', 'thrust', 'fireball', 'blink'], ['dash', 'dash', 'leap', 'art', 'fireball3', 'blink']],
+  far: [['dash', 'dash', 'fireball', 'fireball', 'blink', 'leap'], ['dash', 'fireball3', 'fireball3', 'blink', 'leap']],
+};
+const MELEE = new Set(['combo', 'combo3', 'sweep', 'arc', 'heavy', 'burst']);
+const FIRE = [1, 0.55, 0.18];
+export class BossBlackKnight extends Boss {
+  constructor(g, x, y, o) {
+    super(g, x, y, 16, 40, o); this.hp = this.maxHp = 260; this.dmg = 14; this.xp = 420; this.bossName = 'THE BLACK KNIGHT'; this.voice = 'blackknight'; this.sub = 'NONE SHALL PASS'; this.dir = -1; this.triggerDist = 170;
+    this.deathFx = [[0.15, 0.1, 0.2], [0.4, 0.15, 0.55]]; this.ice = { w: 30, h: 52 }; this.name = 'blackknight';
+    this.fr = ['draw', 0]; this.part = 0; this.k = 0; this.live = false; this.hitDone = false; this.tpCd = 120; this.near = 0; this.struck = 0; this.struckT = 0; this.hidden = false; this.trail = []; this.fireBox = new Map(); this.parryCd = 0; this.dodgeCd = 0; this.seenAtk = 0; this.chained = false; this.wait = 30;
+  }
+  get spd() { return this.phase === 2 ? 1.18 : 1; }
+  dangerous() { return this.live; }
+  // ---- where the fire of the frame he is in lies, in the world: { x, y, w, h } (null: none).  The cuts hurt exactly where the fire is drawn
+  blade(sheet = this.fr[0], f = this.fr[1]) {
+    const key = sheet + ':' + f; let b = this.fireBox.get(key);
+    if (b === undefined) { const s = SHEET['bk_' + sheet], list = s && s.fire && s.fire[f]; b = null; if (list && list.length) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of list) { x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1); } const X0 = Math.round(-s.w * s.ax), Y0 = Math.round(-s.h * s.ay); b = [X0 + x0, Y0 + y0, x1 - x0, y1 - y0]; } this.fireBox.set(key, b); }
+    if (!b) return null; return { x: this.dir > 0 ? this.x + b[0] * KS : this.x - (b[0] + b[2]) * KS, y: this.y + b[1] * KS, w: b[2] * KS, h: b[3] * KS };
+  }
+  hurt(dmg, dir, opts = {}) { const hit = super.hurt(dmg, dir, opts); if (hit && opts.color === undefined && !this.dying) { this.struck++; this.struckT = 90; } return hit; }          // (sword blows are counted: after several he rolls out from under them)
+  // ---- NOTHING THROWN REACHES HIM: it is turned on whoever threw it.  (true: he took it.)
+  parry(shot, g) {
+    if (!this.active || this.dying || this.invuln || this.freezeT > 0 || shot.reflected || shot.dead) return false;
+    const p = g.player, dmg = Math.max(typeof shot.dmg === 'number' ? shot.dmg : 8, Math.round(this.dmg * 0.55));
+    if (shot instanceof Projectile) {          // a ball of fire: the very same one goes back
+      const x = shot.x, y = shot.y, a = Math.atan2(p.y - 24 - y, p.x - x); shot.owner = 'enemy'; shot.dmg = dmg; shot.kScaled = true; shot.vx = Math.cos(a) * 3; shot.vy = Math.sin(a) * 3; shot.life = 160; shot.fireTiles = false; shot.pierce = false; shot.turned = true; this.parried(g, x, y); return true;          // (it flies on - it is his now)
+    }
+    g.addProjectile(turnBack(g, shot, p.x, p.y - 22, dmg)); shot.dead = true; this.parried(g, shot.x, shot.y); return true;
+  }
+  parried(g, x, y) {
+    A.sfx('block'); g.fx.ring(x, y, 22, [1, 0.6, 0.2], 12, 0.25); g.fx.sparks(x, y, 10, [[1, 1, 0.8], FIRE], 3, {}); g.popup(this.x, this.y - this.h - 8, 'RETURNED', '#ffb060');
+    if (this.state === 'idle' && this.parryCd <= 0) { this.state = 'parry'; this.st = 0; this.plan = null; this.parryCd = 24; this.dir = x >= this.x ? 1 : -1; }
+  }
+  // ---- every step: the picture, the fire, the light
+  update() {
+    super.update();
+    const g = this.g; if (this.dead) { g.fx.dropBlade(this); return; }
+    if (!this.active) { this.dir = g.player.x >= this.x ? 1 : -1; this.fr = ['draw', 0]; }
+    this.glow(g);
+  }
+  glow(g) {
+    if (this.hidden || !this.active) { g.fx.dropBlade(this); return; }
+    const sheet = 'bk_' + this.fr[0], f = this.fr[1], a = this.dying > 100 ? Math.max(0, 1 - (this.dying - 100) / 45) : 1;
+    g.fx.blade(this, { sheet, f, x: this.x, y: this.y, dir: this.dir, scale: KS, alpha: a });
+    const b = this.blade(); if (!b) return;
+    g.fx.light(b.x + b.w / 2, b.y + b.h / 2, 52 + Math.min(52, b.w * 0.5), 0.8, FIRE);
+    const list = SHEET[sheet].fire[f], s = SHEET[sheet];
+    if (this.t % 2 === 0 && list.length) { const [px, py] = list[Math.floor(Math.random() * list.length)], X = (Math.round(-s.w * s.ax) + px + 0.5) * KS; g.fx.emit({ x: this.x + (this.dir > 0 ? X : -X), y: this.y + (Math.round(-s.h * s.ay) + py) * KS, vx: rand(-0.25, 0.25), vy: -rand(0.35, 1.1), life: rand(18, 38), s0: rand(2, 4), s1: 0.5, c0: [1, 0.78, 0.3], c1: [0.8, 0.15, 0.05], a0: 1, a1: 0, kind: 1 }); }
+  }
+  intro(g) {
+    const f = Math.min(17, Math.floor(this.st / 5)); this.fr = ['draw', f]; this.faceP();
+    if (this.st === 40) { A.sfx('fire'); g.fx.ring(this.x, this.y - 22, 48, FIRE, 24, 0.15); g.fx.sparks(this.x + this.dir * 15, this.y - 27, 14, [[1, 1, 0.8], FIRE], 3.4, { gy: 0.08 }); }
+    if (this.st === 70) { this.cry(); g.shake(4, 24); }
+  }
+  smoke(g, x, y, n = 8) { g.fx.smoke(x, y, n, { c0: [0.12, 0.08, 0.18], c1: [0.02, 0.01, 0.05], s0: 8, s1: 28, a: 0.75, l: 0.8 }); g.fx.burst(x, y, n, [[0.45, 0.2, 0.65], [0.08, 0.03, 0.14]], { speed: 1.4, s0: 9, up: 0.4 }); }
+  inRoom(x) { return clamp(x, 40, this.g.room.pw - 40); }
+  shadow(ambush) { this.state = 'shadow'; this.st = 0; this.plan = null; this.near = 0; this.wantAmbush = ambush; this.tpCd = Math.round((this.phase === 2 ? 140 : 210) * (0.85 + Math.random() * 0.3)); }
+  rest(wait = -4) { this.state = 'idle'; this.st = wait; this.part = 0; this.vx = 0; this.plan = null; }
+  begin(move) { this.state = move; this.st = 0; this.part = 0; this.k = 0; this.hitDone = false; this.faceP(); }
+  // start whatever has been decided on
+  act(move) {
+    const p = this.g.player; if (MELEE.has(move) && Math.abs(p.x - this.x) > 96) move = 'dash';          // (too far to cut: close the gap first)
+    this.lastAtk = move; (this.hist ||= []).push(move); if (this.hist.length > 2) this.hist.shift(); this.plan = null;
+    if (move === 'blink') { this.shadow(true); return; }
+    this.begin(move); if (move === 'leap') { this.tx = this.inRoom(p.x); this.landed = 0; }
+  }
+  // an attack is over: sometimes the next comes straight on its heels
+  after(wait) {
+    const d = Math.abs(this.g.player.x - this.x);
+    if (!this.chained && Math.random() < (this.phase === 2 ? 0.5 : 0.3)) { this.chained = true; this.act(d < 90 ? ['combo', 'arc', 'sweep'][Math.floor(Math.random() * 3)] : Math.random() < 0.5 ? 'dash' : this.phase === 2 ? 'fireball3' : 'fireball'); return; }
+    this.chained = false; this.rest(wait);
+  }
+  // out of the way of your sword: a spring backwards, or, with no room behind him, a roll through you
+  dodge(through) {
+    this.state = 'dodge'; this.st = 0; this.plan = null; this.dodgeCd = this.phase === 2 ? 55 : 80; this.faceP();
+    const back = this.x - this.dir * 74; this.through = through || this.inRoom(back) !== back; this.dodgeDir = this.through ? this.dir : -this.dir;
+  }
+  ghost(life = 12) { this.trail.push({ x: this.x, y: this.y, fr: [this.fr[0], this.fr[1]], dir: this.dir, life }); }
+  shoot(g, spread) {
+    const p = g.player, x = this.x + this.dir * 20, y = this.y - 24;
+    const aim = clamp(Math.atan2(p.y - 20 - y, Math.max(24, (p.x - x) * this.dir)), -0.55, 0.55);          // (forward, and never steeply: it can be jumped or ducked)
+    for (const s of spread) { const a = aim + s, v = this.phase === 2 ? 3.8 : 3.3; g.addProjectile(new Projectile(x, y, this.dir * Math.cos(a) * v, Math.sin(a) * v, 'fire', { dmg: 9, life: 200 })); }
+    A.sfx('fireball'); g.fx.burst(x, y, 10, COLORS.fire, { speed: 2.2, s0: 12 }); g.fx.ring(x, y, 20, FIRE, 12, 0.25);
+  }
+  ai(g) {
+    const p = g.player, dx = p.x - this.x, d = Math.abs(dx), spd = this.spd; this.live = false;
+    if (this.tpCd > 0) this.tpCd--; if (this.parryCd > 0) this.parryCd--; if (this.dodgeCd > 0) this.dodgeCd--; if (this.struckT > 0 && --this.struckT === 0) this.struck = 0;
+    if (this.t % 4 === 0 && !this.hidden) g.fx.emit({ x: this.x + rand(-9, 9), y: this.y - rand(0, 30), vx: rand(-0.12, 0.12), vy: -rand(0.1, 0.5), life: 34, s0: 7, s1: 1, c0: [0.3, 0.15, 0.45], c1: [0.04, 0.02, 0.08], a0: 0.75, a1: 0, kind: 6 });          // (shadow smokes off him)
+    for (const q of this.trail) q.life--; this.trail = this.trail.filter(q => q.life > 0);
+    if (this.state !== 'shadow') this.near = d < 40 && Math.abs(p.y - this.y) < 48 ? this.near + 1 : Math.max(0, this.near - 1);          // (how long you have been crowding him)
+    const swung = p.atkId !== this.seenAtk; this.seenAtk = p.atkId;          // (your sword has just started a stroke)
+    switch (this.state) {
+      case 'idle': {
+        this.faceP(); const run = d > 46, sp = (this.phase === 2 ? 3 : 2.5); this.vx = approach(this.vx, run ? this.dir * sp : 0, 0.4);
+        this.fr = this.hurtT > 0 && !run ? ['hurt', Math.min(4, 8 - this.hurtT)] : Math.abs(this.vx) > 0.5 ? ['run', Math.floor(this.t / 3) % 12] : ['idle', Math.floor(this.t / 7) % 6];
+        if (swung && this.dodgeCd <= 0 && this.onGround && d < 86 && p.dir === -this.dir && Math.random() < (this.phase === 2 ? 0.6 : 0.42)) { this.dodge(); break; }
+        if (this.struck >= (this.phase === 2 ? 2 : 3) && this.onGround && d < 72) { this.struck = 0; this.dodge(true); break; }
+        if (this.near > 34 && this.tpCd <= 0 && this.onGround) { this.shadow(Math.random() < 0.35); break; }          // (crowded: into the shadows)
+        if (!this.plan) { this.plan = this.choose(K_PICK[d < 84 ? 'near' : d < 200 ? 'mid' : 'far'][this.phase - 1]); this.wait = Math.round(rand(this.phase === 2 ? 14 : 22, this.phase === 2 ? 28 : 40)); }
+        if (this.st > this.wait - 14) this.tell(this.plan, clamp((this.st - (this.wait - 14)) / 14, 0, 1));
+        if (this.st >= this.wait && this.onGround) this.act(this.plan);
+        break; }
+      case 'dodge': {
+        if (this.st === 1) { this.invuln = true; this.harmless = true; A.sfx('dash'); this.smoke(g, this.x, this.y - 8, 4); if (!this.through) { this.vy = -2.6; this.onGround = false; } }
+        this.vx = this.dodgeDir * (this.through ? 4.4 : 4); this.fr = this.through ? ['roll', Math.min(11, Math.floor(this.st / 2))] : ['jump', this.st < 8 ? 2 : this.st < 14 ? 6 : 11]; if (this.st % 3 === 0) this.ghost();
+        if (this.st >= (this.through ? 26 : 20)) { this.invuln = false; this.harmless = false; this.vx = 0; this.faceP(); if (Math.random() < 0.6) this.act(this.through ? 'arc' : Math.random() < 0.5 ? 'dash' : this.phase === 2 ? 'fireball3' : 'fireball'); else this.rest(-2); }          // (and comes straight back at you)
+        break; }
+      case 'dash': {
+        const T0 = Math.round(18 / spd);
+        if (this.st <= T0) { this.vx = approach(this.vx, 0, 0.5); this.faceP(); this.fr = ['run', 0]; this.tell('dash', this.st / T0, [{ type: 'lane', x0: this.x, x1: this.inRoom(p.x), y: this.y }]); }
+        else {
+          if (this.st === T0 + 1) { this.faceP(); A.sfx('dash'); this.smoke(g, this.x, this.y - 8, 5); }
+          this.vx = this.dir * (this.phase === 2 ? 7 : 6); this.fr = ['run', Math.floor(this.st / 2) % 12]; if (this.st % 2 === 0) this.ghost();
+          const there = (p.x - this.x) * this.dir < 44; if (there || this.st > T0 + 34 || this.inRoom(this.x + this.vx) !== this.x + this.vx) { this.vx = this.dir * 2; this.chained = false; this.begin(Math.random() < 0.65 ? 'arc' : 'sweep'); if (this.state === 'sweep') this.st = 12; }
+        }
+        break; }
+      case 'leap': {
+        const T0 = Math.round(24 / spd);
+        if (this.st < T0) { this.vx = 0; this.dir = this.tx >= this.x ? 1 : -1; this.fr = ['jump', 0]; this.tell('leap', this.st / T0, [{ type: 'ring', x: this.tx, y: p.y, r: 36 }]); }
+        else if (this.st === T0) { this.vy = -5.4; this.vx = clamp((this.tx - this.x) / 50, -5, 5); this.onGround = false; A.sfx('jump'); this.smoke(g, this.x, this.y - 4, 5); this.fr = ['jump', 1]; }
+        else if (!this.landed && !(this.st > T0 + 10 && this.onGround)) { this.fr = ['jump', this.vy < -3.5 ? 2 : this.vy < -2 ? 4 : this.vy < -0.5 ? 6 : this.vy < 1 ? 8 : this.vy < 2.5 ? 11 : this.vy < 4 ? 14 : 17]; if (this.st % 3 === 0) this.ghost(8); if (this.vy > 1) { this.live = true; this.cut(g, 2); } }
+        else {
+          if (!this.landed) { this.landed = this.st; this.vx = 0; this.hitDone = false; A.sfx('boom'); g.shake(5, 16); g.fx.ring(this.x, this.y - 4, 74, FIRE, 20, 0.15); g.fx.burst(this.x, this.y - 6, 16, COLORS.fire, { speed: 2.8, s0: 14, up: 0.8 }); for (const sd of [-1, 1]) g.addProjectile(new Shockwave(this.x + sd * 20, this.y, sd, { dmg: 9, speed: 2.4, life: 44, big: true, fire: 'fire' })); }
+          const k = this.st - this.landed; this.fr = ['jump', Math.min(24, 19 + Math.floor(k / 3))]; if (k < 8) { this.live = true; if (!this.hitDone && Math.abs(p.x - this.x) < 42 && Math.abs(p.y - this.y) < 32) { this.hitDone = true; p.hurt(this.dmg, this.x); } }
+          if (k > 24) { this.landed = 0; this.after(-4); }
+        }
+        break; }
+      case 'combo': case 'combo3': case 'heavy': case 'sweep': case 'thrust': case 'art': case 'burst': case 'arc': case 'fireball': case 'fireball3': {
+        const parts = KMOVES[this.state], q = parts[this.part], T0 = Math.max(5, Math.round(q.T / spd));
+        if (this.st <= T0) {          // gathering himself
+          this.vx = approach(this.vx, d > 44 && this.part > 0 && q.shoot === undefined ? this.dir * 2.4 : 0, 0.4); this.fr = [q.sheet, q.wind[Math.min(q.wind.length - 1, Math.floor((this.st / T0) * q.wind.length))]];
+          if (this.part > 0 && this.st === 1) this.faceP();
+          if (this.st === 1 || (this.part === 0 && this.lastPart !== this.state)) { this.lastPart = this.state; this.hitDone = false; this.lastRange = -1; this.faceP(); }
+          if (this.part === 0) this.tell(this.state, this.st / T0, q.shoot !== undefined ? [{ type: 'line', x0: this.x + this.dir * 20, y0: this.y - 24, x1: p.x, y1: p.y - 20 }] : q.burst ? [{ type: 'ring', x: this.x, y: this.y, r: q.burst }] : q.waves !== undefined ? [{ type: 'rect', x: this.dir > 0 ? this.x : this.x - 74, y: this.y - 60, w: 74, h: 60 }] : [{ type: 'rect', x: this.dir > 0 ? this.x : this.x - (q.stream ? 96 : 70), y: this.y - 44, w: q.stream ? 96 : 70, h: 44 }]);
+        } else {
+          const per = Math.max(2, Math.round(q.per / spd)), k = this.st - T0 - 1, f = q.from + Math.floor(k / per);
+          if (f > q.to) { if (this.part < parts.length - 1) { this.part++; this.st = 0; this.lastRange = -1; this.hitDone = false; } else this.after(this.state === 'art' || this.state === 'burst' ? -20 : -4); break; }
+          const ri = q.live.findIndex(([a, z]) => f >= a && f <= z); this.fr = [q.sheet, f]; if (q.turn && k % per === 0 && q.turn.includes(f)) this.faceP();
+          if (ri >= 0) {
+            if (ri !== this.lastRange) { this.lastRange = ri; this.hitDone = false; A.sfx('slash'); A.sfx('fire'); if (q.burst) { g.shake(6, 22); g.fx.flash([1, 0.55, 0.2], 0.35); g.fx.ring(this.x, this.y - 22, q.burst + 10, FIRE, 26, 0.12); g.fx.burst(this.x, this.y - 20, 34, COLORS.fire, { speed: 4, s0: 18 }); A.sfx('boom'); } }
+            this.live = true; this.vx = this.dir * q.step;
+            if (q.burst) { if (!this.hitDone && Math.hypot(p.x - this.x, (p.y - 20) - (this.y - 22)) < q.burst) { this.hitDone = true; p.hurt(this.dmg + 4, this.x); } }
+            else this.cut(g, q.waves !== undefined ? 6 : 0);
+            if (q.stream) { const b = this.blade(); if (b) for (let i = 0; i < 2; i++) g.fx.emit({ x: this.x + this.dir * rand(18, b.w * 0.9 + 18), y: b.y + rand(4, Math.max(6, b.h - 4)), vx: this.dir * rand(1, 2.6), vy: rand(-0.5, 0.3), life: rand(14, 30), s0: rand(8, 15), s1: 2, c0: [1, 0.75, 0.25], c1: [0.8, 0.12, 0.03], a0: 0.85, a1: 0, kind: 2 }); }
+          } else this.vx = approach(this.vx, 0, 0.6);
+          if (q.shoot !== undefined && f === q.shoot && k % per === 0) this.shoot(g, q.spread);
+          if (q.waves !== undefined && f === q.waves && k % per === 0) { g.shake(6, 18); A.sfx('boom'); const wx = this.x + this.dir * 38; g.fx.burst(wx, this.y - 6, 18, COLORS.fire, { speed: 3, s0: 15, up: 1 }); g.fx.ring(wx, this.y - 4, 56, FIRE, 18, 0.18); for (const sd of [-1, 1]) g.addProjectile(new Shockwave(wx + sd * 12, this.y, sd, { dmg: 11, speed: this.phase === 2 ? 3 : 2.5, life: 80, big: true, fire: 'fire' })); }
+        }
+        break; }
+      case 'shadow': {          // down into his own shadow, and up out of another - behind you with a cut ready, or well away to throw fire
+        const st = this.st, OUT = 14, GAP = 18, IN = 14; this.vx = 0;
+        if (st === 1) { this.invuln = true; this.harmless = true; A.sfx('ghost'); this.fromX = this.x; this.smoke(g, this.x, this.y - 14, 10); const behind = this.inRoom(p.x - p.dir * 50), other = this.inRoom(p.x + p.dir * 50), near = Math.abs(behind - p.x) > 36 ? behind : other, far = this.inRoom(p.x + (p.x > g.room.pw / 2 ? -1 : 1) * rand(150, 230)); this.ambush = this.wantAmbush || Math.random() < (this.phase === 2 ? 0.5 : 0.25); this.tx = this.ambush ? near : far; }
+        if (st <= OUT) { this.fr = ['death', Math.min(8, 2 + Math.floor(st / 2))]; }
+        else if (st <= OUT + GAP) { this.hidden = true; if (st === OUT + GAP) { this.x = this.tx; this.faceP(); } if (st % 2 === 0) { const k = (st - OUT) / GAP; g.fx.emit({ x: this.tx + rand(-18, 18) * k, y: this.y - 2, vx: rand(-0.2, 0.2), vy: -rand(0.3, 1.2) * k, life: 30, s0: 8, s1: 1, c0: [0.5, 0.2, 0.75], c1: [0.05, 0.02, 0.1], a0: 0.9, a1: 0, kind: 2 }); } }
+        else if (st <= OUT + GAP + IN) { if (this.hidden) { this.hidden = false; A.sfx('dash'); this.smoke(g, this.x, this.y - 14, 10); } this.fr = ['death', Math.max(2, 8 - Math.floor((st - OUT - GAP) / 2))]; this.faceP(); }
+        else { this.invuln = false; this.harmless = false; if (this.ambush) { this.chained = false; this.begin('arc'); } else if (Math.random() < 0.6) this.act(this.phase === 2 ? 'fireball3' : 'fireball'); else this.rest(-6); }
+        break; }
+      case 'parry': { this.vx = approach(this.vx, 0, 0.5); this.fr = ['parry', this.st < 10 ? Math.min(5, this.st >> 1) : Math.min(23, 21 + Math.floor((this.st - 10) / 2))]; if (this.st > 15) this.rest(-2); break; }
+      case 'buff': {          // the second half: the red of his anger
+        this.vx = 0; this.fr = ['buff', Math.min(11, Math.floor(this.st / 6))]; g.fx.glow(this.x, this.y - 22, 46, [1, 0.2, 0.15], 0.4);
+        if (this.st === 36) { this.cry(); g.shake(6, 30); g.fx.flash([1, 0.25, 0.15], 0.45); g.fx.ring(this.x, this.y - 22, 90, [1, 0.3, 0.2], 34, 0.12); }
+        if (this.st > 74) { this.invuln = false; this.harmless = false; this.tpCd = 30; this.rest(-6); }
+        break; }
+    }
+    this.x = this.inRoom(this.x);
+  }
+  cut(g, extra) { const p = g.player; if (this.hitDone) return; const b = this.blade(); if (b && overlap(b, p.hurtbox)) { this.hitDone = true; p.hurt(this.dmg + extra, this.x); } }
+  onPhase2() { super.onPhase2(); this.state = 'buff'; this.st = 0; this.plan = null; this.part = 0; this.landed = 0; this.hidden = false; this.invuln = true; this.harmless = true; }
+  die() { this.hidden = false; this.live = false; this.vx = 0; super.die(); }
+  dyingSeq() {
+    this.fr = this.dying < 60 ? ['hurt', Math.floor(this.dying / 5) % 5] : ['death', Math.min(8, Math.floor((this.dying - 60) / 10))];
+    if (this.dying % 6 === 0) this.smoke(this.g, this.x + rand(-11, 11), this.y - rand(4, 34), 4);
+    super.dyingSeq(); if (this.dead) this.g.fx.dropBlade(this);
+  }
+  draw(ctx, cx, cy) {
+    const x = Math.round(this.x - cx), y = Math.round(this.y - cy), st = this.st, here = this.g.enemies.includes(this);
+    if (this.state === 'shadow' && this.active && !this.dying) {          // the pool of shadow he sinks into, and the one he rises from
+      const pool = (px, k) => { if (k <= 0) return; ctx.save(); ctx.fillStyle = 'rgba(14,6,24,0.85)'; ctx.beginPath(); ctx.ellipse(Math.round(px - cx), y, 24 * k, 4 * k, 0, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = 'rgba(150,80,210,0.75)'; ctx.lineWidth = 1; ctx.stroke(); ctx.restore(); };
+      pool(this.fromX, st < 14 ? st / 10 : Math.max(0, 1 - (st - 14) / 10)); pool(this.tx, st < 16 ? 0 : st < 46 ? Math.min(1, (st - 16) / 12) : 0);
+    }
+    if (this.hidden) return;
+    for (const q of this.trail) drawSheet(ctx, 'bk_' + q.fr[0], q.fr[1], q.x - cx, q.y - cy, { dir: q.dir, scale: KS, flash: this.phase === 2 ? '#a8303a' : '#6a3ab0', alpha: q.life / 12 * 0.45 });          // (what he leaves behind him when he moves fast)
+    if (this.onGround && !this.dying) { ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(x - 11, y - 1, 22, 2); }
+    const a = this.dying > 100 ? Math.max(0, 1 - (this.dying - 100) / 45) : 1, sheet = here ? 'bk_' + this.fr[0] : 'bk_idle', f = here ? this.fr[1] : 0, rim = this.phase === 2 ? '#a8303a' : '#7a4ac0';
+    for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1]]) drawSheet(ctx, sheet, f, x + ox, y + oy, { dir: this.dir, scale: KS, flash: rim, alpha: a * 0.6 });          // (a thin rim of violet shadow round him - red once he is angered - so that black plate shows against the night)
+    drawSheet(ctx, sheet, f, x, y, { dir: this.dir, scale: KS, flash: this.flashT > 0 && !this.dying, alpha: a < 1 ? a : undefined });
+    if (!here) { const s = SHEET['bk_idle'], list = s.fire[0] || []; ctx.fillStyle = '#ffb040'; for (const [px, py] of list) ctx.fillRect(x + (Math.round(-s.w * s.ax) + px) * KS, y + (Math.round(-s.h * s.ay) + py) * KS, KS, KS); }          // (in the bestiary there is no effects layer under him: the blade is painted on)
+  }
+}
+
+export const BOSS_TYPES = { boss_blackknight: BossBlackKnight, boss_risen: BossRisen, boss_librarian: BossLibrarian, boss_rimewyrm: BossRimewyrm, boss_drowned: BossDrowned, boss_vampire: BossVampire, boss_beast: BossBeast, boss_nightmare: BossNightmare, boss_angel: BossAngel, boss_colossus: BossColossus, boss_shadow: BossShadow, boss_cinder: BossCinder, boss_bramble: BossBramble, boss_mirror: BossMirror, boss_golem: BossGolem };

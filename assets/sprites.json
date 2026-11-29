@@ -616,5 +616,107 @@
   "n": 10,
   "w": 160,
   "h": 104
+ },
+ "bk_idle": {
+  "file": "sprites/bk_idle.png",
+  "n": 6,
+  "w": 119,
+  "h": 60
+ },
+ "bk_run": {
+  "file": "sprites/bk_run.png",
+  "n": 12,
+  "w": 119,
+  "h": 60
+ },
+ "bk_draw": {
+  "file": "sprites/bk_draw.png",
+  "n": 18,
+  "w": 119,
+  "h": 60
+ },
+ "bk_slash1": {
+  "file": "sprites/bk_slash1.png",
+  "n": 9,
+  "w": 119,
+  "h": 60
+ },
+ "bk_slash2": {
+  "file": "sprites/bk_slash2.png",
+  "n": 9,
+  "w": 119,
+  "h": 60
+ },
+ "bk_slash3": {
+  "file": "sprites/bk_slash3.png",
+  "n": 11,
+  "w": 119,
+  "h": 60
+ },
+ "bk_thrust": {
+  "file": "sprites/bk_thrust.png",
+  "n": 11,
+  "w": 119,
+  "h": 60
+ },
+ "bk_heavy": {
+  "file": "sprites/bk_heavy.png",
+  "n": 19,
+  "w": 119,
+  "h": 60
+ },
+ "bk_arc": {
+  "file": "sprites/bk_arc.png",
+  "n": 8,
+  "w": 119,
+  "h": 60
+ },
+ "bk_sweep": {
+  "file": "sprites/bk_sweep.png",
+  "n": 13,
+  "w": 119,
+  "h": 60
+ },
+ "bk_art": {
+  "file": "sprites/bk_art.png",
+  "n": 35,
+  "w": 119,
+  "h": 60
+ },
+ "bk_roll": {
+  "file": "sprites/bk_roll.png",
+  "n": 12,
+  "w": 119,
+  "h": 60
+ },
+ "bk_jump": {
+  "file": "sprites/bk_jump.png",
+  "n": 25,
+  "w": 119,
+  "h": 60
+ },
+ "bk_parry": {
+  "file": "sprites/bk_parry.png",
+  "n": 24,
+  "w": 119,
+  "h": 60
+ },
+ "bk_hurt": {
+  "file": "sprites/bk_hurt.png",
+  "n": 5,
+  "w": 119,
+  "h": 60
+ },
+ "bk_death": {
+  "file": "sprites/bk_death.png",
+  "n": 9,
+  "w": 119,
+  "h": 60
+ },
+ "bk_buff": {
+  "file": "sprites/bk_buff.png",
+  "n": 12,
+  "w": 119,
+  "h": 60
  }
 }

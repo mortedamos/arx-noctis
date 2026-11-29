@@ -37,11 +37,12 @@ export const VOICES = {
   rimewyrm: { bass: true, notes: [note(73.42, 'u'), note(82.41, 'o'), note(92.5, 'u'), note(98, 'm'), note(110, 'o')], size: 0.8, vol: 0.12, att: 0.04, dur: 0.2, ring: [8, 0.018], lp: 3000, room: 0.65 },          // deep, with a glint of ice
   hierophant: { bass: true, notes: [note(130.81, 'e'), note(146.83, 'a'), note(164.81, 'o'), note(174.61, 'e'), note(196, 'a')], vol: 0.064, att: 0.025, dur: 0.13, vib: [6, 22], ring: [5.4, 0.012] },          // an old man in a brass room
   shadow: { bass: true, notes: [note(55, 'o'), note(61.74, 'u'), note(65.41, 'a'), note(73.42, 'o'), note(82.41, 'u')], size: 0.75, tilt: 0.95, vol: 0.082, att: 0.055, dur: 0.22, vib: [23, 26], twin: [2, 0.4, 7], lp: 1100, room: 0.65 },          // the deepest
+  knight: { bass: true, notes: [note(61.74, 'o'), note(69.3, 'a'), note(73.42, 'u'), note(77.78, 'o'), note(87.31, 'a')], size: 0.78, vol: 0.092, att: 0.03, dur: 0.18, ring: [3.2, 0.014], lp: 900, room: 0.75 },          // The Black Knight: from inside a helmet
 };
 // who speaks with which (the names over the boxes, in capitals)
 const NAMED = {
   'THE STRANGER': 'stranger', 'THE CINDER WARDEN': 'warden', 'BAELPHEGAZ': 'baelphegaz', 'THE MIRE MOTHER': 'mire', 'THE DROWNED WARDEN': 'drowned', 'THE PHANTOM STEED': 'steed', 'THE REFLECTION': 'reflection',
-  'THE SERAPH OF ASH': 'seraph', 'THE CRIMSON COUNT': 'count', 'THE LIBRARIAN': 'librarian', 'THE RIMEWYRM': 'rimewyrm', 'THE BRAZEN HIEROPHANT': 'hierophant', 'THE SHADOW LORD': 'shadow',
+  'THE SERAPH OF ASH': 'seraph', 'THE CRIMSON COUNT': 'count', 'THE LIBRARIAN': 'librarian', 'THE RIMEWYRM': 'rimewyrm', 'THE BRAZEN HIEROPHANT': 'hierophant', 'THE SHADOW LORD': 'shadow', 'THE BLACK KNIGHT': 'knight',
 };
 // the voice of whoever's name is over the box (null: nobody speaks).  A person not listed - a name changed in dialogue.txt - speaks with a townsman's.
 export function voiceOf(name) {

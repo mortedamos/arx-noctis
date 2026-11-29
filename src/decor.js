@@ -8,7 +8,7 @@ import { orlojTower, TOWER_W, TOWER_H } from './orlojtower.js';
 import { keepGate, KEEP_W, KEEP_H } from './keepgate.js';
 import { bridgeTower, BT_W, BT_H } from './bridgetower.js';
 
-const BACK_KINDS = new Set(['merlon', 'column', 'waterfall', 'spill', 'portrait', 'cog', 'pendulum', 'animgear', 'orlojtower', 'keepgate', 'bridgetower', 'icicles', 'crystals', 'voidpit', 'vaultback', 'table', 'stool', 'cot', 'rack', 'rug', 'hearth', 'armchair', 'cat', 'shutcase', 'altarledge', 'bog']);
+const BACK_KINDS = new Set(['battlement', 'gatehouse', 'column', 'waterfall', 'spill', 'portrait', 'cog', 'pendulum', 'animgear', 'orlojtower', 'keepgate', 'bridgetower', 'icicles', 'crystals', 'voidpit', 'vaultback', 'table', 'stool', 'cot', 'rack', 'rug', 'hearth', 'armchair', 'cat', 'shutcase', 'altarledge', 'bog']);
 // Is this piece of scenery drawn over a hazard (a spike tile)?  Nothing may stand in front of a hazard: the room drops such pieces when it loads.
 export function decoCoversHazard(d, spikes) {
   if (isBack(d)) return false; let x0, y0, w, h;
@@ -222,10 +222,43 @@ export function drawDeco(g, d, cx, cy, t, room) {
     case 'torch': drawSheet(g, 'torch', 0, x, y); break;
     case 'cdl': { const im = IMG[cdlOf(d).img]; if (im) g.drawImage(im, Math.round(x - im.width / 2), Math.round(y - im.height) + CDL_DROP); else drawSheet(g, 'candelabra', 0, x, y); break; }
     case 'brazier': drawSheet(g, 'brazier', 0, x, y); break;
-    case 'merlon': {          // a tooth of the battlement behind the walk (the Parapets): coped blocks of the keep's stone
-      g.fillStyle = '#24232d'; g.fillRect(x - 10, y - 17, 20, 17); g.fillStyle = '#383643'; g.fillRect(x - 10, y - 17, 20, 7);
-      g.fillStyle = '#7d7b8c'; g.fillRect(x - 11, y - 20, 22, 3); g.fillStyle = '#bab8c8'; g.fillRect(x - 11, y - 20, 22, 1);
-      g.fillStyle = '#121118'; g.fillRect(x - 10, y - 9, 20, 1); g.fillRect(x - 1, y - 17, 1, 8); g.fillRect(x - 6, y - 8, 1, 8); g.fillRect(x + 5, y - 8, 1, 8); break; }
+    case 'battlement': {          // one column of the crenellated wall behind the walk (the Parapets): the keep's own stone, in shadow, coped; a tooth stands 14 px above the gaps
+      const im = IMG.gcastle_tileset, L = Math.round(x - 8), base = 16, up = d.tooth ? 30 : base, top = Math.round(y - up);
+      g.drawImage(im, 32 + d.col * 16, 48, 16, 16, L, y - base, 16, 16);
+      if (d.tooth) g.drawImage(im, 32 + (1 - d.col) * 16, 48, 16, 14, L, y - 30, 16, 14);
+      g.fillStyle = 'rgba(10,12,24,0.34)'; g.fillRect(L, top, 16, up);          // (it stands behind the walk: a shade darker than the stone underfoot)
+      g.fillStyle = '#6f6d7e'; g.fillRect(L - (d.l ? 1 : 0), top - 3, 16 + (d.l ? 1 : 0) + (d.r ? 1 : 0), 3); g.fillStyle = '#b4b2c2'; g.fillRect(L - (d.l ? 1 : 0), top - 3, 16 + (d.l ? 1 : 0) + (d.r ? 1 : 0), 1);          // the coping, a lip wider than the tooth
+      g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(L, top, 16, 1);
+      if (d.l || d.endL) { g.fillStyle = 'rgba(190,188,206,0.35)'; g.fillRect(L, top + 1, 1, (d.l ? 14 : up) - 1); }          // light on its left edge,
+      if (d.r || d.endR) { g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(L + 15, top + 1, 1, (d.r ? 14 : up) - 1); }          // shade on its right
+      if (d.tooth && d.r && !d.l) { g.fillStyle = '#08070c'; g.fillRect(L - 1, y - 26, 2, 9); }          // an arrow slit in the middle of a full tooth
+      break; }
+    case 'gatehouse': {          // inside the gatehouse's passage (w x h px, its foot at y): a back wall with deep recesses, a pier and a springing arch at each mouth, a ledge where it meets the stone above
+      const im = IMG.gcastle_tileset, L = Math.round(x - 8), top = Math.round(y - d.h), w = d.w, h = d.h;
+      for (let j = 0; j < h; j += 16) for (let i = 0; i < w; i += 16) g.drawImage(im, 32 + (((i + j) >> 4) & 1) * 16, 48, 16, 16, L + i, top + j, 16, 16);
+      g.fillStyle = 'rgba(6,7,14,0.6)'; g.fillRect(L, top, w, h);
+      for (let k = 42; k < w - 54; k += 52) {          // recesses, each with an arrow slit that lets the night in
+        g.fillStyle = 'rgba(0,0,0,0.55)'; g.beginPath(); g.moveTo(L + k, y); g.lineTo(L + k, top + 30); g.arc(L + k + 11, top + 30, 11, Math.PI, 0); g.lineTo(L + k + 22, y); g.closePath(); g.fill();
+        g.fillStyle = 'rgba(120,150,205,0.75)'; g.fillRect(L + k + 10, top + 28, 2, 20); g.fillStyle = 'rgba(120,150,205,0.35)'; g.fillRect(L + k + 7, top + 35, 8, 2);
+      }
+      for (const [edge, dir] of [[L, 1], [L + w, -1]]) {
+        const px = dir > 0 ? edge : edge - 12;
+        for (let j = 0; j < h; j += 16) g.drawImage(im, 32 + ((j >> 4) & 1) * 16, 48, 12, 16, px, top + j, 12, 16);          // the pier
+        g.fillStyle = 'rgba(190,188,210,0.14)'; g.fillRect(px, top, 12, h); g.fillStyle = '#9c9aac'; g.fillRect(dir > 0 ? px + 11 : px, top, 1, h); g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(dir > 0 ? px : px + 11, top, 1, h);
+        const inner = dir > 0 ? px + 12 : px;
+        g.fillStyle = '#3a3947'; g.beginPath(); g.moveTo(inner, top); g.lineTo(inner + dir * 30, top); g.quadraticCurveTo(inner + dir * 3, top + 4, inner, top + 30); g.closePath(); g.fill();          // the arch springing from it
+        g.strokeStyle = '#9c9aac'; g.lineWidth = 1; g.beginPath(); g.moveTo(inner + dir * 30, top); g.quadraticCurveTo(inner + dir * 3, top + 4, inner, top + 30); g.stroke();
+        g.fillStyle = '#77758a'; g.fillRect(px - 1, top + 30, 14, 4); g.fillStyle = '#b4b2c2'; g.fillRect(px - 1, top + 30, 14, 1);          // its capital
+        g.fillStyle = '#55536a'; g.fillRect(px - 1, y - 5, 14, 5); g.fillStyle = '#8d8ba0'; g.fillRect(px - 1, y - 5, 14, 1);          // and foot
+      }
+      g.fillStyle = '#5c5a6e'; g.fillRect(L, top, w, 4); g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(L, top + 4, w, 3);
+      break; }
+    case 'gatefront': {          // on the face of the gatehouse, over its stone (up: px of wall above the passage): a sill along its foot and dressed stones up its two corners
+      const L = Math.round(x - 8), sill = Math.round(y - d.h), w = d.w, top = sill - d.up;
+      for (let j = top, k = 0; j < sill - 5; j += 12, k++) for (const side of [0, 1]) { const long = (k + side) % 2 ? 9 : 14, px = side ? L + w - long : L; g.fillStyle = '#6a6879'; g.fillRect(px, j, long, 11); g.fillStyle = '#9896a8'; g.fillRect(px, j, long, 1); g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(px, j + 10, long, 1); }
+      g.fillStyle = '#7d7b8e'; g.fillRect(L - 4, sill - 6, w + 8, 6); g.fillStyle = '#c2c0d0'; g.fillRect(L - 4, sill - 6, w + 8, 1); g.fillStyle = '#4a485a'; g.fillRect(L - 4, sill - 2, w + 8, 2);
+      for (let i = 8; i < w - 8; i += 24) { g.fillStyle = '#5a586b'; g.fillRect(L + i, sill, 6, 5); g.fillStyle = '#3b3a49'; g.fillRect(L + i + 1, sill + 5, 4, 3); }          // corbels carrying it
+      break; }
     case 'cut': {          // a piece cut out of a picture (img; sx, sy, sw, sh): standing on y, or hanging from it
       const im = IMG[d.img]; if (im && im.width) g.drawImage(im, d.sx, d.sy, d.sw, d.sh, Math.round(x - d.sw / 2), Math.round(d.hang ? y : y - d.sh), d.sw, d.sh); break; }
     case 'banner': {
