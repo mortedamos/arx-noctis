@@ -141,7 +141,7 @@ function expand(room, S, sf, abil, akey) {
   const land = r => { if (!r) return; const id = surfaceAt(room, S, r.x, r.y); if (id >= 0 && id !== sf.id) out.add(id); };
   // (S.pw: the walks of findTraps - a hero that wide, who may not start a move from inside rock)
   const go = S.pw ? o => (inRock(room, o.x, o.y, S.pw) ? null : simulate(room, { ...o, w: S.pw })) : o => simulate(room, o);
-  for (const dir of [-1, 1]) { const past = S.pw ? S.pw / 2 + 1 : 7.5, x = dir < 0 ? L - past : R + past; for (const s of [0, 0.4, 1]) land(go({ x, y, dir, vx0: dir * s * RUN, scale: s, jump: false })); }     // walk off an end
+  for (const dir of [-1, 1]) { const past = S.pw ? S.pw / 2 + 1 : 7.5, x = dir < 0 ? L - past : R + past; if (S.strict && inRock(room, x, y, PW)) continue; for (const s of [0, 0.4, 1]) land(go({ x, y, dir, vx0: dir * s * RUN, scale: s, jump: false })); }     // walk off an end  (S.strict: not from inside rock - where his head would not let him step off at all)
   const pts = samplePoints(sf);
   if (sf.allPlat) for (const px of pts) for (const [dir, s] of [[0, 0], [-1, 0.4], [1, 0.4]]) land(go({ x: px, y: y + 2, dir, vx0: dir * s * RUN, scale: s, jump: false, drop: true }));   // drop through
   // ...and a LONG drop (open air for eight rows or more under the planks, like the trapdoor in Karluv Bridge) can be broken by a double jump and a dash at any moment of the fall
@@ -226,7 +226,7 @@ export function checkSpawns(def) {
 }
 export function validateRoom(def0, opts = {}) {
   const def = openGates(def0), errs = [], meta = def.meta || {}, base = meta.abilities || [];
-  const room = roomOf(def), S = surfaces(room), at = (tx, gy) => (tx >= 0 && tx < def.w && gy >= 0 && gy < def.h ? S.id[gy * def.w + tx] : -1);
+  const room = roomOf(def), S = surfaces(room), at = (tx, gy) => (tx >= 0 && tx < def.w && gy >= 0 && gy < def.h ? S.id[gy * def.w + tx] : -1); S.strict = !!opts.strict;
   const node = (p, name) => { const id = at(p.tx, p.gy); if (id < 0) errs.push(`${name} at (${p.tx},${p.gy}) is not standable`); return id; };
 
   // ---- static sanity

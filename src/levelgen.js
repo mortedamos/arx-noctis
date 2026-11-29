@@ -1330,6 +1330,32 @@ function genShaft(id, spec, r) {
   return { ok: true, def: b.def };
 }
 
+// HEAD-CATCHING ROCK.  The hero is 36 px tall: two rows and a quarter.  Where he stands, three rows of air over him; but if the column beside him has rock in that third row, he cannot step, walk or drop that way -
+// his head meets it by four pixels, though two rows of the three look open.  (The checker was fooled by it: its walk off an edge began past the rock.  A player was stopped dead on a hump in the Pier Falls.)
+// In the descents that rock is cut away - only where more rock stands over it, so nothing anybody stands on is lost.  Where it is the floor of something above (a pool) and cannot go, the bump he stands on beside it
+// is cut down instead.  Only stone is removed and no random numbers are drawn: a castle is otherwise as it was.
+export function mendHeads(def) {
+  const W = def.w, t = def.tiles, at = (x, y) => (x < 0 || x >= W || y < 0 || y >= def.h ? TILE.SOLID : t[y * W + x]), cut = [];
+  const wet = (x, y) => (def.pools || []).some(p => (p.y === y * 16 && (x === p.x0 / 16 - 1 || x === p.x1 / 16)) || (p.yb === y * 16 && x >= p.x0 / 16 && x < p.x1 / 16));          // (a pool's two sides and its bed hold the water: never touched)
+  for (let again = true; again;) {          // (taking one block away can uncover another)
+    again = false;
+    for (let y = 4; y < def.h; y++) for (let x = 1; x < W - 1; x++) {
+      const floor = at(x, y); if ((floor !== TILE.SOLID && floor !== TILE.PLAT) || [1, 2, 3].some(k => at(x, y - k) !== TILE.EMPTY)) continue;          // (somewhere he can stand)
+      for (const n of [x - 1, x + 1]) {
+        if (n < 1 || n > W - 2 || at(n, y - 1) !== TILE.EMPTY || at(n, y - 2) !== TILE.EMPTY || at(n, y - 3) !== TILE.SOLID) continue;
+        if (at(n, y - 4) === TILE.SOLID && !wet(n, y - 3)) { t[(y - 3) * W + n] = TILE.EMPTY; cut.push([n, y - 3]); again = true; }
+        else if (floor === TILE.SOLID && y + 1 < def.h && at(x, y + 1) === TILE.SOLID && !wet(x, y)) { t[y * W + x] = TILE.EMPTY; cut.push([x, y]); again = true; break; }          // (a bump with stone under it: nothing is holed)
+      }
+    }
+  }
+  for (const [x, y] of cut) {          // (what hung from a block that is gone)
+    def.decos = (def.decos || []).filter(d => !(d.t === 'icicles' && Math.round((d.x - 8) / 16) === x && Math.round(d.y / 16) === y + 1));
+    if (def.icicleTraps) def.icicleTraps = def.icicleTraps.filter(q => !(Math.floor(q.x / 16) === x && Math.round(q.y / 16) === y + 1));
+    for (const d of def.decos || []) if (d.t === 'waterfall' && Math.floor(d.x / 16) === x && d.top === (y + 1) * 16) d.top = y * 16;
+  }
+  return cut.length;
+}
+
 // ------------------------------------------------------------------------------------------------ THE OPEN DESCENT (the Lower Road): wide, and made of unlike sections - see cavern.js for the rock.  Here go the doors,
 // the pools, the light and the haunts, and the proof: walked down AND back up with the real physics, and no single leap more than MAX_FALL tiles (a shelf is set in the way of one that is; if that will not do,
 // the shape is thrown out and another made).
@@ -2093,7 +2119,7 @@ function* buildSteps(seed, opts = {}) {
       if (!hand) throw new Error('level generator could not build room ' + id + ' for seed ' + seed + ': ' + (report.errors[id] || []).slice(0, 3).join(' | '));
       def = authoredDef(id); report.attempts[id] = MAX_TRY; report.fallbacks.push(id);
     }
-    def.id = id; if (SPEC[id].hidden) def.hidden = true; if (SPEC[id].areaLabel) def.areaLabel = SPEC[id].areaLabel; tidyRoom(def); arrangeCandelabras(def); rooms[id] = def;          // (candelabras are scenery: set them once the room's doors and loot are known)
+    def.id = id; if (SPEC[id].hidden) def.hidden = true; if (SPEC[id].areaLabel) def.areaLabel = SPEC[id].areaLabel; if (spec.kind === 'shaft' || spec.kind === 'cavern') mendHeads(def); tidyRoom(def); arrangeCandelabras(def); rooms[id] = def;          // (candelabras are scenery: set them once the room's doors and loot are known)
   }
   const linked = new Set();
   for (const k of Object.keys(DOOR_LINK)) {
