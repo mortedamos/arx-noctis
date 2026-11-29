@@ -64,7 +64,7 @@ function swampLip() {
   return SWAMP_LIP;
 }
 
-// ------------------------------------------------------------------ BONE (the Oubliette, def.boneWalls): HEAPS of bones, not courses of them
+// ------------------------------------------------------------------ BONE (the Ossuary, def.boneWalls): HEAPS of bones, not courses of them
 // Bones lie at every angle, piled over one another and spilling across the edges of the tiles; skulls roll where they will; the planks are rough lashings of long bones.  Everything is set from a hash of
 // the tile, so a room looks the same every time, and drawn pixel by pixel (never as a smoothed, rotated picture).  Three depths of colour - deep in the heap, half buried, on top - are painted in three
 // passes over the WHOLE room, so the bones of one tile lie across those of the next and the grid is lost.
@@ -122,10 +122,61 @@ function boneShade(g, tx, ty, plank, open = {}) {          // the dark between t
 }
 function bonePlat(g, tx, ty) { boneShade(g, tx, ty, true); boneRaft(g, tx, ty, 1); boneRaft(g, tx, ty, 2); }          // (a single plank tile, for platforms painted over scenery)
 
+// ------------------------------------------------------------------ OVERGROWTH (def.overgrown, the Drowned Vault): the mire come up through the bone - roots down from the roof, down the faces and along the footing, and
+// strings of vine in leaf.  Pixel by pixel and set from a hash of the tile, like the bones, so a room looks the same every time.  Nothing here is solid.
+const ROOT_TONES = ['#120c06', '#46301c', '#7d5c34'], LEAF_TONES = ['#0d2210', '#23511f', '#4f8a34'];
+function hangingRoot(g, x, y, len, rnd, thick) {
+  const lean = (rnd() - 0.5) * 0.5, ph = rnd() * 6.3, at = i => [x + lean * i + Math.sin(i * 0.17 + ph) * 2.4, y + i], wide = i => Math.max(1, Math.round(thick * (1 - i / len) + 0.3));
+  for (let i = 0; i < len; i++) { const [px, py] = at(i); dot(g, px - 1, py, ROOT_TONES[0], wide(i) + 2); }
+  for (let i = 0; i < len; i++) { const [px, py] = at(i); dot(g, px, py, ROOT_TONES[1], wide(i)); if (i % 3 !== 2) dot(g, px, py, ROOT_TONES[2]); }
+  if (len > 26 && thick > 2) { const [bx, by] = at(Math.round(len * (0.3 + rnd() * 0.35))); hangingRoot(g, bx, by, Math.round(len * 0.4), rnd, 1.6); }          // (a rootlet branching off)
+}
+function hangingVine(g, x, y, len, rnd) {
+  const ph = rnd() * 6.3, at = i => x + Math.sin(i * 0.13 + ph) * 1.8;
+  for (let i = 0; i < len; i++) { dot(g, at(i) + 1, y + i, LEAF_TONES[0]); dot(g, at(i), y + i, LEAF_TONES[1]); }
+  for (let i = 3; i < len; i += 4 + ((rnd() * 3) | 0)) { const px = at(i) + (rnd() < 0.5 ? -2 : 2); dot(g, px - 1, y + i, LEAF_TONES[0], 3); dot(g, px - 1, y + i - 1, LEAF_TONES[1], 2); dot(g, px, y + i - 1, LEAF_TONES[2]); }          // (leaves)
+  dot(g, at(len) - 1, y + len, LEAF_TONES[1], 2);
+}
+function creepingRoot(g, x, y, len, rnd) {
+  const ph = rnd() * 6.3, at = i => y + Math.round(Math.sin(i * 0.21 + ph) * 1.6) + Math.max(0, i - (len - 5));          // (its end dives into the heap)
+  for (let i = 0; i < len; i++) dot(g, x + i - 1, at(i) - 1, ROOT_TONES[0], 4);
+  for (let i = 0; i < len; i++) { dot(g, x + i, at(i), ROOT_TONES[1], 2); if (i % 4 !== 3) dot(g, x + i, at(i), ROOT_TONES[2]); }
+}
+function overgrow(g, room) {
+  const { w, h, tiles } = room, solid = (x, y) => x < 0 || x >= w || y < 0 || y >= h || tiles[y * w + x] === TILE.SOLID;
+  for (let ty = 0; ty < h; ty++) for (let tx = 0; tx < w; tx++) {
+    const v = tiles[ty * w + tx]; if (v !== TILE.SOLID && v !== TILE.PLAT) continue;
+    const rnd = boneRand(tx + 307, ty + 509), x = tx * T, y = ty * T;
+    if (ty + 1 < h && !solid(tx, ty + 1) && tiles[(ty + 1) * w + tx] !== TILE.GATE) {          // under a roof or a ledge
+      if (rnd() < 0.2) hangingRoot(g, x + 3 + rnd() * 8, y + T - 3, 14 + rnd() * 38, rnd, 3 + rnd() * 1.5);
+      if (rnd() < 0.42) hangingVine(g, x + 2 + rnd() * 12, y + T - 2, 8 + rnd() * 32, rnd);
+    }
+    if (ty > 0 && !solid(tx, ty - 1) && rnd() < 0.16) creepingRoot(g, x + rnd() * 6, y + 2 + rnd() * 3, 18 + rnd() * 22, rnd);          // over the footing
+    if (v === TILE.SOLID && tx > 0 && !solid(tx - 1, ty) && rnd() < 0.25) hangingRoot(g, x - 1 + rnd() * 2, y, 18 + rnd() * 24, rnd, 2.5);          // down a face
+  }
+}
+
+// frost on a tile of rock (the Hoarfrost Plunge): a blue cast, white glints, and along a walking surface a ragged white edge - all of it more the deeper the room (f: 0 .. 0.75)
+function frost(g, tx, ty, f, top, tall) {
+  const x = tx * T, y = ty * T, k = Math.min(1, f / 0.75);
+  g.fillStyle = 'rgba(92,150,196,' + (0.42 * k).toFixed(2) + ')'; g.fillRect(x, y, T, tall);
+  g.fillStyle = 'rgba(226,246,255,' + (0.35 + 0.55 * k).toFixed(2) + ')';
+  for (let i = 0; i < Math.round(4 * k); i++) g.fillRect(x + ((hash1(tx * 3.7 + ty * 1.3 + i * 5.1) * 14) | 0), y + ((hash1(tx * 1.9 + ty * 7.7 + i * 2.3) * (tall - 2)) | 0), 2, 1);
+  if (top) for (let i = 0; i < T; i += 2) if (hash1(tx * 16 + i + ty * 5.3) < 0.35 + 0.65 * k) g.fillRect(x + i, y, 2, 1 + ((hash1(tx * 5 + i * 3 + ty) * 4 * k) | 0));
+}
+
 // ------------------------------------------------------------------ tile themes
 // Each theme draws one 16x16 cell (tx,ty) onto g.  nb: {u,d,l,r} neighbour-solid flags, depth: solid tiles directly above (0 = surface)
 const blit = (g, img, sx, sy, w, h, dx, dy) => g.drawImage(img, sx, sy, w, h, dx, dy, w, h);
 const THEME = {
+  // THE PARAPETS: the keep's outer wall - the Great Hall's stone, with a pale coping along the top where he walks
+  parapet: {
+    solid(g, tx, ty, nb, depth) {
+      THEME.hall.solid(g, tx, ty, nb, depth); if (depth !== 0) return;
+      const x = tx * T, y = ty * T; g.fillStyle = '#82808f'; g.fillRect(x, y, T, 3); g.fillStyle = '#c6c4d4'; g.fillRect(x, y, T, 1); g.fillStyle = '#43414f'; g.fillRect(x, y + 3, T, 2); if (!(tx & 1)) g.fillRect(x, y + 1, 1, 2);
+    },
+    plat(g, tx, ty) { THEME.hall.plat(g, tx, ty); },
+  },
   graveyard: {
     solid(g, tx, ty, nb, depth) {
       const im = IMG.cemetery_tileset, dx = tx * T, dy = ty * T, v = Math.floor(hash1(tx * 7.3 + ty) * 4);
@@ -384,6 +435,54 @@ function drawCistern(g, room, camX, camY, t) {
   g.fillStyle = 'rgba(0,6,8,0.3)'; g.fillRect(0, 0, W, H);
 }
 
+// THE VIEW FROM THE PARAPETS: a storm sky and its moon, far peaks, and under the keep the lands he came through - Prague alight on the river with its bridge, the graveyard, the mire.  Layers of the game's own pictures, tinted to
+// the night, drawn small and slow-scrolling so that they lie far below; the river, the bridge, the fires and the mist are drawn here.  The horizon stands high: this is a view DOWN.
+let VISTA = null;
+const vistaArt = () => VISTA || (VISTA = { peaks: tinted(IMG.cemetery_mountains, [1.1, 1.5, 1.85]), town: tinted(IMG.town_mid, [0.62, 0.66, 0.95]), graves: tinted(IMG.cemetery_graveyard, [1.3, 1.6, 1.9]), mire: tinted(IMG.swamp_trees, [0.75, 1.15, 1.0]) });
+function drawVista(g, room, camX, camY, t) {
+  const A = vistaArt(), hz = Math.round(104 - camY * 0.4), wrap = (v, n) => ((v % n) + n) % n;
+  g.fillStyle = '#0b1020'; g.fillRect(0, 0, W, H);
+  layerScaled(g, IMG.moon_sky, 0.5, camX * 0.012 + 40, hz - 150);
+  layerScaled(g, A.peaks, 0.45, camX * 0.035, hz - 36);
+  const land = g.createLinearGradient(0, hz + 8, 0, H); land.addColorStop(0, '#34405e'); land.addColorStop(0.45, '#233248'); land.addColorStop(1, '#162230'); g.fillStyle = land; g.fillRect(0, hz + 12, W, H - hz - 12);
+  // Prague, small on its bank - and still alight, once the Warden's torches have been thrown
+  layerScaled(g, A.town, 0.25, camX * 0.07, hz - 24);
+  const fires = !room.flags || room.flags.village_fire;
+  g.save(); g.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 26; i++) {
+    const x = wrap(hash1(i * 7.31) * 640 - camX * 0.07, 640) - 60, y = hz + 12 + hash1(i * 3.17) * 24; if (x < -8 || x > W + 8) continue;
+    if (fires && i % 2 === 0) { const f = 0.7 + 0.3 * Math.sin(t * 0.17 + i * 2.1) * Math.sin(t * 0.07 + i), big = i % 6 === 0 ? 2 : 1;
+      g.fillStyle = 'rgba(255,100,20,' + (0.2 * f).toFixed(3) + ')'; g.fillRect(Math.round(x) - 5 * big, Math.round(y) - 4 * big, 11 * big, 8 * big); g.fillStyle = 'rgba(255,140,40,' + (0.7 * f).toFixed(3) + ')'; g.fillRect(Math.round(x) - big, Math.round(y - 2 * big * f), 2 * big + 1, 2 * big + 1); g.fillStyle = 'rgba(255,225,140,' + (0.95 * f).toFixed(3) + ')'; g.fillRect(Math.round(x), Math.round(y - 3 * big * f), big, 2 * big); }
+    else { g.fillStyle = 'rgba(255,200,120,0.5)'; g.fillRect(Math.round(x), Math.round(y), 1, 1); }          // (a lit window)
+  }
+  g.restore();
+  // the Vltava, with the moon on it, and Charles's bridge across
+  const ry = hz + 44; g.fillStyle = '#4a6a9c'; for (let x = 0; x < W; x += 4) { const w = x + camX * 0.1; g.fillRect(x, Math.round(ry + Math.sin(w * 0.021) * 3), 4, Math.round(10 + Math.sin(w * 0.013 + 1) * 3)); }
+  g.fillStyle = 'rgba(170,200,235,0.55)'; for (let i = 0; i < 22; i++) { const x = wrap(hash1(i * 5.7) * 520 - camX * 0.1 + t * 0.03, 520) - 60; if (Math.sin(t * 0.04 + i * 1.9) > 0.1) g.fillRect(Math.round(x), Math.round(ry + 3 + hash1(i * 9.1) * 6), 2 + (i % 3), 1); }
+  const bx = wrap(180 - camX * 0.1, 760) - 180; g.fillStyle = '#10182a';
+  g.fillRect(Math.round(bx), ry - 3, 120, 4); for (let k = 0; k <= 8; k++) g.fillRect(Math.round(bx + k * 15 - 2), ry, 5, 12); for (const k of [0, 8]) { g.fillRect(Math.round(bx + k * 15 - 4), ry - 15, 8, 14); g.fillRect(Math.round(bx + k * 15 - 2), ry - 19, 4, 4); }
+  // the graveyard on its hills, and the mire nearer in
+  layerScaled(g, A.graves, 0.4, camX * 0.15, hz + 52);
+  for (let i = -1; i < 5; i++) {          // (the mire: clumps of its great gnarled trees, small and far below, with the water between)
+    const span = 150, x = i * span + 40 - wrap(camX * 0.24, span), k = Math.round((x + camX * 0.24) / span), sc = 0.24 + 0.08 * hash1(k * 3.3), w = A.mire.width * sc, h = A.mire.height * sc;
+    if (hash1(k * 7.7) < 0.75) g.drawImage(A.mire, Math.round(x + hash1(k) * 40), Math.round(H - h + 6), Math.round(w), Math.round(h));
+  }
+  // the depth of air between: mist lying in the valleys, thickest at the foot
+  for (const [y, a] of [[hz + 6, 0.2], [hz + 40, 0.12], [hz + 66, 0.14]]) { const m = g.createLinearGradient(0, y - 10, 0, y + 16); m.addColorStop(0, 'rgba(110,130,175,0)'); m.addColorStop(0.5, 'rgba(110,130,175,' + a + ')'); m.addColorStop(1, 'rgba(110,130,175,0)'); g.fillStyle = m; g.fillRect(0, y - 10, W, 26); }
+  const deep = g.createLinearGradient(0, H - 40, 0, H); deep.addColorStop(0, 'rgba(4,6,12,0)'); deep.addColorStop(1, 'rgba(4,6,12,0.75)'); g.fillStyle = deep; g.fillRect(0, H - 40, W, 40);
+}
+
+// (a cave that turns to ice lower down - def.iceFrom, the Hoarfrost Plunge: the ice cave is painted over the rock, thinning out upward over the same rows as the tiles)
+let FREEZE = null;
+function drawFreezing(g, room, camX, camY, t) {
+  const y0 = room.iceFrom * T - camY, y1 = (room.iceFrom + room.iceSpan) * T - camY; if (y0 >= H) return;
+  if (!FREEZE) FREEZE = canvasOf(W, H);
+  const q = FREEZE.getContext('2d'); q.globalCompositeOperation = 'source-over'; q.clearRect(0, 0, W, H); drawIceCave(q, room, camX, camY, t);
+  const fade = q.createLinearGradient(0, y0, 0, y1); fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(1, 'rgba(0,0,0,1)');
+  q.globalCompositeOperation = 'destination-in'; q.fillStyle = fade; q.fillRect(0, 0, W, H); q.globalCompositeOperation = 'source-over';
+  const sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.drawImage(FREEZE, 0, 0, W, H); g.imageSmoothingEnabled = sm;
+}
+
 // A CAVE (Letosnik Abyss): dark rock walls in layers of wavy strata, stalactites hanging from the ledges and stalagmites rising from them, a few flecks of mineral glittering far off, a drip now and then, and a low haze
 // over the floor.  Everything is laid out in world coordinates and scrolls at its own pace, so the shaft keeps going whichever way the hero falls.
 function drawCave(g, room, camX, camY, t) {
@@ -485,7 +584,8 @@ export function drawBackground(g, room, camX, camY, t) {
   if (th === 'library') { drawLibrary(g, room, camX, camY, t); return; }          // (towers too: the shelves run up the shaft)
   if (th === 'ice') { drawIceCave(g, room, camX, camY, t); return; }
   if (th === 'clockwork') { drawGears(g, room, camX, camY, t); return; }
-  if (th === 'cave') { drawCave(g, room, camX, camY, t); return; }
+  if (th === 'parapet') { drawVista(g, room, camX, camY, t); return; }
+  if (th === 'cave') { drawCave(g, room, camX, camY, t); if (room.iceFrom !== undefined) drawFreezing(g, room, camX, camY, t); return; }
   if (th === 'cistern') { drawCistern(g, room, camX, camY, t); return; }          // (a gear shaft too: the tower's brickwork gives way to the wheels)
   if (room.house) { drawHouse(g, room, camX, camY, t); return; }          // (the inside of a cottage: wooden walls)
   if (room.interior) { drawInterior(g, room, camX, camY, t); return; }
@@ -589,6 +689,14 @@ export class Room {
     return this.exitRows[tx < 0 ? 'L' : 'R'][ty] ? 0 : 1;
   }
   set(tx, ty, v) { if (tx < 0 || ty < 0 || tx >= this.w || ty >= this.h) return; this.tiles[ty * this.w + tx] = v; this.dirty = true; this.maskDirty = true; }
+  // is this tile heaped with bone?  (def.boneWalls; with def.boneEnd the bone thins out toward that column, and past it the room's own ground shows)
+  // the ground of one tile (kind: 'solid' or 'plat'), in the room's theme.  With def.iceFrom the cold takes over from there down: frost on the rock, thicker row by row, and past three quarters of def.iceSpan the ice itself
+  ground(g, kind, tx, ty, nbs, depth) {
+    const f = this.iceFrom === undefined ? 0 : (ty - this.iceFrom) / this.iceSpan, icy = f >= 0.75;          // (the ice starts on a clean row: single tiles of one among the other look like holes)
+    (icy ? THEME.ice : THEME[this.theme])[kind](g, tx, ty, nbs, depth);
+    if (f > 0 && !icy) frost(g, tx, ty, Math.max(0.05, f + (hash1(tx * 4.13 + ty * 9.57) - 0.5) * 0.2), kind === 'plat' || depth === 0, kind === 'plat' ? 10 : T);
+  }
+  isBony(tx, ty) { return !!this.boneWalls && (this.boneEnd === undefined || hash1(tx * 3.17 + ty * 7.77) < (this.boneEnd + 6 - tx) / 12); }
   solid(tx, ty) { return isSolid(this.get(tx, ty)); }
 
   isHollow(tx, ty) { if (!this.hollow) return false; if (!this.hollowSet) this.hollowSet = new Set(this.hollow); return this.hollowSet.has(tx + ',' + ty); }
@@ -604,9 +712,10 @@ export class Room {
         // ceilings/overhangs: tile with air below and solid above shouldn't look like grass-top
         const nbs = { u: this.solid(tx, ty - 1), d: this.solid(tx, ty + 1), l: this.solid(tx - 1, ty), r: this.solid(tx + 1, ty) }, dr = this.dividerRows;
         if (th.wall && dr && this.divider !== undefined && tx >= this.divider && tx <= this.divider + 1 && ty >= dr[0] && ty <= dr[1]) th.wall(g, tx, ty, nbs, depth, ty - dr[0], tx - this.divider);          // (a divider wall - a tall free-standing wall in a two-floor room - gets the theme's wall tiles: an earth tile ten rows deep is just a black bar)
-        else if (!this.boneWalls) th.solid(g, tx, ty, nbs, depth);
-        if (this.boneWalls) { const above = ty > 0 ? this.tiles[(ty - 1) * this.w + tx] : TILE.SOLID, open = { u: !nbs.u && above !== TILE.SPIKE, d: !nbs.d, l: !nbs.l, r: !nbs.r }; boneShade(g, tx, ty, false, open); heaps.push([tx, ty, open]); }
-      } else if (v === TILE.PLAT) { if (!(this.platSet && this.platSet.has(tx + ',' + ty))) { if (this.boneWalls) { boneShade(g, tx, ty, true); rafts.push([tx, ty]); } else th.plat(g, tx, ty); } }          // (a platform that some scenery overlaps is not painted into the room's picture: drawPlatsOver paints it over the scenery)
+        else if (!this.isBony(tx, ty)) this.ground(g, 'solid', tx, ty, nbs, depth);
+        if (this.isBony(tx, ty)) { const above = ty > 0 ? this.tiles[(ty - 1) * this.w + tx] : TILE.SOLID, open = { u: !nbs.u && above !== TILE.SPIKE, d: !nbs.d, l: !nbs.l, r: !nbs.r }; boneShade(g, tx, ty, false, open); heaps.push([tx, ty, open]); }
+      } else if (v === TILE.PLAT) { if (!(this.platSet && this.platSet.has(tx + ',' + ty))) { if (this.isBony(tx, ty)) { boneShade(g, tx, ty, true); rafts.push([tx, ty]); } else this.ground(g, 'plat', tx, ty); } }          // (a platform that some scenery overlaps is not painted into the room's picture: drawPlatsOver paints it over the scenery)
+      else if (v === TILE.SPIKE && this.theme === 'parapet') { /* (a gap in the wall is a drop to the lands below: the spikes that catch him are not to be seen) */ }
       else if (v === TILE.SPIKE) { if (!(this.rivers && this.rivers.some(c => ty * T >= c.y))) drawSheet(g, 'spikes', 0, tx * T, ty * T, { ax: 0, ay: 0 }); this.spikes.push([tx, ty]); }          // (under a river the spikes are unseen)
       else if (v === TILE.CRACK) { if (this.bookWall && this.bookWall.has(tx + ',' + ty)) bookTile(g, tx, ty); else drawSheet(g, 't_crack', 0, tx * T, ty * T, { ax: 0, ay: 0 }); this.brk.push([tx, ty, v]); }
       else if (v === TILE.BARRICADE) { drawSheet(g, 't_barricade', 0, tx * T, ty * T, { ax: 0, ay: 0 }); this.brk.push([tx, ty, v]); }
@@ -616,6 +725,7 @@ export class Room {
       else if (v === TILE.GATE) { if (!(this.gateRising && this.gateRising.has(tx + ',' + ty))) drawGateTile(g, tx * T, ty * T, this.theme, this.tiles[(ty - 1) * this.w + tx] !== TILE.GATE, ty); }          // (a gate that is rising is drawn by Game.draw, sliding up)
     }
     for (const pass of [0, 1, 2]) { for (const [tx, ty, open] of heaps) boneHeap(g, tx, ty, open, pass); if (pass) for (const [tx, ty] of rafts) boneRaft(g, tx, ty, pass); }
+    if (this.overgrown) overgrow(g, this);
     this.dirty = false;
   }
   // The platforms that crates, carts or lamps stand across (see decor.js platesOver): the room's picture leaves them out, and they are drawn here, after the scenery, so a platform is never hidden behind it.
@@ -623,7 +733,7 @@ export class Room {
   drawPlatsOver(g, camX, camY) {
     const L = this.platOver; if (!L || !L.length) return; const th = THEME[this.theme], cx = Math.floor(camX), cy = Math.floor(camY);
     g.save(); g.translate(-cx, -cy);
-    for (const [tx, ty] of L) { const x = tx * T, y = ty * T; if (x < cx - T || x > cx + W || y < cy - 2 * T || y > cy + H) continue; if (this.tiles[ty * this.w + tx] === TILE.PLAT) (this.boneWalls ? bonePlat : th.plat)(g, tx, ty); }
+    for (const [tx, ty] of L) { const x = tx * T, y = ty * T; if (x < cx - T || x > cx + W || y < cy - 2 * T || y > cy + H) continue; if (this.tiles[ty * this.w + tx] === TILE.PLAT) if (this.isBony(tx, ty)) bonePlat(g, tx, ty); else this.ground(g, 'plat', tx, ty); }
     g.restore();
   }
   drawTiles(g, camX, camY, t) {

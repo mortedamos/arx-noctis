@@ -274,7 +274,7 @@ The Lady: One sigil burns on the chapel door. The other belongs to the steed tha
 ; both of the chapel door's sigils burn
 [guide chapel open]
 The Lady: Both sigils burn. The chapel door will open to you now.
-The Lady: Between the Entrance Hall and the Portrait Gallery, draw back the grate, and go down to the foot of the Oubliette.
+The Lady: Between the Entrance Hall and the Portrait Gallery, draw back the grate, and go down to the foot of the Ossuary.
 
 ; the Crimson Count has fallen; the Hierophant still lives
 [guide salt]
@@ -345,6 +345,22 @@ The Lady: The dead here do not rest. I know the feeling.
 ; in room h1
 [tablet tab3]
 The Lady: The hall rang with feasting once. Be careful. I am not the only ghost here. I am just the only one who likes you.
+
+; in room dv, past its gate (the side that has no lever)
+[tablet tabdrowned]
+THE GATE IS WORKED FROM THE OTHER SIDE.
+
+; in room hp, at the gate (the side that has no lever)
+[tablet tabplunge]
+THE GATE IS WORKED FROM THE OTHER SIDE.
+
+; on the Parapets: in the gatehouse, west of the gate (the side that has no lever)
+[tablet tabparapet]
+THE GATE IS WORKED FROM THE OTHER SIDE.
+
+; on the Parapets: in the Watch Room
+[tablet tabwatch]
+The Lady: Look how small it all is from here. I used to think nothing could reach anyone this high.
 
 ; in room h3
 [tablet tab4]
@@ -440,7 +456,7 @@ THE LOWER ROAD - THE DOOR IS HIGH. ONLY A WINGED LEAP WILL REACH IT. THE ROAD GO
 THE GREAT HALL OF ARX NOCTIS - THE GATE OF THE KEEP. THE DOMAIN OF THE LORD OF SHADOWS.
 
 [sign chapel]
-THE MOONLIT CHAPEL OF ARX NOCTIS - THE DOOR AT THE FOOT OF THE OUBLIETTE. IT OPENS WHEN THE MASTERS OF THE GREAT HALL AND OF THE FROZEN CAVERNS ARE DEAD.
+THE MOONLIT CHAPEL OF ARX NOCTIS - THE DOOR AT THE FOOT OF THE OSSUARY. IT OPENS WHEN THE MASTERS OF THE GREAT HALL AND OF THE FROZEN CAVERNS ARE DEAD.
 
 ; (the signpost in the middle of the floor at the foot of the Weeping Falls, past the Mire Mother)
 [sign falls]

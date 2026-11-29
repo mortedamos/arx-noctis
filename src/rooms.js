@@ -8,7 +8,7 @@ import { TILE, isSolid } from './world.js';
 import { IMG } from './assets.js';
 
 // the zones inside the Lord's keep itself: crossing into one of them from outside is the moment the hero enters ARX NOCTIS (the gate, the title card, the map's label)
-export const KEEP = new Set([2, 3, 4, 5, 10]);
+export const KEEP = new Set([2, 3, 4, 5, 10, 12]);
 export const ZONES = {
   1: { name: 'The Graveyard Approach', theme: 'graveyard', music: 'zone1' },
   2: { name: 'The Great Hall', theme: 'hall', music: 'zone2' },
@@ -21,6 +21,7 @@ export const ZONES = {
   7: { name: 'The Weeping Swamp', theme: 'swamp', music: 'zone7' },
   10: { name: 'The Library of Ages', theme: 'library', music: 'zone10' },
   11: { name: 'The Frozen Caverns', theme: 'ice', music: 'zone11' },
+  12: { name: 'The Parapets', theme: 'parapet', music: 'zone12' },          // (the open walls of the keep, from the top of the Belfry Stairs to the Black Stair)
 };
 // the three Gothicvania Town houses and where their windows are, as [x offset from centre, height above the street, flame size] - the blazes are the fires burning inside
 export const HOUSES = { town_house_1: [[4, 108, 1.3], [7, 36, 1.1], [-12, 150, 1.0]], town_house_2: [[-35, 125, 1.4], [26, 125, 1.2], [4, 62, 1.2], [-50, 214, 0.9]], town_house_3: [[-42, 120, 1.2], [31, 120, 1.2], [-15, 50, 1.4]] };
@@ -143,7 +144,7 @@ export function groundScenery(def) {
 
 // BACKGROUND SCENERY NEAR A DOOR: pictures, pillars, bookcases, banners and portraits that stand or hang where a door is (they would hide it, or make it hard to tell from the wall).
 // The vertical span a decoration covers (a rough guess by kind), and whether it overlaps a door's doorway.
-const DECO_SPAN = { img: d => [d.y - 120, d.y], bookcase: d => [d.y - 46, d.y], column: d => [d.y - 112, d.y], cdl: d => [d.y - 44, d.y], brazier: d => [d.y - 40, d.y], crystals: d => [d.y - 36, d.y], hang: d => [d.y, d.y + 64], banner: d => [d.y, d.y + (d.len || 5) * 16], portrait: d => [d.y - 46, d.y] };
+const DECO_SPAN = { cut: d => (d.hang ? [d.y, d.y + d.sh] : [d.y - d.sh, d.y]), img: d => [d.y - 120, d.y], bookcase: d => [d.y - 46, d.y], column: d => [d.y - 112, d.y], cdl: d => [d.y - 44, d.y], brazier: d => [d.y - 40, d.y], crystals: d => [d.y - 36, d.y], hang: d => [d.y, d.y + 64], banner: d => [d.y, d.y + (d.len || 5) * 16], portrait: d => [d.y - 46, d.y] };
 export const decoHidesDoor = (d, o) => { const f = DECO_SPAN[d.t]; if (!f || (d.t === 'img' && /orloj|gate|door|town_house|town_sign/.test(d.img || ''))) return false; const [y0, y1] = f(d); return Math.abs(d.x - (o.x * 16 + 8)) < 38 && y1 > o.gy * 16 - 56 && y0 < o.gy * 16 + 2; };
 // SCENERY THAT STANDS ON THE GROUND MUST HAVE GROUND UNDER IT.  The generators scatter houses, trees and stones along "flat" columns, but never asked how wide the picture is, so a house or a great tree could
 // end up with half of itself hanging out over a pit or past the end of a ledge.  Every standing picture is checked against the floor tiles under it (a house, wall or stone: its whole width; a tree or

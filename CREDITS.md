@@ -317,6 +317,8 @@ Keep on file: the Pro receipts and a copy of those terms. Suno's help pages word
 
 **The files.** All 20 tracks were downloaded from Suno on 2026-11-25; none is a Remix (as stated by the owner). The files in `music/` are re-encoded from those downloads to 128 kbps (to save download size), with the volume raised by up to 1.5 dB to match the game's earlier mix. Each carries its download's whole tag block byte for byte: title, artist, comment, lyrics, cover, song link and the signed content credential (C2PA). The credential's file hash therefore matches the untouched download, not the file in `music/`. Suno's terms allow editing and format conversion that is incidental to a permitted use, and forbid removing or altering its fingerprints, watermarks or metadata to conceal or misrepresent a track's provenance, plan or status. The credentials date the songs from 2026-11-07 to 2026-11-20, so for the "made while subscribed" reading the Pro subscription has to go back to 2026-11-07. Untouched downloads are kept in `music/Arx Noctis Soundtrack (Suno Download)/` (not published; keep a second copy elsewhere). A new or replaced track is made the same way, with `tools/encode-suno.mjs`.
 
+A 21st track, `music/zone12_parapets.mp3` (the Parapets), was added by the owner on 2026-11-28 with its download's tags, at 189 kbps: it has not been re-encoded with the others.
+
 ## Code and libraries
 
 * **three.js** r187, MIT licence, (c) 2010-2026 Three.js authors: [threejs.org](https://threejs.org). The licence text is `lib/three/LICENSE`.

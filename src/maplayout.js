@@ -13,10 +13,11 @@ export const mapCells = r => ({ cw: clamp(Math.round(r.w / 24), 1, 7), ch: clamp
 // ids: the rooms to put on the map, in a fixed order; size[id] = { cw, ch }; zone[id]; chains: [[ids]] (the first is the main row); anchor[i] = the room chain i is entered from;
 // parent[id] = the room a side room hangs from; sides[i] = 'beside' | 'below' | 'above' for chain i; order = the chain indices in the order to place them; steps[id] = how many cells id's top lies below
 // the top of the room before it (above, if negative) - for the first room of a strip, below the top of its anchor.  -> { id: { x, y } } in cells, the whole map starting at 0, 0
-// spurs: [{ id, of, dy }] a room to the LEFT of room `of`, dy cells below its top (the chambers off the top of the Belfry and half way down the Oubliette); { id, of, right: true, dy } the same to its RIGHT (the Winding Room, half way up
-// the Mainspring Shaft); or { id, of, below: true } a room right UNDER `of` (the Oubliette, under the Warder's grate).  need: true = the strip must be laid where the spur has its place
+// spurs: [{ id, of, dy }] a room to the LEFT of room `of`, dy cells below its top (the chambers off the top of the Belfry and half way down the Ossuary); { id, of, right: true, dy } the same to its RIGHT (the Winding Room, half way up
+// the Mainspring Shaft); or { id, of, below: true } a room right UNDER `of` (the Ossuary, under the Warder's grate).  need: true = the strip must be laid where the spur has its place
 // slots: [{ id, of, side: 'above' | 'below', at }] a side room right above / below room `of`; at = how far along `of` its door stands (0..1)
-export function packMap({ ids, size, zone, chains, anchor, parent, sides, order, above = [], early = [], steps = {}, spurs = [], slots = [], log }) {
+// a spur with `below` is centred under its room unless `dx` says how many cells right of its left edge it starts.  cover: [{ id, under }] room `id` must lie right under every cell of the (already placed) room `under`.  pins: [{ id, right, dy }] room `id` stands against the right side of room `right`, its top `dy` cells below that room's (no dy: anywhere that it reaches past that room's top row)
+export function packMap({ ids, size, zone, chains, anchor, parent, sides, order, above = [], early = [], steps = {}, spurs = [], slots = [], cover = [], pins = [], log }) {
   const pos = {}, occ = new Map(), key = (x, y) => x + ',' + y, has = id => !!size[id];
   const free = (x, y, cw, ch) => { for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) if (occ.has(key(x + i, y + j))) return false; return true; };
   const put = (id, x, y) => { const { cw, ch } = size[id]; pos[id] = { x, y }; for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) occ.set(key(x + i, y + j), id); };
@@ -46,12 +47,13 @@ export function packMap({ ids, size, zone, chains, anchor, parent, sides, order,
   // the rooms with places off the rooms of a strip that has just been put down (whatever places can still be had; the rest go where side rooms go)
   const putSlots = list => { for (const [id, x, y] of list || []) if (!pos[id] && free(x, y, size[id].cw, size[id].ch)) put(id, x, y); };
 
+  const covers = lay => cover.every(c => { const e = lay.find(l => l[0] === c.id), u = pos[c.under]; return !e || !u || (e[2] === u.y + size[c.under].ch && e[1] <= u.x && e[1] + size[c.id].cw >= u.x + size[c.under].cw); }) && pins.every(c => { const e = lay.find(l => l[0] === c.id), u = pos[c.right]; return !e || !u || (e[1] === u.x + size[c.right].cw && (c.dy !== undefined ? e[2] === u.y + c.dy : e[2] <= u.y && e[2] + size[c.id].ch > u.y)); });
   function placeStrip(c, A, side) {
     c = c.filter(has); if (!c.length) return;
     if (!A || !pos[A]) { const lay = layStrip(c, 0, 0), more = placesFor(lay); for (const [id, x, y] of lay) put(id, x, y); putSlots(more); return; }
     const a = pos[A], aw = size[A].cw, ah = size[A].ch, h0 = size[c[0]].ch;
     let best = null, strict = true;          // (strict: only where every room with a place of its own can have it)
-    const offer = (x, y, score) => { if (best && score >= best.score) return; const lay = layStrip(c, x, y); if (!fits(lay)) return; const more = placesFor(lay); if (strict && !more) return; best = { lay, more, score }; };
+    const offer = (x, y, score) => { if (best && score >= best.score) return; const lay = layStrip(c, x, y); if (!fits(lay) || (strict && !covers(lay))) return; const more = placesFor(lay); if (strict && !more) return; best = { lay, more, score }; };
     for (const pass of [true, false]) {
       strict = pass;
       if (side === 'beside') { for (let dx = 0; dx < 40; dx++) for (const dy of spread(10)) offer(a.x + aw + dx, a.y + (steps[c[0]] || 0) + dy, dx + Math.abs(dy) * 6); }
@@ -80,7 +82,7 @@ export function packMap({ ids, size, zone, chains, anchor, parent, sides, order,
   // ---- a spur takes its place the moment the room it hangs from has one, before another strip can
   const placeSpurs = () => { for (let again = true; again;) { again = false; for (const s of spurs) if (has(s.id) && !pos[s.id] && pos[s.of]) {
     const { cw, ch } = size[s.id], p = pos[s.of];
-    if (s.below) { const x0 = p.x + Math.floor((size[s.of].cw - cw) / 2), y0 = p.y + size[s.of].ch; for (let d = 0; d < 30 && !pos[s.id]; d++) for (const dx of spread(3)) if (!pos[s.id] && free(x0 + dx, y0 + d, cw, ch)) { put(s.id, x0 + dx, y0 + d); again = true; } }          // (it must have a place: other strips hang from it)
+    if (s.below) { const x0 = p.x + (s.dx !== undefined ? s.dx : Math.floor((size[s.of].cw - cw) / 2)), y0 = p.y + size[s.of].ch; for (let d = 0; d < 30 && !pos[s.id]; d++) for (const dx of spread(3)) if (!pos[s.id] && free(x0 + dx, y0 + d, cw, ch)) { put(s.id, x0 + dx, y0 + d); again = true; } }          // (it must have a place: other strips hang from it)
     else { const sx = s.right ? p.x + size[s.of].cw : p.x - cw; if (free(sx, p.y + (s.dy || 0), cw, ch)) { put(s.id, sx, p.y + (s.dy || 0)); again = true; } }
   } } };
 
@@ -88,7 +90,7 @@ export function packMap({ ids, size, zone, chains, anchor, parent, sides, order,
   placeStrip(chains[0], null); placeSpurs();
   for (const ci of order) {
     if (!ci) continue;
-    kids(id => early.includes(id));
+    kids(id => early.includes(id)); placeSpurs();
     placeStrip(chains[ci], anchor[ci], sides[ci]); placeSpurs();
   }
   kids(id => early.includes(id));

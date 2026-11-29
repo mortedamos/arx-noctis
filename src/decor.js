@@ -8,7 +8,7 @@ import { orlojTower, TOWER_W, TOWER_H } from './orlojtower.js';
 import { keepGate, KEEP_W, KEEP_H } from './keepgate.js';
 import { bridgeTower, BT_W, BT_H } from './bridgetower.js';
 
-const BACK_KINDS = new Set(['column', 'waterfall', 'spill', 'portrait', 'cog', 'pendulum', 'animgear', 'orlojtower', 'keepgate', 'bridgetower', 'icicles', 'crystals', 'voidpit', 'vaultback', 'table', 'stool', 'cot', 'rack', 'rug', 'hearth', 'armchair', 'cat', 'shutcase', 'altarledge', 'bog']);
+const BACK_KINDS = new Set(['merlon', 'column', 'waterfall', 'spill', 'portrait', 'cog', 'pendulum', 'animgear', 'orlojtower', 'keepgate', 'bridgetower', 'icicles', 'crystals', 'voidpit', 'vaultback', 'table', 'stool', 'cot', 'rack', 'rug', 'hearth', 'armchair', 'cat', 'shutcase', 'altarledge', 'bog']);
 // Is this piece of scenery drawn over a hazard (a spike tile)?  Nothing may stand in front of a hazard: the room drops such pieces when it loads.
 export function decoCoversHazard(d, spikes) {
   if (isBack(d)) return false; let x0, y0, w, h;
@@ -24,7 +24,7 @@ const CDL = [{ img: 'cdl_a', fl: [[-10.7, -33.5], [-0.3, -35.8], [10.9, -34.3]] 
 const CDL_DROP = 4;          // (the candelabra pictures have a little perspective painted in: they are set 4 pixels lower so the foot stands ON the ground, not above it)
 const cdlOf = d => CDL[(((Math.round(d.x) * 2654435761) >>> 0) >>> 20) & 1];
 const SINK = { town_well: 6, forest_tree_1: 8, forest_tree_2: 8, forest_tree_3: 8, forest_tree_4: 8 };          // (pictures with a little perspective painted into their base: they are drawn lower, so they stand ON the ground instead of hovering over it.  The four gnarled dead trees taper to a few thin roots, so the roots are sunk into the ground: 8px)
-export const isBack = d => BACK_KINDS.has(d.t) || (d.back && (d.t === 'img' || d.t === 'bookcase' || d.t === 'barwin'));
+export const isBack = d => BACK_KINDS.has(d.t) || (d.back && (d.t === 'img' || d.t === 'bookcase' || d.t === 'barwin' || d.t === 'cut'));
 
 // The platform tiles that a piece of front scenery (a crate, a cart, a lamp, a well ...) stands across.  The scenery is drawn after the ground, so it would hide such a platform; the room paints these tiles again
 // over it (Room.drawPlatsOver), so a platform is always in front.  A piece that stands ON a platform is not counted: the bottom 7 pixels of its picture (its base, and the little perspective painted under it) are left out.
@@ -222,6 +222,12 @@ export function drawDeco(g, d, cx, cy, t, room) {
     case 'torch': drawSheet(g, 'torch', 0, x, y); break;
     case 'cdl': { const im = IMG[cdlOf(d).img]; if (im) g.drawImage(im, Math.round(x - im.width / 2), Math.round(y - im.height) + CDL_DROP); else drawSheet(g, 'candelabra', 0, x, y); break; }
     case 'brazier': drawSheet(g, 'brazier', 0, x, y); break;
+    case 'merlon': {          // a tooth of the battlement behind the walk (the Parapets): coped blocks of the keep's stone
+      g.fillStyle = '#24232d'; g.fillRect(x - 10, y - 17, 20, 17); g.fillStyle = '#383643'; g.fillRect(x - 10, y - 17, 20, 7);
+      g.fillStyle = '#7d7b8c'; g.fillRect(x - 11, y - 20, 22, 3); g.fillStyle = '#bab8c8'; g.fillRect(x - 11, y - 20, 22, 1);
+      g.fillStyle = '#121118'; g.fillRect(x - 10, y - 9, 20, 1); g.fillRect(x - 1, y - 17, 1, 8); g.fillRect(x - 6, y - 8, 1, 8); g.fillRect(x + 5, y - 8, 1, 8); break; }
+    case 'cut': {          // a piece cut out of a picture (img; sx, sy, sw, sh): standing on y, or hanging from it
+      const im = IMG[d.img]; if (im && im.width) g.drawImage(im, d.sx, d.sy, d.sw, d.sh, Math.round(x - d.sw / 2), Math.round(d.hang ? y : y - d.sh), d.sw, d.sh); break; }
     case 'banner': {
       const len = (d.len || 5) * T, w = 20, sway = Math.sin(t * 0.03 + d.x * 0.05) * 2, top = y - 0; g.fillStyle = d.color || '#7a1e2a';
       g.fillRect(x - w / 2, top, w, len - 6); g.beginPath(); g.moveTo(x - w / 2, top + len - 6); g.lineTo(x + w / 2, top + len - 6); g.lineTo(x + w / 2 + sway, top + len + 2); g.lineTo(x + sway * 0.5, top + len - 4); g.lineTo(x - w / 2 + sway, top + len + 2); g.closePath(); g.fill();

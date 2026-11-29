@@ -5,7 +5,7 @@ const EXTS = ['.mp3', '.ogg', '.wav', '.m4a', '.flac', '.opus'];
 // The final boss, and a second boss theme, fall back to the ordinary boss track first; the Keeper's shop falls back to the sanctuary's.  Short stings and the title / intro / ending never fall back.
 const INDOOR_VOL = 0.4;          // the background music's volume inside a building: 60% quieter
 const GENERAL = ['general_track_1', 'general_track_2', 'general_track_3', 'general_track_4'];
-const FALLBACK_FIRST = { boss_final: ['boss'], boss2: ['boss'], shop: ['save'] };
+const FALLBACK_FIRST = { boss_final: ['boss'], boss2: ['boss'], shop: ['save'], zone12: ['zone1'] };          // (the Parapets are meant to sound like the Graveyard Approach: its track plays until theirs is made)
 const isLevelTrack = id => /^(zone\d+|save|shop|boss\w*)$/.test(id);
 // recorded sound effects (the synthesized ones are in S below).  name -> file in assets/sfx/.  A new one is one line here; Audio_.sample('name') plays it, Audio_.preload('name') fetches it ahead of time.
 const SAMPLES = { record_scratch: 'assets/sfx/record_scratch.mp3' };

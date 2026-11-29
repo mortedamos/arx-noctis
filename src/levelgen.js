@@ -14,11 +14,14 @@ import { TILE } from './world.js';
 import { moverAt } from './movers.js';
 import { validateRoom, checkSpawns, roomOf, surfaces, reach, simulate, simulateChain, deepestFall, findTraps } from './validate.js';
 import { layCavern, MAX_FALL } from './cavern.js';
-import { mulberry32 } from './util.js';
+import { mulberry32, clamp } from './util.js';
 import { packMap, mapCells } from './maplayout.js';
 
 export const GEN_VERSION = 22;          // (22: the Lower Road is an OPEN descent - wider, made of caverns, a split way and stepped terraces; see cavern.js)
-//                                        // (21: past the Mire Mother, the Weeping Falls lead down to a shrine and a waystone (her return door is gone); the mire's upper floors are rebuilt.  20: floor caches under cracked floors; the Cooper's House floor breaks (no lever); a taller Stone Bridge Tower; the Belfry's top leads left to a waystone; the Bellfounder's Cache under the Bell Tower Descent.  19: the Lower Road leads down to the Mire; the Restless Tower is now the Oubliette, going DOWN to the Moonlit Chapel; the Freezing Deep and Black Ice Falls lead down to the Frozen Caverns; the Index and Black Stairs climb to the Library and the Throne; the Pier Falls and Bell Tower Descent are serpentines.  18: the Moonlit Chapel is entered from the Great Hall, by a door at the top of a new tall stair between the Entrance Hall and the Portrait Gallery; the Gate of Arx Noctis has one door.  17: the Cistern is entered from under Karluv Bridge, and the Frozen Caverns lie beyond it)
+//                                        // (21: past the Mire Mother, the Weeping Falls lead down to a shrine and a waystone (her return door is gone); the mire's upper floors are rebuilt.  20: floor caches under cracked floors; the Cooper's House floor breaks (no lever); a taller Stone Bridge Tower; the Belfry's top leads left to a waystone; the Bellfounder's Cache under the Bell Tower Descent.  19: the Lower Road leads down to the Mire; the Restless Tower is now the Ossuary, going DOWN to the Moonlit Chapel; the Freezing Deep and Black Ice Falls lead down to the Frozen Caverns; the Index and Black Stairs climb to the Library and the Throne; the Pier Falls and Bell Tower Descent are serpentines.  18: the Moonlit Chapel is entered from the Great Hall, by a door at the top of a new tall stair between the Entrance Hall and the Portrait Gallery; the Gate of Arx Noctis has one door.  17: the Cistern is entered from under Karluv Bridge, and the Frozen Caverns lie beyond it)
+// A change to SOME rooms that leaves every other stone where it was does not call for a new GEN_VERSION (which sends every saved hero back to the start): count it here and name the rooms, and only a hero saved inside one of
+// them is moved, to that room's way in.  rooms: the change each one last had.  (1: the Ossuary got its second door, to the Drowned Vault.  2: Letosnik Abyss got its way into the Hoarfrost Plunge.)
+export const PATCH = { n: 2, rooms: { h5: 1, ls: 2 } };
 const MAX_TRY = 60;
 
 // ------------------------------------------------------------------------------------------------ seeded random helpers
@@ -53,6 +56,9 @@ const LOOK = {
   10: { weather: 'pages', ambient: 0.3, horizon: 12, tint: [0.07, 0.035, 0.0], vig: 0.6 },          // the Library of Ages: lamplit, motes of paper dust
   11: { weather: 'snow', wisps: 6, ambient: 0.4, horizon: 12, tint: [0.0, 0.04, 0.09], vig: 0.55 },          // the Frozen Caverns: cold blue, snow drifting down
 };
+// the Parapets' open sky, and how their wall is broken (see genCorridor: mostly gaps and stepping stones)
+const PARAPET = { weather: 'rain', storm: true, ambient: 0, horizon: 12, tint: [0.02, 0.02, 0.05], vig: 0 };          // (ambient 0: out under the sky, no darkness laid over the view)
+const BROKEN = [['flat', 14], ['step', 10], ['pit', 22], ['bridge', 14], ['block', 9], ['stairs', 7], ['loot', 6], ['chasm', 14], ['wall', 6], ['ferry', 5]];
 const SPEC = {
   // ======== ZONE 6 - PRAGUE (Gothicvania Town): calm at dusk until the Cinder Warden's torches (VillageScene), then it burns
   v0: { kind: 'authored', zone: 6, name: 'The Hill Above Prague' },
@@ -111,6 +117,8 @@ const SPEC = {
   pd: { kind: 'despair', zone: 1, name: 'The Pit of Despair', outdoor: true, abilities: ['djump'], abyss: 'ls', opts: { ...LOOK[1], ambient: 0.1, fog: 0.25 } },
   // LETOSNIK ABYSS: a very long fall (waterfalls down the rock), a pool at the bottom, a few chests and, on a ledge, a page.  A door leads back up to the start of the Pit of Despair.
   ls: { kind: 'abyss', zone: 1, name: 'Letosnik Abyss', parent: 'pd', theme: 'cave', opts: { ...LOOK[9], tint: [0.045, 0.03, 0.012], ambient: 0.5, wisps: 8, music: 'zone9' } },          // (a natural cave: its own rock tiles and backdrop - see THEME.cave and drawCave in world.js)
+  // THE HOARFROST PLUNGE: off the foot of the Abyss to the LEFT, down to the top of the Icefall - where the Abyss's water goes (see genPlunge and joinPlunge)
+  hp: { kind: 'plunge', zone: 1, name: 'The Hoarfrost Plunge', areaLabel: 'The Hoarfrost Plunge', theme: 'cave', abilities: ['djump'], opts: { ...LOOK[9], tint: [0.025, 0.035, 0.045], ambient: 0.28, wisps: 8, vig: 0.5, music: 'zone9' } },
   s1: { kind: 'sanctuary', zone: 1, name: "Gravekeeper's Crypt", parent: 'g2' },
   // the vaults: a locked door (its padlock is drawn over it), a key found earlier in the same zone, a chest behind it.  They are optional treasure rooms, so no castle can be locked out by one.
   sr: { kind: 'interior', zone: 1, name: 'The Reliquary', parent: 'hr', look: 'crypt', theme: 'chapel', ambient: 0.36, tint: [0.02, 0.03, 0.08], npcs: [0, 0], page: 3 },          // (behind the door the six skulls open: a page of the story)
@@ -155,18 +163,21 @@ const SPEC = {
     candles: [4, 6], barrels: [2, 4], mix: { bat: [3, 3], ghost: [1, 1], zealot: [3, 5] } },
   // THE WARDER'S CHAMBER: one screen of the Great Hall between the Entrance Hall and the Portrait Gallery, with an iron grate in its floor and a lever beside it.  Under the grate:
   wc: { kind: 'warder', zone: 2, name: "The Warder's Chamber", into: 'h5', opts: { ...LOOK[2], ambient: 0.42 },
-    mods: [{ t: 'tablet', id: 'tabstair', near: 'start', text: 'THE PORTRAIT GALLERY LIES ACROSS, TO THE RIGHT. THE GRATE LEADS DOWN INTO THE OUBLIETTE. FAR BELOW IT, THE MOONLIT CHAPEL.' }] },
-  // THE OUBLIETTE: a sinister drop under the Warder's Chamber.  The hero falls in from above; a long ragged serpentine leads down through walls and planks of bone, full of skeletons, to the door of the Moonlit Chapel at the bottom
+    mods: [{ t: 'tablet', id: 'tabstair', near: 'start', text: 'THE PORTRAIT GALLERY LIES ACROSS, TO THE RIGHT. THE GRATE LEADS DOWN INTO THE OSSUARY. FAR BELOW IT, THE MOONLIT CHAPEL.' }] },
+  // THE OSSUARY: a sinister drop under the Warder's Chamber.  The hero falls in from above; a long ragged serpentine leads down through walls and planks of bone, full of skeletons, to the door of the Moonlit Chapel at the bottom
   // (locked by two sigils: the Phantom Steed and the Rimewyrm - the only way into the Chapel).  Half way down, a way out to the LEFT leads to a waystone: the way back, for there is no climbing out through the grate.  It plays the Crypts' music.
-  h5: { kind: 'shaft', zone: 2, name: 'The Oubliette', w: [28, 32], T: 6, S: 6, G: 6, levels: [9, 9], fallIn: true, sideRoom: 'ob', spikes: true, boneWalls: true, dress: 'bones', torchEvery: 2, barrels: [1, 2], abilities: ['djump'], opts: { ...LOOK[2], ambient: 0.3, tint: [0.03, 0.02, 0.02], vig: 0.66, music: 'zone4' },
+  // The Chapel's door stands in the RIGHT-hand corner of its foot; in the left-hand corner a second door goes down into the Drowned Vault (footLeft; so the last drop is in the middle: lastOpen).
+  h5: { kind: 'shaft', zone: 2, name: 'The Ossuary', w: [28, 32], T: 6, S: 6, G: 6, levels: [9, 9], fallIn: true, sideRoom: 'ob', lastOpen: 'M', footLeft: { to: 'dv', tag: 'vault', kind: 'crypt' }, spikes: true, boneWalls: true, dress: 'bones', torchEvery: 2, barrels: [1, 2], abilities: ['djump'], opts: { ...LOOK[2], ambient: 0.3, tint: [0.03, 0.02, 0.02], vig: 0.66, music: 'zone4' },
     foes: [['skeleton', 14], ['fireskull', 2]] },
   ob: { kind: 'teleport', zone: 2, name: 'Waystone Undercroft', deadLeft: true, boneWalls: true, opts: { ...LOOK[2], ambient: 0.32, tint: [0.03, 0.02, 0.02], vig: 0.66 } },
+  // THE DROWNED VAULT: where the mire has broken into the bone cellars - a short cut from the foot of the Ossuary down to the Weeping Hollow, shut by a gate whose lever is on the Ossuary side (see genDrowned and joinVault)
+  dv: { kind: 'drowned', zone: 7, name: 'The Drowned Vault', theme: 'swamp', abilities: ['djump'], opts: { ...LOOK[7], ambient: 0.34, weather: null, fog: 0.35, wisps: 2 } },
   h2: { kind: 'corridor', zone: 2, name: 'Portrait Gallery', w: [84, 98], levers: 1, opts: { ...LOOK[2], ambient: 0.36 },
     mods: [{ t: 'djLedge', kind: 'mpup', id: 'h2_mp' }, { t: 'cell', gate: 'crystal', kind: 'hpup', id: 'h2_hp' }, { t: 'cell', gate: 'crack', kind: 'mpup', id: 'h2_mp2' }, { t: 'door', to: 'vh', kind: 'crypt', key: 'key_hall' }],
     candles: [5, 6], barrels: [2, 4], mix: { skeleton: [1, 1], ghost: [2, 2], fireskull: [2, 2], bat: [3, 3], wyrm: [1, 1], zealot: [5, 5] } },
   h4: { kind: 'arena', zone: 2, name: 'Phantom Stable', w: [40, 46], boss: 'nightmare', reward: 'dash', plats: 2, rise: 3, seal: 'both', abilities: ['djump'], decor: 'torch',
     opts: { weather: 'embers', ambient: 0.3, horizon: 12, boss: 'nightmare', music: 'boss' } },
-  h3: { kind: 'tower', zone: 2, name: 'Belfry Stairs', w: [28, 32], h: [34, 40], top: [8, 10], topLeft: true, opts: { ...LOOK[2], ambient: 0.4 }, topItem: { kind: 'key', id: 'key_hall' },
+  h3: { kind: 'tower', zone: 2, name: 'Belfry Stairs', w: [28, 32], h: [34, 40], top: [8, 10], topLeft: true, topRight: true, opts: { ...LOOK[2], ambient: 0.4 }, topItem: { kind: 'key', id: 'key_hall' },
     mods: [{ t: 'tablet', id: 'tab4', text: 'THE BELFRY STAIRS CLIMB TO THE CHAPEL. THE BELLS HAVE NOT RUNG SINCE THE LORD DESCENDED.' }], candles: [3, 4], barrels: [1, 2], mix: { bat: [3, 3], ghost: [1, 1], fireskull: [2, 2], zealot: [3, 3] } },
   s2: { kind: 'sanctuary', zone: 2, name: 'Hall Sanctuary', parent: 'h1' },
   vh: { kind: 'interior', zone: 2, name: "The Steward's Vault", parent: 'h2', look: 'vault', theme: 'hall', ambient: 0.42, tint: [0.05, 0.03, 0.0], npcs: [0, 0], chest: { kind: 'atkup', id: 'vh_chest' } },
@@ -179,6 +190,17 @@ const SPEC = {
 
   // ======== ZONE 3 - THE MOONLIT CHAPEL
   tc: { kind: 'teleport', zone: 3, name: 'Waystone Chancel', opts: LOOK[3] },
+  // ======== ZONE 12 - THE PARAPETS: the open walls of the keep under a storm, east from the top of the Belfry Stairs to the Black Stair, looking down on the lands below (see drawVista in world.js).  They run on from the Belfry's
+  // top landing (the end of the Great Hall's chain) and meet a landing near the top of the Black Stair (joinParapets).  A gatehouse near the Belfry end has a portcullis whose lever is on the Black Stair side: from the Belfry,
+  // reached early, the way is shut until somebody has come along the wall from the other end.  `cells`: how many screens wide the map wants each (the two stairs stand eleven apart).
+  p0: { kind: 'gatehouse', zone: 12, name: 'The Gatehouse', theme: 'parapet', opts: PARAPET },
+  p1: { kind: 'corridor', zone: 12, name: 'The Broken Wall', theme: 'parapet', outdoor: true, cells: 6, w: [132, 140], weights: BROKEN, abilities: ['djump'], opts: PARAPET,
+    mods: [{ t: 'door', to: 'pb', kind: 'wood' }], candles: [0, 0], barrels: [2, 3], mix: { zealot: [5, 6], skeleton: [3, 4], bat: [4, 5], fireskull: [2, 3], wraith: [1, 2] } },
+  p2: { kind: 'corridor', zone: 12, name: 'The Watch Walk', theme: 'parapet', outdoor: true, cells: 3, w: [60, 68], weights: BROKEN, abilities: ['djump'], opts: PARAPET,
+    mods: [{ t: 'door', to: 'pg', kind: 'wood' }], candles: [0, 0], barrels: [1, 2], mix: { zealot: [3, 3], skeleton: [1, 2], bat: [2, 3], fireskull: [1, 2] } },
+  pb: { kind: 'interior', zone: 12, name: 'The Signal Loft', parent: 'p1', look: 'puzzle', w: [24, 24], theme: 'hall', ambient: 0.4, tint: [0.08, 0.04, 0.0], empty: true,          // (four signal fires, four levers: each works its own fire and its neighbours')
+    puzzle: { look: 'beacon', foes: ['bat', 'fireskull', 'skeleton'], count: 4, start: [], hardest: true, goal: [0, 1, 2, 3], rules: [{ flip: [0, 1] }, { flip: [0, 1, 2] }, { flip: [1, 2, 3] }, { flip: [2, 3] }], chest: { kind: 'seal', id: 'pb_chest' } } },
+  pg: { kind: 'interior', zone: 12, name: 'The Watch Room', parent: 'p2', look: 'vault', theme: 'hall', ambient: 0.42, tint: [0.06, 0.03, 0.01], npcs: [0, 0], chest: { kind: 'hoard', id: 'pg_chest' }, tablet: { id: 'tabwatch', text: 'The Lady: Look how small it all is from here. I used to think nothing could reach anyone this high.' } },
   c1: { kind: 'corridor', zone: 3, name: 'The Nave', w: [116, 128], candleCell: 2, deck: true, opts: { ...LOOK[3], ambient: 0.32, fog: 0.45 },
     mods: [{ t: 'skull', id: 'skull4' }, { t: 'door', to: 's3', kind: 'wood' }, { t: 'deckDoor', to: 'dc', kind: 'crypt' }, { t: 'cell', gate: 'crack', chest: true, kind: 'key', id: 'key_chapel' }, { t: 'tablet', id: 'tab5', near: 'start', text: 'HERE THE FAITHFUL PRAYED. HERE THEY WERE FIRST TAKEN.' }],
     candles: [4, 5], barrels: [1, 2], mix: { ghost: [2, 2], ghoul: [2, 3], wizard: [1, 1], acolyte: [1, 1], bat: [1, 1], frostwyrm: [1, 1], zealot: [1, 1] } },
@@ -279,7 +301,7 @@ const SPEC = {
 
   // ======== ZONE 4 - THE CRYPTS (ruled by the Crimson Count; it was the clockwork Underworks - the rooms are the same, the dead have moved in)
   tu: { kind: 'teleport', zone: 4, name: 'Waystone Charnel', opts: LOOK[4] },
-  u1: { kind: 'corridor', zone: 4, name: 'The Ossuary', w: [70, 82], levers: 1, opts: { ...LOOK[4], fog: 0.45 },
+  u1: { kind: 'corridor', zone: 4, name: 'The Oubliette', w: [70, 82], levers: 1, opts: { ...LOOK[4], fog: 0.45 },
     mods: [{ t: 'door', to: 's5', kind: 'wood' }, { t: 'door', to: 'shu', kind: 'wood', label: 'THE KEEPER', hint: 'SOMETHING IN THE DARK SELLS WHAT THE DEAD NO LONGER NEED.' }, { t: 'door', to: 'vu', kind: 'crypt' }, { t: 'djLedge', kind: 'hpup', id: 'u1_hp' }, { t: 'tablet', id: 'tab7', near: 'start', text: 'HERE THE LORD LAID HIS HOUSEHOLD TO REST. THEY WERE PROMISED SLEEP. THE COUNT HAS BEEN WAKING THEM, ONE BY ONE.' }],
     candles: [3, 4], barrels: [2, 3], mix: { skeleton: [2, 2], ghost: [2, 3], wraith: [1, 2], fireskull: [1, 2], bat: [1, 2], wyrm: [1, 1] } },
   u2: { kind: 'tower', zone: 4, name: 'The Bone Stair', w: [28, 32], h: [36, 42], top: [9, 11], opts: { ...LOOK[4], ambient: 0.45, dark: true },          // (DARK: only the wisp shows the way)
@@ -308,10 +330,10 @@ const SPEC = {
   s4: { kind: 'sanctuary', zone: 5, name: 'Last Sanctuary', parent: 't1', mapSide: 'above' },          // (its door is on the floor, but the map shows it over the Hall of Shadows, as asked)
   ta: { kind: 'interior', zone: 5, name: 'The Hidden Study', parent: 't1', look: 'study', theme: 'hall', ambient: 0.5, tint: [0.03, 0.0, 0.05], npc: { kind: 'oldman', title: 'THE LORD\'S SCRIBE', text: 'I WROTE DOWN EVERYTHING HE DID, AND NEVER ONCE LOOKED UP. NOW I CANNOT STOP LOOKING. HE IS ABOVE US. TAKE THIS, STRANGER - AND WHEN YOU MEET HIM, DO NOT LET HIM SPEAK.', again: 'I HAVE NO MORE PAGES. ONLY THE ONES I CANNOT BURN.', gifts: ['it_salt', 'it_salt', 'heart'], sells: { item: 'salt', price: 50 } } },
 };
-const ORDER = ['v0', 'vq', 'vt', 'v1', 'tv', 'v2', 'v3', 'vd', 'vdh', 'vb', 'vs', 'br', 'ot', 'og', 'sv', 'tg', 'g1', 'g2', 'g4', 'vg', 'g3', 'pd', 'ls', 's1', 'hw', 'hub1', 'hk', 'hr', 'sr', 'lr', 'wv', 'tw', 'w1', 'w2', 'vw', 'w3', 'wb', 'wf', 'sf', 'tm', 'sw', 'q0', 'tq', 'q1', 'q2', 'q3', 'qb', 'tf', 'sq', 'th', 'h1', 'h5', 'ob', 'wc', 'h2', 'vh', 'h4', 'h3', 'tbf', 's2', 'tc', 'c1', 'c2', 'vc', 'c3', 's3', 'dc', 'hx', 'hub2', 'vy', 'hl', 'ht', 'tu', 'u1', 'vu', 'u2', 'u3', 's5', 'tk', 'k1', 'vk', 'k2', 'kp', 'k3', 'kb', 'sk', 'xl', 'tl', 'l1', 'stkv', 'l2', 'nook', 'l3', 'lb', 'sl', 'fd', 'fb', 'lz', 'ti', 'i1', 'i2', 'i3', 'ib', 'ic', 'si', 'shc', 'shu', 'shl', 'sht', 'xt', 'tt', 't1', 'tz', 'tp', 't2', 's4', 'hv1', 'hv2', 'hv3', 'hv4', 'hc', 'shk', 'ga', 'wa', 'ha', 'ta', 'mr'];
+const ORDER = ['v0', 'vq', 'vt', 'v1', 'tv', 'v2', 'v3', 'vd', 'vdh', 'vb', 'vs', 'br', 'ot', 'og', 'sv', 'tg', 'g1', 'g2', 'g4', 'vg', 'g3', 'pd', 'ls', 'hp', 's1', 'hw', 'hub1', 'hk', 'hr', 'sr', 'lr', 'wv', 'tw', 'w1', 'w2', 'vw', 'w3', 'wb', 'wf', 'sf', 'tm', 'sw', 'q0', 'tq', 'q1', 'q2', 'q3', 'qb', 'tf', 'sq', 'th', 'h1', 'h5', 'ob', 'dv', 'wc', 'h2', 'vh', 'h4', 'h3', 'p0', 'p1', 'p2', 'pb', 'pg', 'tbf', 's2', 'tc', 'c1', 'c2', 'vc', 'c3', 's3', 'dc', 'hx', 'hub2', 'vy', 'hl', 'ht', 'tu', 'u1', 'vu', 'u2', 'u3', 's5', 'tk', 'k1', 'vk', 'k2', 'kp', 'k3', 'kb', 'sk', 'xl', 'tl', 'l1', 'stkv', 'l2', 'nook', 'l3', 'lb', 'sl', 'fd', 'fb', 'lz', 'ti', 'i1', 'i2', 'i3', 'ib', 'ic', 'si', 'shc', 'shu', 'shl', 'sht', 'xt', 'tt', 't1', 'tz', 'tp', 't2', 's4', 'hv1', 'hv2', 'hv3', 'hv4', 'hc', 'shk', 'ga', 'wa', 'ha', 'ta', 'mr'];
 // The castle is a GRAPH, not a road.  Each chain is a run of rooms joined edge to edge (a's right end opens into b's left end); the chains meet at two crossroads (hub1, hub2), whose doors are signed:
 //   village - graveyard - hub1 -+- the Mire (a door high on a ledge: needs the double jump) - the Mother's Hollow (a dead end: its return door drops you back at hub1)
-//                               +- the Great Hall (Entrance Hall - the Warder's Chamber - Portrait Gallery - ...).  Under the Chamber's grate is the Oubliette, a drop to a door to the Chapel with two sigils (the Hall's boss and the Rimewyrm)
+//                               +- the Great Hall (Entrance Hall - the Warder's Chamber - Portrait Gallery - ...).  Under the Chamber's grate is the Ossuary, a drop to a door to the Chapel with two sigils (the Hall's boss and the Rimewyrm)
 //                                  ... and through that door the Chapel - hub2 -+- the Crypts (their door is barricaded: burn it) ---+
 //                                                     +- (the Clockwork Dungeon: its door is over a gulf) -+-- back to hub2; the Throne door has two sigils and a crystal wall (thunder)
 //                                                     +- the Throne
@@ -321,7 +343,7 @@ const ORDER = ['v0', 'vq', 'vt', 'v1', 'tv', 'v2', 'v3', 'vd', 'vdh', 'vb', 'vs'
 const CHAINS = [
   ['v0', 'vt', 'v1', 'tv', 'v2', 'v3', 'vd', 'vb', 'vs', 'br', 'tg', 'g1', 'g2', 'g4', 'g3', 'pd', 'hw', 'hub1', 'hk', 'hr'],
   ['lr', 'tw', 'w1', 'w2', 'w3', 'wb', 'wf', 'sf'],          // (down the Lower Road to the Mire; past the Mother, down the Weeping Falls to a shrine)
-  ['th', 'h1', 'wc', 'h2', 'h4', 'h3'],          // (the Entrance Hall, the Warder's Chamber - the Oubliette lies under its grate - the Portrait Gallery, the Phantom Stable, the Belfry)
+  ['th', 'h1', 'wc', 'h2', 'h4', 'h3', 'p0', 'p1', 'p2'],          // (the Entrance Hall, the Warder's Chamber - the Ossuary lies under its grate - the Portrait Gallery, the Phantom Stable, the Belfry, and from its top the Parapets)
   ['tc', 'c1', 'c2', 'c3', 'hx', 'hub2', 'ht', 'hl'],
   ['tu', 'u1', 'u2', 'u3'],
   ['xt', 'tt', 't1', 'tz', 'tp', 't2'],          // (up the Black Stair; Baelphegaz waits again between the Hall of Shadows and the Last Dark)
@@ -330,15 +352,15 @@ const CHAINS = [
   ['q0', 'tq', 'q1', 'q2', 'q3', 'qb', 'tf', 'fd', 'fb', 'ti', 'i1', 'i2', 'i3', 'ib'],          // (the Pier Falls and the Cistern, then - through the ice wall at the end of the waystone room 'tf' - the Frozen Caverns)
 ];
 // SPURS: a room off the side of another, by an open edge on its own at a height of its own (the left of the Belfry's top landing: def.spurExit), not part of any chain
-const SPURS = [{ of: 'h3', id: 'tbf' }, { of: 'h5', id: 'ob' }, { of: 'wf', id: 'tm', need: true }];          // (and off the Oubliette, half way down; and off the foot of the Weeping Falls.  need: the map must find room for it there)
+const SPURS = [{ of: 'h3', id: 'tbf' }, { of: 'h5', id: 'ob' }, { of: 'wf', id: 'tm', need: true }, { of: 'ls', id: 'hp' }];          // (and off the Ossuary, half way down; and off the foot of the Weeping Falls.  need: the map must find room for it there)
 const BESIDE = [{ of: 'k2', id: 'kp' }, { of: 'fb', id: 'lz' }];          // (side rooms drawn to the RIGHT of their parent on the map, level with their door)
-const UNDER = [{ of: 'wc', id: 'h5' }];          // (a room reached by falling into it sits right under its room on the map)
+const UNDER = [{ of: 'wc', id: 'h5' }, { of: 'h5', id: 'dv', dx: 0 }];          // (a room reached by falling into it sits right under its room on the map; and the Drowned Vault under the Ossuary, running on to the right)
 const LINKS = CHAINS.flatMap(c => c.slice(1).map((id, i) => [c[i], 'R', id, 'L'])).concat([['vq', 'R', 'v0', 'L']]);          // (the secret hollow joins the hill's left edge)
 // the crossroads' doors (two-way): hub a, its door tag ta, the first room of the branch b, the tag of that room's door tb; mod = how the door is built (see genCorridor), lock = boss flags it needs
 const PAIRS = [
   { a: 'hk', ta: 'hall', b: 'th', tb: 'in', kind: 'wood', mod: 'door', label: 'ARX NOCTIS: THE GREAT HALL', hint: 'THE GATE OF THE KEEP. EVERYTHING BEYOND IT BELONGS TO THE LORD.' },
   { a: 'hub1', ta: 'mire', b: 'lr', tb: 'in', kind: 'crypt', mod: 'djDoor', label: 'THE LOWER ROAD', hint: 'THE DOOR IS HIGH. ONLY A WINGED LEAP WILL REACH IT. THE ROAD GOES DOWN TO THE WEEPING MIRE, WHICH ENDS WHERE ITS MOTHER WAITS.' },          // (down the Lower Road, and by a door at its foot into the Mire)
-  { a: 'h5', ta: 'chapel', b: 'tc', tb: 'in', kind: 'crypt', side: 'B', label: 'ARX NOCTIS: THE MOONLIT CHAPEL', hint: 'THE DOOR AT THE FOOT OF THE OUBLIETTE. IT OPENS ONLY WHEN THE MASTERS OF THE GREAT HALL AND OF THE FROZEN CAVERNS ARE DEAD. THE FROZEN CAVERNS LIE BEYOND THE CISTERN, UNDER KARLUV BRIDGE IN PRAGUE.', lock:['boss_h4', 'boss_ib'] },
+  { a: 'h5', ta: 'chapel', b: 'tc', tb: 'in', kind: 'crypt', side: 'B', label: 'ARX NOCTIS: THE MOONLIT CHAPEL', hint: 'THE DOOR AT THE FOOT OF THE OSSUARY. IT OPENS ONLY WHEN THE MASTERS OF THE GREAT HALL AND OF THE FROZEN CAVERNS ARE DEAD. THE FROZEN CAVERNS LIE BEYOND THE CISTERN, UNDER KARLUV BRIDGE IN PRAGUE.', lock:['boss_h4', 'boss_ib'] },
   { a: 'hub2', ta: 'crypts', b: 'tu', tb: 'in', kind: 'crypt', mod: 'cellDoor', gate: 'barricade', label: 'THE CRYPTS', hint: 'THE WAY IS BARRICADED. FIRE WILL CLEAR IT.' },
   // the Clockwork Dungeon is entered through the Orloj Tower, in PRAGUE: a locked door high on a ledge (a double jump) in Smouldering Lane...
   { a: 'v2', ta: 'orloj', b: 'ot', tb: 'in', kind: 'crypt', mod: 'djDoor', key: 'key_crypt', wide: true, label: 'THE ORLOJ TOWER', hint: 'THE DOOR IS HIGH, AND LOCKED. IT NEEDS THE KEY OF TIN.' },
@@ -361,7 +383,7 @@ export const PROGRESS = {
 // some neighbouring areas are joined by a DOOR at each end (UP) instead of an open edge: 'a>b' = a's far-right door leads to b's far-left door.  (Only when both are generated rooms: the hand-built classic ones keep their open edges.)
 const DOOR_LINK = { 'xl>tl': 'wood', 'xt>tt': 'crypt', 'lr>tw': 'crypt', 'q0>tq': 'crypt', 'tp>t2': 'crypt', 'v2>v3': 'wood', 'g1>g2': 'crypt', 'w1>w2': 'wood', 'c1>c2': 'wood', 'u1>u2': 'wood', 'k1>k2': 'wood', 'q1>q2': 'wood' };          // (consecutive rooms of a chain that are joined by doors instead)
 // abilities the player owns when coming BACK through a zone (they've beaten that zone's boss by then)
-const BACK = { 10: ['djump', 'dash', 'ember'], 11: ['djump', 'dash', 'ember'], 9: ['djump', 'dash'], 8: ['djump', 'dash', 'ember'], 6: [], 1: ['djump'], 7: ['djump'], 2: ['djump', 'dash'], 3: ['djump', 'dash', 'ember'], 4: ['djump', 'dash', 'ember', 'thunder'], 5: ['djump', 'dash', 'ember', 'thunder', 'dawn'] };
+const BACK = { 12: ['djump'], 10: ['djump', 'dash', 'ember'], 11: ['djump', 'dash', 'ember'], 9: ['djump', 'dash'], 8: ['djump', 'dash', 'ember'], 6: [], 1: ['djump'], 7: ['djump'], 2: ['djump', 'dash'], 3: ['djump', 'dash', 'ember'], 4: ['djump', 'dash', 'ember', 'thunder'], 5: ['djump', 'dash', 'ember', 'thunder', 'dawn'] };
 // Everything after Baelphegaz (who gives the double jump) is built for a hero who HAS it - Prague and the Graveyard (zones 6 and 1) are not.  Such a room's baseline abilities include the double jump.
 const hasDJ = spec => (spec.abilities || []).includes('djump') || ![6, 1].includes(spec.zone);
 const GATE = { barricade: TILE.BARRICADE, crystal: TILE.CRYSTAL, crack: TILE.CRACK, ice: TILE.ICE, lever: TILE.GATE, floor: TILE.FLOOR };
@@ -467,6 +489,12 @@ function decorate(b, W, spec, r, g, ceilRows, flatCols) {
     let last = -99; for (let i = 0; i < Math.round(W / 9) && flatCols.length; i++) { const x = r.pick(flatCols); if (Math.abs(x - last) < 14) continue; last = x; b.d('img', x, g[x], { img: 'swamp_trees', back: true, sink: 3 }); }
     last = -9; for (let i = 0; i < Math.round(W / 4) && flatCols.length; i++) { const x = r.pick(flatCols); if (Math.abs(x - last) < 6) continue; last = x; const im = r.chance(0.6) ? 'swamp_props' : r.pick(['cemetery_stone-1', 'cemetery_stone-3', 'cemetery_bush-small']); b.d('img', x, g[x], { img: im, back: false, sink: im === 'swamp_props' ? 4 : 1 }); }          // (the vine sheet's pictures end 1-4px above the bottom of the image: sunk so they stand IN the ground)
     return;          // (the shallow pools that used to lie on the swamp's floor are gone: they made no sense there)
+  }
+  if (th === 'parapet') {          // a battlement behind the walk (a merlon over every level pair of columns), a turret now and then, braziers; nothing hangs from the sky
+    for (let x = 1; x < W - 2; x += 2) if (g[x] >= 0 && g[x + 1] === g[x]) b.d('merlon', x + 0.5, g[x], { back: true });
+    for (let i = 0, n = r.i(2, 3); i < n && flatCols.length; i++) { const x = r.pick(flatCols); b.d('brazier', x, g[x]); }
+    for (let x = r.i(14, 20); x < W - 8; x += r.i(26, 34)) if (g[x] >= 0) b.d('cut', x, g[x], { img: 'ba_castle', sx: 40, sy: 66, sw: 36, sh: 206, back: true });
+    return;
   }
   if (th === 'clockwork') {       // braziers for light, and the gears turning behind (the steampunk pack's boilers, valves and clocks were taken out: they did not suit the place)
     for (let i = 0, n = r.i(2, 3); i < n && flatCols.length; i++) { const x = r.pick(flatCols); b.d('brazier', x, g[x]); }
@@ -688,7 +716,7 @@ function genCorridor(id, spec, r) {
   };
   const CITY = spec.zone === 6 && !spec.bridge;          // Prague is a city where people live: streets of steps and blocks, never pits, spikes or platforms over them
   const FERRY = spec.zone === 6 || spec.bridge ? 0 : spec.zone === 8 ? 26 : 7, MIN_FERRIES = spec.zone === 8 ? 2 : 0;          // (how often a moving-platform crossing turns up: never in Prague or on Karluv Bridge, now and then elsewhere, all the time in the Clockwork Dungeon)
-  const WEIGHTS = [['flat', 19], ['step', 16], ['pit', 15], ['bridge', 8], ['block', 11], ['stairs', 9], ['loot', 8], ['chasm', 9], ['wall', 7], ['ferry', FERRY]].filter(([k, w]) => w > 0 && (!CITY || !['pit', 'bridge', 'chasm'].includes(k)) && (!spec.calm || ['flat', 'step', 'block'].includes(k)));          // (a calm place - the gates and crossroads - has only level ground, a step or a low block: no pits, no walls, no ferries)      // spikes live ONLY at the bottom of pits and gaps (never on open ground, where scenery can hide them)
+  const WEIGHTS = (spec.weights || [['flat', 19], ['step', 16], ['pit', 15], ['bridge', 8], ['block', 11], ['stairs', 9], ['loot', 8], ['chasm', 9], ['wall', 7], ['ferry', FERRY]]).filter(([k, w]) => w > 0 && (!CITY || !['pit', 'bridge', 'chasm'].includes(k)) && (!spec.calm || ['flat', 'step', 'block'].includes(k)));          // (a calm place - the gates and crossroads - has only level ground, a step or a low block: no pits, no walls, no ferries)      // spikes live ONLY at the bottom of pits and gaps (never on open ground, where scenery can hide them)
   const MOD = {
     door: m => { toBase(); flat(2); const w = r.i(5, 7), x0 = x; flat(w); doors.push({ x: x0 + (w >> 1), gy, to: m.to, kind: m.kind || 'wood', tag: m.tag, destTag: m.destTag, lock: m.lock, hint: m.hint, key: m.key }); if (m.label) signs.push({ x: x0 - 1, text: signText(m), key: m.tag || m.to }); flat(2); },
     // a door on a high ledge: only the double jump gets you up to it
@@ -726,6 +754,7 @@ function genCorridor(id, spec, r) {
   if (DECK) MOD.climb('R'); toBase(); flat(PAD);
   if (ferries.length < MIN_FERRIES) return { ok: false, errs: ['too few moving-platform crossings'] };
 
+  if (spec.cells && mapCells({ w: x, h: H }).cw !== spec.cells) return { ok: false, errs: ['not as wide as the map wants it'], def: { tiles: [], w: 0, h: 0 } };
   const W = x, b = new B(id, spec.name, spec.zone, W, H, { ...spec.opts, theme: spec.theme, ...(DECK || spec.tall || spec.under || FV ? { horizon: BASE } : {}) });
   for (let cx = 0; cx < W; cx++) { if (g[cx] >= 0) b.rect(cx, g[cx], 1, H - g[cx]); else { b.put(cx, H0 - 1, TILE.SPIKE); if (VR + FV) b.rect(cx, H0, 1, VR + FV); } }
   if (FV) b.def.camFloor = (H0 + VR) * 16;
@@ -992,6 +1021,7 @@ function genTower(id, spec, r) {
     b.d('pendulum', 4, top - 11, { len: 112, bob: 10, speed: 0.032, swing: 0.3 }).d('pendulum', W - 5, top - 11, { len: 112, bob: 10, speed: 0.032, phase: 3.1, swing: 0.3 }); }          // THE ORLOJ: centred in the shaft, behind everything, its centre a little above the landing where the door to the Clockwork Dungeon stands
   const meta = { abilities: [...new Set([...(spec.abilities || []), ...(DJ ? ['djump'] : [])])], back: BACK[spec.zone], entry: { L: { tx: 1, gy: floor }, R: { tx: W - 2, gy: spec.exitLow ? floor : top } }, must: [], items: [] };          // (exitLow: the way on to the right is along the FLOOR, not off the top landing)
   if (spec.topLeft) { b.plat(0, W - 14, top); b.def.spurExit = { tx: 1, gy: top }; meta.entry.R = null; meta.must.push({ tx: 1, gy: top, name: 'the way out at the top' }); }          // (the Belfry: the top landing runs on to the left edge of the room, and out of it)
+  if (spec.topRight) meta.entry.R = { tx: W - 2, gy: top };          // (...and on to the right edge: out onto the Parapets)
   if (spec.doorL) { b.door(W - 9, floor, spec.doorL.to, 0, 0, spec.doorL.kind); patchDoor(b, spec.doorL); }                       // the door from the previous area
   if (spec.doorR) { b.door(W - 11, top, spec.doorR.to, 3, 12, spec.doorR.kind || 'crypt'); patchDoor(b, spec.doorR); meta.entry.R = null; }          // a door on the top landing: the way back to a crossroads
   if (spec.doorT) {          // a door on the top landing that is a way ON, not a way back (the Restless Tower's: up to the Moonlit Chapel), with its sigils and a signpost beside it
@@ -1090,14 +1120,14 @@ function genSanctuary(id, spec, r) {
   return { ok: true, def: b.def };
 }
 
-// ------------------------------------------------------------------------------------------------ SHAFTS (the ways DOWN: the Pier Falls, the Bell Tower Descent, the Lower Road, the Oubliette, the Freezing Deep, the Black Ice Falls)
+// ------------------------------------------------------------------------------------------------ SHAFTS (the ways DOWN: the Pier Falls, the Bell Tower Descent, the Lower Road, the Ossuary, the Freezing Deep, the Black Ice Falls)
 // A descent nobody can short-cut by finding a wall and dropping past everything: the shaft is cut into levels, ledges that each leave ONE way down - an opening at the left, at the right, or a gap in the MIDDLE
 // of the floor - and no opening lies under the one above it, so every drop lands you on the next level with some way to walk to the next one.  Some levels are an S-BEND: a hump of rock stands between where
 // you land and the way down, so you drop, climb, and drop again.  In each opening a plank step hangs (two, in a tall one) to climb back up by, and against the wall a stub of rock juts out under a side
 // opening (spiked, where spec.spikes), so hugging the wall is no short cut either.  Ledges are ragged: rubble on them, rock hanging beneath them, snags on the walls.
 // Optional: pools with water pouring into them (spec.water); RUNNING WATER on every floor that carries the hero along toward the way down and falls from each opening to the floor below, into a deep pool at
 // the bottom (spec.flow: the freezing ways down to the Frozen Caverns); icicles (dress 'ice'); heaps of bone for walls and planks (spec.boneWalls); a HATCH in the middle of the top walkway (spec.hatch: the
-// Oubliette, whose top is the passage between two rooms).  The room is as tall as spec.levels x S whatever the levels do inside it (the map depends on it), and the validator proves it both ways.
+// Ossuary, whose top is the passage between two rooms).  The room is as tall as spec.levels x S whatever the levels do inside it (the map depends on it), and the validator proves it both ways.
 function shaftDrop(b, top, floor) {          // the longest stretch of open air in any column between the way in (the top level) and the floor
   const W = b.w; let best = 0;
   for (let x = 0; x < W; x++) { let run = 0; for (let y = top; y < floor; y++) { if (b.def.tiles[y * W + x] === TILE.EMPTY) best = Math.max(best, ++run); else run = 0; } }
@@ -1172,10 +1202,11 @@ function genShaft(id, spec, r) {
   const inHump = (x, k, m = 0) => humps.some(([a, z, q]) => q === k && x >= a - m && x <= z + m);
   // the doors and the ways in and out
   const topDoor = spec.doorL ? { x: 4, gy: T } : null, bottomSpec = spec.doorB || spec.doorR || null, last = opens[n - 1];
-  const doorLeft = last === 'R' || (last === 'M' && r.chance(0.5));          // (the door at the foot stands away from the last drop)
+  const doorLeft = !spec.footLeft && (last === 'R' || (last === 'M' && r.chance(0.5)));          // (the door at the foot stands away from the last drop; with a second door in the left corner it stands on the right)
   const bottom = bottomSpec ? { x: doorLeft ? 4 : W - 5, gy: floor } : null;
+  const foot = spec.footLeft ? { x: 4, gy: floor } : null;          // (a second way out at the foot, in the left corner: the Ossuary's door to the Drowned Vault)
   const keep = [];          // [x0, x1, level]: columns left level and plain (doors, entries, signs)
-  keep.push([0, 7, 0]); if (bottom) keep.push([bottom.x - 6, bottom.x + 5, n]); if (spec.bottomEdge) keep.push([W - 7, W - 1, n]); if (spec.fallIn) keep.push([lx - 3, lx + 3, 0]); if (side >= 0) keep.push([0, 8, side]); if (spec.bottomSpur) keep.push([0, 7, n]);
+  keep.push([0, 7, 0]); if (bottom) keep.push([bottom.x - 6, bottom.x + 5, n]); if (spec.bottomEdge) keep.push([W - 7, W - 1, n]); if (spec.fallIn) keep.push([lx - 3, lx + 3, 0]); if (side >= 0) keep.push([0, 8, side]); if (spec.bottomSpur) keep.push([0, 7, n]); if (foot) keep.push([0, 9, n]);
   const hx0 = (W >> 1) - 2; if (spec.trapFloor) keep.push([hx0 - 3, hx0 + 8, n]);          // (the stretch of floor that will give way, and where the door back from below sets him down, stay level and bare)
   const plain = (x, k) => !keep.some(([a, z, q]) => q === k && x >= a && x <= z);
   // the pools (a one-tile hollow with a floor under it) and the water falling into them
@@ -1235,13 +1266,14 @@ function genShaft(id, spec, r) {
     b.door(bottom.x, bottom.gy, bottomSpec.to, 3, 12, bottomSpec.kind || 'crypt'); patchDoor(b, bottomSpec);
     if (bottomSpec.lock) b.d('sigils', bottom.x, bottom.gy, { flags: bottomSpec.lock });
   }
+  if (foot) { b.door(foot.x, foot.gy, spec.footLeft.to, 3, 12, spec.footLeft.kind || 'crypt'); patchDoor(b, spec.footLeft); }
   const sign = bottom && bottomSpec.label ? { tx: bottom.x + (doorLeft ? 4 : -4), gy: floor } : null;
   const meta = { abilities: [...new Set([...(spec.abilities || []), ...(hasDJ(spec) ? ['djump'] : [])])], back: BACK[spec.zone], must: [], items: [],
     entry: { L: topDoor || spec.fallIn ? null : { tx: 1, gy: T }, R: spec.bottomEdge ? { tx: W - 2, gy: floor } : null } };
   meta.start = topDoor ? { tx: topDoor.x, gy: topDoor.gy } : spec.fallIn ? { tx: lx, gy: T } : { tx: 1, gy: T };
   const down = bottom ? { tx: bottom.x, gy: bottom.gy } : spec.bottomEdge ? { tx: W - 2, gy: floor } : { tx: W >> 1, gy: floor };
   const aside = side >= 0 ? [{ tx: 1, gy: rows[side], name: 'the way out to the side' }] : spec.bottomSpur ? [{ tx: 1, gy: floor, name: 'the way out to the left' }] : [];
-  meta.must.push({ ...down, name: 'the way out below' }, ...aside); if (sign) meta.must.push({ ...sign, name: 'sign' });
+  meta.must.push({ ...down, name: 'the way out below' }, ...aside); if (foot) meta.must.push({ tx: foot.x, gy: foot.gy, name: 'the door in the corner' }); if (sign) meta.must.push({ ...sign, name: 'sign' });
   b.def.meta = meta; b.def.entries = { L: meta.entry.L, R: meta.entry.R };
   if (sign) b.tablet(sign.tx, sign.gy, signText(bottomSpec), 'sign_' + id + '_0', bottomSpec.tag);
   if (spec.signpost) { const tx = W >> 1; b.tablet(tx, floor, 'TO THE LEFT - THE WAYSTONE.  TO THE RIGHT - THE SHRINE.', 'sign_' + id + '_0', spec.signpost); meta.must.push({ tx, gy: floor, name: 'signpost' }); }          // (the words: [sign falls] in dialogue.txt)
@@ -1258,6 +1290,10 @@ function genShaft(id, spec, r) {
   if (shaftDrop(b, T, floor) > 2 * widest + 2) return { ok: false, errs: ['a column of the shaft can be fallen too far'], def: b.def };
   const v = validateRoom(b.def); if (!v.ok) return { ok: false, errs: v.errs, def: b.def };
   const back = validateRoom({ ...b.def, meta: { ...meta, entry: {}, start: down, must: [{ ...meta.start, name: 'the way back up' }, ...aside] } }); if (!back.ok) return { ok: false, errs: back.errs, def: b.def };
+  if (foot) {          // whoever comes up from the Vault can climb out and cross to the other door - and there is nowhere in the whole drop he can get into and not out of
+    const from = validateRoom({ ...b.def, meta: { ...meta, entry: {}, start: { tx: foot.x, gy: foot.gy }, must: [{ ...meta.start, name: 'up from the corner door' }, { ...down, name: 'across to the other door' }, ...aside] } }); if (!from.ok) return { ok: false, errs: from.errs, def: b.def };
+    if (findTraps(b.def, [meta.start, down, { tx: foot.x, gy: foot.gy }, ...aside], meta.abilities).length) return { ok: false, errs: ['a place with no way out'], def: b.def };
+  }
   // the haunts: spread over the levels from the second down, never beside a door, never in a pool
   const spots = [];
   for (let k = 2; k <= n; k++) for (const [x0, x1] of spans(k)) for (let x = x0 + 2; x <= x1 - 2; x++) if (plain(x, k) && !inPool(x, k, 1) && !inHump(x, k, 1) && at(x, rows[k]) === TILE.SOLID && [1, 2, 3].every(q => at(x, rows[k] - q) === TILE.EMPTY)) spots.push({ x, y: rows[k], k });
@@ -1391,7 +1427,7 @@ function genTeleport(id, spec, r) {
   if (spec.doorL) { b.door(4, BASE, spec.doorL.to, 3, BASE, spec.doorL.kind || 'crypt'); patchDoor(b, spec.doorL); }                   // (a branch's first room is entered by a door from the crossroads)
   b.def.meta = meta; b.def.entries = { L: meta.entry.L, R: meta.entry.R };
   const g = new Array(W).fill(BASE), flatCols = []; for (let x = 3; x < W - 3; x++) if (Math.abs(x - cx) > 6) flatCols.push(x);
-  if (spec.boneWalls) { b.def.boneWalls = true; b.def.interior = true; for (const x of [4, W - 5]) b.d('img', x, BASE, { img: 'dg_urn_' + r.i(1, 3), back: true }); }          // (off the Oubliette: walls of bone, and none of the hall's furnishings)
+  if (spec.boneWalls) { b.def.boneWalls = true; b.def.interior = true; for (const x of [4, W - 5]) b.d('img', x, BASE, { img: 'dg_urn_' + r.i(1, 3), back: true }); }          // (off the Ossuary: walls of bone, and none of the hall's furnishings)
   else decorate(b, W, spec, r, g, outdoor ? 0 : 2, flatCols);
   const v = validateRoom(b.def); if (!v.ok) return { ok: false, errs: v.errs, def: b.def };
   const sp = checkSpawns(b.def); if (sp.length) return { ok: false, errs: sp, def: b.def };
@@ -1443,6 +1479,7 @@ function genInterior(id, spec, r) {
   const used = [];
   const spot = () => { for (let k = 0; k < 40; k++) { const x = r.i(7, W - 4); if (used.every(u => Math.abs(u - x) >= 3)) { used.push(x); return x; } } return null; };
   if (spec.chest) { const x = Math.floor(W * 0.6); used.push(x); b.e('chest', x, 12, { contents: spec.chest.kind, id: spec.chest.id }); }          // (a vault: the treasure behind the locked door)
+  if (spec.tablet) { const x = Math.floor(W * 0.35); used.push(x); b.tablet(x, 12, spec.tablet.text, spec.tablet.id); }
   if (spec.page) { const x = Math.floor(W * 0.6); used.push(x); b.e('upgrade', x, 12, { kind: 'page', n: spec.page, id: 'page' + spec.page, secret: true }); }          // (a page of the story on a stone, waiting)
   if (spec.item) { const x = Math.floor(W * 0.6); used.push(x); b.e('upgrade', x, 12, { kind: spec.item.kind, id: spec.item.id, secret: true }); }
   if (spec.empty) { /* (nobody lives here now: no people, no barrels, nothing on the floor) */ }
@@ -1460,7 +1497,7 @@ function genInterior(id, spec, r) {
 }
 
 // what stands where in each kind of puzzle room (tile columns): the lights, the levers, the chest
-const PUZZLE_ROOMS = { candelabra: { at: [8, 12, 16], levers: [8, 12, 16], chest: 20 }, altar: { at: [8, 11, 14, 17], levers: [8, 12, 16], chest: 20 }, vent: { at: [7, 10, 13, 16], levers: [7, 10, 13, 16], chest: 21 }, lens: { at: [9, 13, 13], levers: [8, 11, 16], chest: 21 } };
+const PUZZLE_ROOMS = { beacon: { at: [7, 10, 13, 16], levers: [7, 10, 13, 16], chest: 21 }, candelabra: { at: [8, 12, 16], levers: [8, 12, 16], chest: 20 }, altar: { at: [8, 11, 14, 17], levers: [8, 12, 16], chest: 20 }, vent: { at: [7, 10, 13, 16], levers: [7, 10, 13, 16], chest: 21 }, lens: { at: [9, 13, 13], levers: [8, 11, 16], chest: 21 } };
 
 // ------------------------------------------------------------------------------------------------ DISCO (a joke room: enter by the door at one end, the Magic Shoes wait at the other)
 function genDisco(id, spec, r) {
@@ -1568,17 +1605,90 @@ function genAbyss(id, spec, r) {
   b.rect(0, TOP, 1, BASE - TOP).rect(W - 1, TOP, 1, BASE - TOP);                                       // the cave beneath the shaft spreads right across the room
   b.rect(W - 9, BASE - 5, 8, 5);                                                                       // the raised ground on the right, where the way out is
   b.plat(21, 3, BASE - 3);                                                                             // and a plank to get up to it
+  b.rect(1, BASE - 5, 8, 5); b.plat(10, 3, BASE - 3);                                                  // the same on the LEFT, where the way into the Hoarfrost Plunge goes off
+  for (let y = BASE - 8; y < BASE - 5; y++) b.put(0, y, TILE.EMPTY); b.def.spurExit = { tx: 1, gy: BASE - 5 };
   const DX = W - 5; b.door(DX, BASE - 5, spec.doorR.to, 3, 12, spec.doorR.kind || 'crypt'); patchDoor(b, spec.doorR);       // the way back up (to the start of the Pit of Despair), dry above the pool
-  const chests = [7, 11, 14, 19]; chests.forEach((x, i) => b.e('chest', x, BASE, { contents: 'hoard', id: 'abyss_c' + (i + 1), secret: true }));
+  const chests = [10, 13, 16, 19]; chests.forEach((x, i) => b.e('chest', x, BASE, { contents: 'hoard', id: 'abyss_c' + (i + 1), secret: true }));
   const ledge = abyssLedge(b, W, TOP, CX); if (!ledge) return { ok: false, errs: ['no little ledge for the chest'], def: b.def };
   b.e('chest', ledge.x, ledge.y, { contents: 'page4', id: 'abyss_page', secret: true, dx: 8 });          // PAGE 4, in a chest on a little ledge of the wall: only the fall brings him to it (dx: it stands across the ledge's two tiles)
-  b.d('waterfall', 12, BASE, { top: -80, w: 18 }).d('waterfall', 21, BASE, { top: -80, w: 18 }).d('waterfall', 4, BASE, { top: TOP * 16, w: 16 }).d('waterfall', 26, BASE - 5, { top: TOP * 16, w: 16 });
-  b.d('torch', 6, BASE - 4).d('torch', 25, BASE - 9);
+  b.d('waterfall', 12, BASE, { top: -80, w: 18 }).d('waterfall', 21, BASE, { top: -80, w: 18 }).d('waterfall', 4, BASE - 5, { top: TOP * 16, w: 16 }).d('waterfall', 26, BASE - 5, { top: TOP * 16, w: 16 });
+  b.d('torch', 6, BASE - 9).d('torch', 25, BASE - 9);
   b.def.rivers = [{ x0: 16, x1: (W - 1) * 16, y: (BASE - 3) * 16, vx: 0.25 }];                        // the pool: three tiles deep
-  b.def.meta = { abilities: ['djump'], entry: {}, start: { tx: CX, gy: BASE }, must: [...chests.map(x => ({ tx: x, gy: BASE, name: 'chest' })), { tx: DX, gy: BASE - 5, name: 'door' }], items: [] }; b.def.entries = {};
+  const out = { tx: 1, gy: BASE - 5 };
+  b.def.meta = { abilities: ['djump'], entry: {}, start: { tx: CX, gy: BASE }, must: [...chests.map(x => ({ tx: x, gy: BASE, name: 'chest' })), { tx: DX, gy: BASE - 5, name: 'door' }, { ...out, name: 'the way out to the left' }], items: [] }; b.def.entries = {};
   const v = validateRoom(b.def); if (!v.ok) return { ok: false, errs: v.errs, def: b.def };
+  const back = validateRoom({ ...b.def, meta: { ...b.def.meta, start: out, must: [{ tx: DX, gy: BASE - 5, name: 'the door from the left shelf' }] } }); if (!back.ok) return { ok: false, errs: back.errs, def: b.def };
   const sp = checkSpawns(b.def); if (sp.length) return { ok: false, errs: sp, def: b.def };
   return { ok: true, def: b.def };
+}
+
+// ------------------------------------------------------------------------------------------------ THE HOARFROST PLUNGE (from the foot of Letosnik Abyss down to the top of the Icefall)
+// Two screens wide and three deep.  The Abyss's water comes in with him at the top right and falls ledge by ledge - brown cave rock that turns to ice as it goes down (def.iceFrom: world.js) - into pools that chill, in a gallery at
+// the foot.  There a portcullis stands before the door to the Icefall, its lever on the Icefall's side: the Abyss is reached early, with the double jump and no more, so from above the way is shut until somebody has come to it from
+// below.  So the whole of it must be climbable back with the double jump alone, from anywhere in it: proved with the gate shut, and no single fall longer than the Lower Road's.
+const PLUNGE = { w: 48, h: 42, floor: 39, roof: 29, shelf: 10, gate: 33, lever: 38, door: 43, sign: 28, gap: 11 };          // (shelf: where he comes in; roof: of the gallery, open only left of column `gap`)
+function genPlunge(id, spec, r) {
+  const { w: W, h: H, floor: F, roof: R, shelf: IN, gate: GX, lever: LX, door: DX, sign: SX, gap: GAP } = PLUNGE, j = () => r.i(-1, 1);
+  const b = new B(id, spec.name, spec.zone, W, H, { ...spec.opts, theme: spec.theme, horizon: F });
+  Object.assign(b.def, { interior: true, descent: true, freezing: true, iceFrom: 13, iceSpan: 14 });          // (descent: the camera looks down; freezing: standing water chills)
+  b.floor(0, W, F).ceil(0, W, 2).rect(0, 2, 2, F - 2).rect(W - 2, 2, 2, F - 2);
+  for (let y = IN - 3; y < IN; y++) { b.put(W - 2, y, TILE.EMPTY); b.put(W - 1, y, TILE.EMPTY); }          // (the way in from the Abyss)
+  for (let x = 2; x < 34;) { const len = r.i(2, 5), deep = r.i(0, 2); if (deep) b.rect(x, 2, Math.min(len, 34 - x), deep); x += len; }          // (a ragged roof)
+  // the ledges, from the shelf he comes in on down to the gallery's roof: each within a double jump of the next, up as well as down
+  // (the ledges overlap one another's ends, so that no column of open air is left to fall the whole way down)
+  const lip = 36 + j(), A = { x: 21 + j(), len: 0, y: 15 }, C = { x: lip, len: W - 2 - lip, y: 19 }, D = { x: A.x - 4, len: 16, y: 24 }, Bl = { x: 2, len: D.x, y: 18 };          // (Bl, the side ledge, laps two columns over D from six rows up: no slipping between them in the air, and room to climb up past it)
+  A.len = lip - A.x;
+  b.rect(lip, IN, W - lip, 2);
+  for (const L of [A, Bl, C, D]) { b.rect(L.x, L.y, L.len, 2); for (let x = L.x + 1; x < L.x + L.len - 2; x += r.i(3, 6)) if (r.chance(0.5)) b.rect(x, L.y + 2, r.i(1, 2), 1); }          // (rock and ice hanging under them)
+  b.rect(GAP, R, W - GAP, 2);          // the gallery's roof
+  b.plat(2, GAP - 2, F - 5);          // and a plank right across the gap beside it: it catches whoever drops through, and is the step back up
+  const gate = []; for (const dx of [0, 1]) for (let y = R + 2; y < F; y++) { b.put(GX + dx, y, TILE.GATE); gate.push([GX + dx, y]); }
+  const lever = id + '_gate';
+  b.e('lever', LX, F, { id: lever }); b.def.levers = [{ id: lever, x: LX, gy: F, gate, farText: 'BARRED FROM THE OTHER SIDE', farLeft: true }];
+  b.door(DX, F, 'i2', 3, 12, 'crypt'); b.def.doors[0].tag = 'icefall';
+  b.tablet(SX, F, 'THE GATE IS WORKED FROM THE OTHER SIDE.', 'tabplunge');          // (the words: [tablet tabplunge] in dialogue.txt)
+  // the water: the stream he comes in on, its falls from ledge to ledge, and the pools at the foot
+  b.def.currents = [{ x0: lip * 16, x1: W * 16, y: IN * 16, vx: -0.3 }];
+  b.d('waterfall', 42, IN, { top: -80, w: 22 }).d('waterfall', lip - 1, R, { top: IN * 16, w: 26 }).d('waterfall', 6, F, { top: (Bl.y + 2) * 16, w: 22 }).d('waterfall', 17, R, { top: 32, w: 16 });
+  const pools = []; for (const x0 of [13 + j(), 21 + j()]) { for (let x = x0; x < x0 + 5; x++) b.put(x, F, TILE.EMPTY); pools.push({ x0: x0 * 16, x1: (x0 + 5) * 16, y: F * 16, yb: (F + 1) * 16 }); b.d('waterfall', x0 + 2, F + 1, { top: (R + 2) * 16, w: 14 + r.i(0, 8) }); }
+  b.def.pools = pools;
+  // ice growing on all of it lower down; light
+  for (const L of [Bl, D]) for (let x = L.x + 2; x < L.x + L.len - 1; x += r.i(4, 6)) b.d('icicles', x, L.y + 2, { n: r.i(2, 3) });
+  for (let x = GAP + 2; x < W - 3; x += r.i(4, 7)) if (x < GX - 1 || x > GX + 3) b.d('icicles', x, R + 2, { n: r.i(2, 3) });
+  for (const [x, y] of [[4, Bl.y], [D.x + 11, D.y], [W - 5, R], [19, R], [9, F], [31, F], [W - 3, F]]) b.d('crystals', x, y, { n: r.i(2, 4) });
+  b.torches([W - 4], 6).torches([A.x + 3], A.y - 3).torches([6], Bl.y - 3).torches([C.x + 4], C.y - 3).torches([D.x + 6], R - 3).torches([DX - 3, 30, 11], F - 4);
+  // what lives here (weak: the Abyss's own company), and a little to find on the side ledge
+  b.e('bat', 26, 12).e('bat', 12, 26).e('ghost', 32, 22);
+  b.e('statue', 5, Bl.y, { drop: r.pick(['mana', 'heart', 'coin']) }); b.e('barrel', D.x + 2, D.y, { drop: 'coin' });
+  // ---- proof.  From the Abyss, the gate shut: down to the pools and the gate, never to the lever, no trap anywhere and no long fall.  From the Icefall's door: the lever.  The gate raised: through, both ways.
+  const top = { tx: W - 2, gy: IN }, foot = { tx: DX, gy: F }, near = { tx: SX, gy: F }, side = { tx: 8, gy: Bl.y };
+  const meta = { abilities: ['djump'], back: BACK[spec.zone], entry: { L: null, R: top }, start: top, must: [{ ...foot, name: 'the door to the Icefall' }, { ...near, name: 'the gate' }, { ...side, name: 'the side ledge' }], items: [] };
+  b.def.meta = meta; b.def.entries = { L: null, R: top };
+  const bad = e => ({ ok: false, errs: [e], def: b.def });
+  const v = validateRoom(b.def); if (!v.ok) return { ok: false, errs: v.errs, def: b.def };
+  const back = validateRoom({ ...b.def, meta: { ...meta, entry: {}, start: foot, must: [{ ...top, name: 'the climb back' }] } }); if (!back.ok) return { ok: false, errs: back.errs, def: b.def };
+  const shut = { ...b.def, tiles: b.def.tiles.map(t => (t === TILE.GATE ? TILE.SOLID : t)) };
+  { const room = roomOf(shut), S = surfaces(room), at = p => S.id[p.gy * W + p.tx], lv = at({ tx: LX, gy: F }), from = reach(room, S, [at(top)], ['djump']);
+    for (const [name, p] of [['the pools\' end of the gallery', near], ['the side ledge', side]]) if (!from.has(at(p))) return bad(name + ' cannot be reached');
+    if (from.has(lv)) return bad('the lever can be reached from the Abyss');
+    const east = reach(room, S, [at(foot)], ['djump', 'dash']); if (!east.has(lv) || east.has(at(near))) return bad('the gate does not stand between the Abyss and the lever'); }
+  if (findTraps(shut, [top], ['djump']).length) return bad('a place with no way back up while the gate is shut');
+  if (deepestFall(shut, ['djump'], MAX_FALL).rows > MAX_FALL) return bad('too long a fall');
+  const sp = checkSpawns(b.def); if (sp.length) return { ok: false, errs: sp, def: b.def };
+  return { ok: true, def: b.def };
+}
+// THE ICEFALL'S DOOR to the Plunge: at the top of the climb, on the LEFT.  The top landing is carried on to the left wall (planks: nothing below is shut off by them) and the door stands on it; no random number is drawn, so
+// the Icefall is otherwise stone for stone what it was.  -> a list of what could not be done (it should be empty)
+function joinPlunge(rooms) {
+  const hp = rooms.hp, i2 = rooms.i2; if (!hp || !i2) return ['the Hoarfrost Plunge has nothing to join'];
+  const top = i2.meta.entry.R.gy, X = 4, W = i2.w;
+  for (let x = 0; x < W; x++) if (i2.tiles[top * W + x] === TILE.EMPTY && x < W - 14) i2.tiles[top * W + x] = TILE.PLAT;
+  const clear = (px, py) => Math.abs(px - X) < 3.5 && py > top - 5 && py <= top;
+  i2.spawns = i2.spawns.filter(s => !clear(s.x, s.y)); i2.decos = i2.decos.filter(d => d.t === 'torch' || d.t === 'waterfall' || !clear((d.x - 8) / 16, d.y / 16));
+  const b = Object.assign(Object.create(B.prototype), { def: i2, w: W, h: i2.h }), down = hp.doors.find(d => d.room === 'i2');
+  b.door(X, top, 'hp', down.x, down.gy, 'crypt'); i2.doors[i2.doors.length - 1].tag = 'plunge'; down.tx = X; down.tgy = top;
+  const v = validateMoving({ ...i2, meta: { ...i2.meta, must: [...i2.meta.must, { tx: X, gy: top, name: 'the door to the Plunge' }] } }, i2.movers || []);
+  return v.ok ? [] : ['the Icefall: ' + v.errs[0]];
 }
 
 // ------------------------------------------------------------------------------------------------ SHOP (the Keeper's stall)
@@ -1608,9 +1718,118 @@ function genHoardWell(id, spec, r) {
   return { ok: true, def: b.def };
 }
 
-// ------------------------------------------------------------------------------------------------ THE WARDER'S CHAMBER (one screen of the Great Hall, over the Oubliette)
-// Where the Oubliette's keeper lived: his cot, his table and stool, a stand of arms - and in the middle of the floor an iron GRATE with a LEVER beside it.  The lever draws the grate back for good (Game.openGrate), and
-// whoever drops through the hole falls into the Oubliette (def.dropTo).  The road through the room is clear either way: the hole is an easy jump.
+// ------------------------------------------------------------------------------------------------ THE DROWNED VAULT (under the Ossuary, over the Weeping Hollow)
+// Two screens by one, so the map draws it two cells wide.  From the LEFT (the door up to the Ossuary): a hall heaped with bone and choked with roots, a lever, and a portcullis from the floor to the roof.  Past the gate the mire
+// has the upper hand: mud, water lying in the hollows and falling from above, and the door down into the Weeping Hollow.  The lever is out of reach from that side, so the way opens from the Ossuary only - and then stays open.
+// Made here without its doors and pools: joinVault adds them once the map is drawn, so that each door stands over or under the one it leads to.
+const VAULT = { w: 48, h: 14, base: 12, lever: 14, gate: 19, sign: 23, doorX: 36 };          // (gate: the first of its two columns; doorX: where the door down would stand if the Hollow could take its door anywhere)
+function genDrowned(id, spec, r) {
+  const { w: W, h: H, base: BASE, lever: LX, gate: GX, sign: SX } = VAULT;
+  const b = new B(id, spec.name, spec.zone, W, H, { ...spec.opts, theme: spec.theme, horizon: BASE });
+  b.def.interior = true; b.def.boneWalls = true; b.def.boneEnd = GX + 4; b.def.overgrown = true;          // (bone up to a little past the gate, thinning into mud; roots and vines over all of it: world.js)
+  b.floor(0, W, BASE).ceil(0, W, 2).rect(0, 2, 2, BASE - 2).rect(W - 2, 2, 2, BASE - 2);
+  for (let x = 2; x < W - 2;) { const len = r.i(2, 5), deep = r.i(0, 2); if (deep) b.rect(x, 2, Math.min(len, W - 2 - x), deep); x += len; }          // (a ragged roof)
+  b.rect(8, BASE - 1, 3, 1); b.plat(10, 4, BASE - 5); b.e('barrel', 12, BASE - 5, { drop: 'coin' });          // (a mound of bone, and a shelf of lashed bones over it)
+  const lever = id + '_gate', gate = []; for (const dx of [0, 1]) for (let y = 2; y < BASE; y++) { b.put(GX + dx, y, TILE.GATE); gate.push([GX + dx, y]); }
+  b.e('lever', LX, BASE, { id: lever }); b.def.levers = [{ id: lever, x: LX, gy: BASE, gate, farText: 'BARRED FROM THE OTHER SIDE' }];
+  b.tablet(SX, BASE, 'THE GATE IS WORKED FROM THE OTHER SIDE.', 'tabdrowned');          // (the words: [tablet tabdrowned] in dialogue.txt)
+  b.torches([6, 17], 6); b.d('img', 17.5, BASE, { img: 'dg_urn_' + r.i(1, 3), back: true });
+  b.e('skeleton', 9, BASE - 1); b.e('skeleton', 17, BASE);
+  const meta = { abilities: ['djump'], back: BACK[spec.zone], entry: { L: null, R: null }, start: { tx: 4, gy: BASE }, must: [{ tx: LX, gy: BASE, name: 'lever' }, { tx: SX, gy: BASE, name: 'sign' }], items: [], levers: [{ id: lever, tx: LX, gy: BASE, gate, beyond: { tx: SX, gy: BASE } }] };
+  b.def.meta = meta; b.def.entries = { L: null, R: null };
+  const v = validateRoom(b.def); if (!v.ok) return { ok: false, errs: v.errs, def: b.def };
+  { const shut = roomOf(b.def), S = surfaces(shut); if (reach(shut, S, [S.id[BASE * W + SX]], ['djump', 'dash']).has(S.id[BASE * W + LX])) return { ok: false, errs: ['the lever can be reached from the far side of its gate'], def: b.def }; }
+  return { ok: true, def: b.def };
+}
+// THE VAULT'S DOORS AND POOLS, AND THE DOOR IN THE WEEPING HOLLOW.  Done after layoutMap: where the map has put the three rooms decides where the doors go.  The Hollow's door is added to its upper floor without drawing a single
+// random number of its own (lateDoor), so the Hollow is stone for stone what it was.  -> a list of what could not be done (it should be empty)
+function joinVault(rooms, seed) {
+  const dv = rooms.dv, h5 = rooms.h5, w2 = rooms.w2, up = h5 && h5.doors.find(d => d.room === 'dv'); if (!dv || !up || !w2) return ['the Drowned Vault has nothing to join'];
+  const { base: BASE, w: W, sign: SX } = VAULT, r = makeRng(seed, 'dv-join', 0), as = def => Object.assign(Object.create(B.prototype), { def, w: def.w, h: def.h });
+  const mapX = (R, x) => R.map.x + clamp((x + 0.5) / R.w, 0.04, 0.96) * mapCells(R).cw;          // (where the map draws a door, in cells: see MapScreen)
+  const colAt = (R, m) => Math.round((m - R.map.x) / mapCells(R).cw * R.w - 0.5);          // ...and the column of a room that is drawn there
+  // the door up, under the Ossuary's
+  const lx = clamp(colAt(dv, mapX(h5, up.x)), 3, 6);
+  // the Hollow's door: on its upper floor, as near under the Vault's right-hand part as there is room for one
+  const room = roomOf(w2), S = surfaces(room), seen = reach(room, S, [S.id[w2.meta.start.gy * w2.w + w2.meta.start.tx]], ['djump']), target = colAt(w2, mapX(dv, VAULT.doorX));
+  const wet = (x, gy) => (w2.currents || []).some(c => x * 16 + 8 > c.x0 - 40 && x * 16 + 8 < c.x1 + 40 && Math.abs(gy * 16 - c.y) < 20);
+  const spots = []; for (let x = 4; x < w2.w - 4; x++) for (const gy of [13, 12, 14, 11, 15, 10]) if (!wet(x, gy)) spots.push([x, gy]);
+  spots.sort((p, q) => Math.abs(p[0] - target) - Math.abs(q[0] - target) || Math.abs(p[1] - 13) - Math.abs(q[1] - 13));
+  // (nearest first: anywhere the Vault's own door can be set to match - columns lo..hi - and only then further off.  lateDoor would sooner take a roomy spot far away than a narrow one close by, so it is offered them in turn)
+  const lo = colAt(w2, mapX(dv, SX + 5)), hi = colAt(w2, mapX(dv, W - 5));
+  if (![0, 3, 8, w2.w].some(slack => lateDoor(as(w2), { to: 'dv', kind: 'crypt' }, S, seen, spots.filter(p => p[0] >= lo - slack && p[0] <= hi + slack)))) return ['no place in the Weeping Hollow for the door to the Drowned Vault'];
+  const low = w2.doors[w2.doors.length - 1]; low.tag = 'vault';
+  // the door down, over the Hollow's
+  const vx = clamp(colAt(dv, mapX(w2, low.x)), SX + 5, W - 5), b = as(dv);
+  b.door(lx, BASE, 'h5', up.x, up.gy, 'crypt'); dv.doors[dv.doors.length - 1].tag = 'up';
+  b.door(vx, BASE, 'w2', low.x, low.gy, 'crypt'); dv.doors[dv.doors.length - 1].tag = 'down';
+  up.tx = lx; up.tgy = BASE; low.tx = vx; low.tgy = BASE;
+  // water in the hollows past the gate (never at a door), falls into two of them, the mire's green about, and what lives in it
+  const pools = [];
+  for (const x0 of [26, 31, 36, 41]) { if (x0 + 4 > vx - 3 && x0 < vx + 4) continue; for (let x = x0; x < x0 + 4; x++) dv.tiles[BASE * W + x] = TILE.EMPTY; pools.push({ x0: x0 * 16, x1: (x0 + 4) * 16, y: BASE * 16, yb: (BASE + 1) * 16 }); }
+  dv.pools = pools;
+  for (const p of [pools[0], pools[pools.length - 1]]) { if (!p) continue; const fx = (p.x0 + p.x1) >> 5; let ty = 2; while (dv.tiles[ty * W + fx] !== TILE.EMPTY) ty++; b.d('waterfall', fx, BASE + 1, { top: ty * 16, w: 14 + r.i(0, 8) }); }
+  const dry = []; for (let x = SX + 2; x < W - 3; x++) if ([-1, 0, 1].every(k => dv.tiles[BASE * W + x + k] === TILE.SOLID) && Math.abs(x - vx) > 3) dry.push(x);
+  for (const x of dry) if (r.chance(0.3)) b.d('img', x, BASE, { img: 'swamp_props', back: false, sink: 4 });
+  for (const x of [29, 40]) { const at = Math.abs(x - vx) > 6 ? x : x < vx ? vx - 8 : vx + 6; b.d('img', at, BASE, { img: 'swamp_trees', back: true, sink: 3, scale: 0.55 + 0.2 * r.f() }); }
+  for (const type of ['swampthing', 'swampspider']) { if (!dry.length) break; const x = r.pick(dry); b.e(type, x, BASE); for (let i = dry.length - 1; i >= 0; i--) if (Math.abs(dry[i] - x) < 5) dry.splice(i, 1); }
+  // walked both ways, the gate raised
+  const door = { tx: lx, gy: BASE }, down = { tx: vx, gy: BASE }, errs = [];
+  for (const [from, to, what] of [[door, down, 'down to the Hollow'], [down, door, 'up to the Ossuary']]) { const v = validateRoom({ ...dv, meta: { ...dv.meta, start: from, levers: from === door ? dv.meta.levers : [], must: [{ ...to, name: what }] } }); if (!v.ok) errs.push('Drowned Vault: ' + v.errs[0]); }          // (the lever is asked for from the door up only: from the other side it is meant to be out of reach)
+  return [...errs, ...checkSpawns(dv).map(e => 'Drowned Vault: ' + e)];
+}
+
+// ------------------------------------------------------------------------------------------------ THE GATEHOUSE (the Parapets' first room, at the top of the Belfry Stairs)
+// An open terrace over the drop, a stone gatehouse with a low passage through it, the open wall again beyond.  A portcullis closes the passage near its western mouth; its lever is further in, on the Black Stair's side of it,
+// so it is worked from that side only.  West of the gate there is nothing that bites: whoever finds it early only looks.
+const GATEHOUSE = { w: 48, from: 16, to: 36, roof: 7, gate: 21, lever: 29, sign: 13 };          // (roof: the first row of the passage; above it, solid to the top of the room: there is no way over)
+function genGatehouse(id, spec, r) {
+  const { w: W, from: A, to: Z, roof: RF, gate: GX, lever: LX, sign: SX } = GATEHOUSE, H = 14, BASE = 12;
+  const b = new B(id, spec.name, spec.zone, W, H, { ...spec.opts, theme: spec.theme, horizon: BASE });
+  b.floor(0, W, BASE).rect(A, 0, Z - A, RF);
+  const gate = []; for (const dx of [0, 1]) for (let y = RF; y < BASE; y++) { b.put(GX + dx, y, TILE.GATE); gate.push([GX + dx, y]); }
+  const lever = id + '_gate';
+  b.e('lever', LX, BASE, { id: lever }); b.def.levers = [{ id: lever, x: LX, gy: BASE, gate, farText: 'BARRED FROM THE OTHER SIDE', farLeft: true }];
+  b.tablet(SX, BASE, 'THE GATE IS WORKED FROM THE OTHER SIDE.', 'tabparapet');          // (the words: [tablet tabparapet] in dialogue.txt)
+  for (let x = 1; x < W - 2; x += 2) if (x < A - 2 || x >= Z) b.d('merlon', x + 0.5, BASE, { back: true });
+  for (const x of [A + 3, Z - 4]) { b.d('cut', x, RF, { img: 'ba_castle', sx: 392, sy: 15, sw: 38, sh: 62, hang: true, back: true }); }          // (banners at the two mouths of the passage)
+  for (const x of [A + 3.5, Z - 3.5]) b.d('cut', x, 6, { img: 'ba_castle', sx: 190, sy: 90, sw: 44, sh: 64 });          // (round windows in its face)
+  b.torches([A + 7, Z - 6], BASE - 3).d('brazier', A - 2, BASE).d('brazier', Z + 1, BASE);
+  b.e('zealot', Z + 6, BASE); b.e('bat', Z + 4, 5);
+  const west = { tx: 1, gy: BASE }, east = { tx: W - 2, gy: BASE };
+  b.def.meta = { abilities: [], back: [], entry: { L: west, R: east }, start: west, must: [{ tx: SX, gy: BASE, name: 'sign' }], items: [] }; b.def.entries = { L: west, R: east };
+  const v = validateRoom(b.def); if (!v.ok) return { ok: false, errs: v.errs, def: b.def };
+  { const room = roomOf(b.def), S = surfaces(room), at = x => S.id[BASE * W + x]; if (reach(room, S, [at(1)], ['djump', 'dash']).has(at(LX))) return { ok: false, errs: ['the lever can be reached from the Belfry'], def: b.def };
+    const e = reach(room, S, [at(W - 2)], ['djump', 'dash']); if (!e.has(at(LX)) || e.has(at(1))) return { ok: false, errs: ['the gate does not stand between the Belfry and the lever'], def: b.def }; }
+  const sp = checkSpawns(b.def); if (sp.length) return { ok: false, errs: sp, def: b.def };
+  return { ok: true, def: b.def };
+}
+// THE BLACK STAIR'S LANDING ONTO THE PARAPETS (after layoutMap: the landing is cut level, on the map, with wherever the walls arrive).  A step of the climb on that screen of the Stair is carried on to its left wall, and the way
+// opens off it.  No random number is drawn: the Stair is otherwise stone for stone what it was.  -> a list of what could not be done (it should be empty)
+function joinParapets(rooms) {
+  const p = rooms.p2, xt = rooms.xt; if (!p || !xt) return ['the Parapets have nothing to join'];
+  const W = xt.w, at = (x, y) => xt.tiles[y * W + x], tall = mapCells(xt).ch, cell = p.map.y - xt.map.y;
+  if (xt.map.x !== p.map.x + mapCells(p).cw || cell < 0 || cell >= tall) return ['the Black Stair does not stand where the Parapets end'];
+  // the rows whose doorway the map draws in that cell, and the step in them that reaches furthest left under open air
+  const lo = Math.max(5, Math.ceil(cell * xt.h / tall) + 2), hi = Math.min(xt.h - 3, Math.floor((cell + 1) * xt.h / tall) + 1), mid = (lo + hi) >> 1;
+  const clearTo = (x, y) => [1, 2, 3].every(k => { for (let i = 0; i <= x; i++) if (at(i, y - k) === TILE.SOLID) return false; return true; });
+  let best = null;
+  for (let y = lo; y <= hi; y++) { let x = 0; while (x < W && at(x, y) !== TILE.PLAT && at(x, y) !== TILE.SOLID) x++; if (x < W && at(x, y) === TILE.PLAT && clearTo(x, y) && (!best || x < best.x)) best = { x, y }; }
+  if (!best && clearTo(8, mid)) best = { x: 9, y: mid };          // (no step there at all: a ledge of its own)
+  if (!best) return ['nowhere on the Black Stair to make a landing'];
+  const R = best.y;
+  for (let x = 0; x < best.x; x++) if (at(x, R) === TILE.EMPTY) xt.tiles[R * W + x] = TILE.PLAT;
+  const near = (px, py) => px < 4 && py > R - 5 && py <= R;
+  xt.spawns = xt.spawns.filter(s => !near(s.x, s.y)); xt.decos = xt.decos.filter(d => d.t === 'torch' || !near((d.x - 8) / 16, d.y / 16));
+  xt.exits.push({ side: 'L', from: R - 3, to: R - 1, room: 'p2', tx: p.w - 2, gy: p.entries.R.gy });
+  p.exits.push({ side: 'R', from: p.entries.R.gy - 3, to: p.entries.R.gy - 1, room: 'xt', tx: 1, gy: R });
+  const v = validateMoving({ ...xt, meta: { ...xt.meta, must: [...xt.meta.must, { tx: 1, gy: R, name: 'the way onto the Parapets' }] } }, xt.movers || []);
+  return v.ok ? [] : ['the Black Stair: ' + v.errs[0]];
+}
+
+// ------------------------------------------------------------------------------------------------ THE WARDER'S CHAMBER (one screen of the Great Hall, over the Ossuary)
+// Where the Ossuary's keeper lived: his cot, his table and stool, a stand of arms - and in the middle of the floor an iron GRATE with a LEVER beside it.  The lever draws the grate back for good (Game.openGrate), and
+// whoever drops through the hole falls into the Ossuary (def.dropTo).  The road through the room is clear either way: the hole is an easy jump.
 function genWarder(id, spec, r) {
   const W = 24, H = 14, BASE = 12, GX = 11;
   const b = new B(id, spec.name, spec.zone, W, H, { ...spec.opts, theme: spec.theme });
@@ -1696,7 +1915,7 @@ function genChasm(id, spec, r) {
   return { ok: true, def: b.def };
 }
 
-const GEN = { warder: genWarder, hoardwell: genHoardWell, shaft: genShaft, cavern: genCavern, chasm: genChasm, despair: genDespair, abyss: genAbyss, well: genWell, shop: genShop, gatetower: genGateTower, cellar: genCellar, gears: genGears, disco: genDisco, authored: id => ({ ok: true, def: authoredDef(id) }), corridor: genCorridor, tower: genTower, arena: genArena, sanctuary: genSanctuary, teleport: genTeleport, interior: genInterior };
+const GEN = { gatehouse: genGatehouse, plunge: genPlunge, drowned: genDrowned, warder: genWarder, hoardwell: genHoardWell, shaft: genShaft, cavern: genCavern, chasm: genChasm, despair: genDespair, abyss: genAbyss, well: genWell, shop: genShop, gatetower: genGateTower, cellar: genCellar, gears: genGears, disco: genDisco, authored: id => ({ ok: true, def: authoredDef(id) }), corridor: genCorridor, tower: genTower, arena: genArena, sanctuary: genSanctuary, teleport: genTeleport, interior: genInterior };
 
 // ------------------------------------------------------------------------------------------------ authored fallback + linking
 function authoredDef(id) {
@@ -1746,7 +1965,7 @@ function checkLinks(rooms) {
 // ------------------------------------------------------------------------------------------------ the map
 // The map is PACKED: rooms are blocks of cells that touch, with no space and no line between areas.  Every chain of rooms is a strip hung from the room its first room is entered from, on the side it prefers;
 // side rooms (sanctuaries, houses, lairs) sit against their parent.  The packing itself is in maplayout.js; the map screen (MapScreen, ui.js) draws what it is given.
-const MAP_SIDES = [null, 'below', 'beside', 'beside', 'below', 'above', 'above', 'above', 'below'];          // (where each chain, in the order of CHAINS, sits against the room it is entered from: the Lower Road and the Mire under the Mire Road; the Great Hall beside the keep's gate; the Moonlit Chapel beside the FOOT of the Oubliette, down in the lower levels; the Crypts below their door; the Throne, the Library above; the Clockwork Dungeon on up from the Boiler Loft; the Pier Falls, the Cistern and (far down) the Frozen Caverns under the bridge)
+const MAP_SIDES = [null, 'below', 'beside', 'beside', 'below', 'above', 'above', 'above', 'below'];          // (where each chain, in the order of CHAINS, sits against the room it is entered from: the Lower Road and the Mire under the Mire Road; the Great Hall beside the keep's gate; the Moonlit Chapel beside the FOOT of the Ossuary, down in the lower levels; the Crypts below their door; the Throne, the Library above; the Clockwork Dungeon on up from the Boiler Loft; the Pier Falls, the Cistern and (far down) the Frozen Caverns under the bridge)
 const MAP_ORDER = [0, 8, 2, 3, 4, 1, 6, 7, 5];          // (the order the branches are placed in: those that must lie closest to their door first)
 const MAP_ABOVE = ['ot', 'og'];          // (side rooms set ABOVE their parent: the Orloj Tower is a climb, and the Boiler Loft lies atop it)
 function layoutMap(rooms) {
@@ -1760,7 +1979,7 @@ function layoutMap(rooms) {
   const spurs = [...UNDER.map(s => ({ ...s, below: true })), ...SPURS.map(s => ({ ...s, dy: row(s.of, s.id) - row(s.id, s.of) })), ...BESIDE.filter(s => rooms[s.id]).map(s => ({ ...s, right: true, dy: row(s.of, s.id) - row(s.id, s.of) }))];
   // the rooms off a two-floor room stand on the map where their doors are: over it for a door on the upper floor, under it for one on the floor (or where the room's own mapSide says)
   const slots = ids.flatMap(id => { const P = parent[id]; if (!P || !SPEC[P].deck || !rooms[P]) return []; const d = rooms[P].doors.find(q => q.room === id); return d ? [{ id, of: P, side: SPEC[id].mapSide || (d.gy <= rooms[P].h / 2 + 1 ? 'above' : 'below'), at: (d.x + 0.5) / rooms[P].w }] : []; });
-  const pos = packMap({ ids, size, zone, chains: CHAINS, anchor, parent, sides: MAP_SIDES, order: MAP_ORDER, above: MAP_ABOVE, early: MAP_ABOVE, steps, spurs, slots });
+  const pos = packMap({ ids, size, zone, chains: CHAINS, anchor, parent, sides: MAP_SIDES, order: MAP_ORDER, above: MAP_ABOVE, early: [...MAP_ABOVE, 'ls'], steps, spurs, slots, cover: [{ id: 'w2', under: 'dv' }], pins: [{ id: 'i2', right: 'hp', dy: 2 }, { id: 'xt', right: 'p2' }] });          // (the Weeping Hollow lies right under the Drowned Vault; the Icefall's top stands right of the Hoarfrost Plunge's foot, under the Abyss)
   for (const id of ORDER) if (rooms[id]) rooms[id].map = pos[id] || (SPEC[id].parent && pos[SPEC[id].parent]) || { x: 0, y: 0 };          // (a secret room is not on the map: it takes its parent's place)
 }
 
@@ -1804,7 +2023,7 @@ function* buildSteps(seed, opts = {}) {
     else for (const [R, d] of [[A, da], [Bd, db]]) if (d) { R.doors = R.doors.filter(q => q !== d); R.decos = R.decos.filter(q => !(q.t === 'door' && q.x === d.x * 16 + 8 && q.y === d.gy * 16)); }       // only one side got its door (a fallback room): back to an open edge
   }
   report.doorLinks = [...linked];
-  link(rooms, linked); layoutMap(rooms); report.linkErrors = checkLinks(rooms);
+  link(rooms, linked); layoutMap(rooms); const joins = [...joinParapets(rooms), ...joinVault(rooms, seed), ...joinPlunge(rooms)]; report.linkErrors = [...joins, ...checkLinks(rooms)];
   const world = { seed, rooms, start: { room: 'v0', x: 12, gy: 12 }, order: ORDER.filter(id => rooms[id]), stones: ORDER.filter(id => rooms[id] && rooms[id].spawns.some(s => s.type === 'waystone')), report };
   report.ms = Math.round(now() - t0); cache.set(seed, world); if (cache.size > 6) cache.delete(cache.keys().next().value);
   return world;

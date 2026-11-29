@@ -110,7 +110,23 @@ class PuzzleLens extends Piece {
   }
 }
 
-export const puzzlePiece = (x, y, o) => o.pz.look === 'vent' ? new PuzzleVent(x, y, o) : o.pz.look === 'lens' ? new PuzzleLens(x, y, o) : new PuzzleCandle(x, y, o);
+// a signal beacon (the Signal Loft, on the Parapets): an iron fire basket on a stone bracket high on the wall; lit, it burns high
+class PuzzleBeacon extends Piece {
+  constructor(x, y, o) { super(x, y - 44, o); }
+  get box() { return { x: this.x - 12, y: this.y - 30, w: 24, h: 34 }; }
+  change(g, lit) { if (lit) g.fx.ring(this.x, this.y - 14, 26, [1, 0.6, 0.2], 16, 0.2); else g.fx.smoke(this.x, this.y - 14, 4); }
+  glow(g) {
+    g.fx.light(this.x, this.y - 12, this.lit ? 82 : 34, this.lit ? 0.9 : 0.25);
+    if (this.lit && this.t % 2 === 0) g.fx.fire(this.x + rand(-5, 5), this.y - 13, { scale: 0.85, n: 1 });
+  }
+  draw(ctx, cx, cy) {
+    const x = Math.round(this.x - cx), y = Math.round(this.y - cy);
+    ctx.fillStyle = '#1c1b22'; ctx.fillRect(x - 3, y, 6, 12); ctx.fillStyle = '#4a4352'; ctx.fillRect(x - 12, y - 2, 24, 4); ctx.fillStyle = '#6a647a'; ctx.fillRect(x - 12, y - 2, 24, 1);          // the bracket
+    ctx.fillStyle = '#121118'; ctx.fillRect(x - 10, y - 11, 20, 9); ctx.fillStyle = '#75728c'; ctx.fillRect(x - 11, y - 12, 22, 2); for (let i = -8; i <= 8; i += 4) ctx.fillRect(x + i, y - 10, 1, 8);          // the iron basket
+    ctx.fillStyle = this.lit ? '#ffb040' : '#33261f'; ctx.fillRect(x - 8, y - 14, 16, 2); if (this.lit) { ctx.fillStyle = '#ffe08a'; ctx.fillRect(x - 4, y - 15, 8, 1); }          // the coals
+  }
+}
+export const puzzlePiece = (x, y, o) => o.pz.look === 'beacon' ? new PuzzleBeacon(x, y, o) : o.pz.look === 'vent' ? new PuzzleVent(x, y, o) : o.pz.look === 'lens' ? new PuzzleLens(x, y, o) : new PuzzleCandle(x, y, o);
 
 // THE BEAM of the lens room, all of it: the iron lattice behind, the brazier it comes from, the way it goes, the two side crystals and the node in the middle that must NOT be struck (their art: latticeart.js).
 // It runs level through lens 1 (if frosted it scatters there and is lost) to lens 2.  Lens 2 clear: straight on into the node.  Lens 2 frosted: it splits, one branch up to a crystal, the other down through lens 3 to the

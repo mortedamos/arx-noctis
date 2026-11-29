@@ -6,7 +6,7 @@ import { Touch } from './touch.js';
 import { loadFonts, drawText, textWidth } from './font.js';
 import { Audio_ as A } from './audio.js';
 import { ZONES, KEEP } from './rooms.js';
-import { buildWorld, buildWorldAsync, adoptWorld, worldReady, randomSeed, GEN_VERSION, arrivalBesideStone } from './levelgen.js';
+import { buildWorld, buildWorldAsync, adoptWorld, worldReady, randomSeed, GEN_VERSION, PATCH, arrivalBesideStone } from './levelgen.js';
 import { Room, TILE, drawBackground, discoBeams, drawForeground, drawGateTile } from './world.js';
 import { Player, SPELLS } from './player.js';
 import { ENEMY_TYPES } from './enemies.js';
@@ -46,7 +46,7 @@ const FLYERS = new Set(['bat', 'ghost', 'wraith', 'fireskull', 'wyrm', 'frostwyr
 const ITEM_IDS = ['br_hp', 'g2_hp', 'g2_atk', 'h2_mp', 'h2_hp', 'c1_chest_u', 'u1_hp', 'u2_atk', 't1_mp', 'v2_atk', 'v3_hp', 'g4_mp', 'w1_hp', 'w2_mp', 'w3_atk', 'bu_vb', 'bu_wb', 'stk_atk', 'kp_chest_u', 'vy_chest_u', 'wv_chest_u', 'lz_chest_u', 'got_djump', 'got_dash', 'got_ember', 'got_thunder'];
 
 const newSave = world => ({
-  seed: world.seed, room: world.start.room, spawnX: world.start.x * 16 + 8, spawnY: world.start.gy * 16, hp: 60, maxHp: 60, mp: 40, maxMp: 40, atk: 8, level: 1, xp: 0, gold: 0,
+  seed: world.seed, room: world.start.room, spawnX: world.start.x * 16 + 8, spawnY: world.start.gy * 16, hp: 60, maxHp: 60, mp: 40, maxMp: 40, atk: 8, level: 1, xp: 0, gold: 0, patch: PATCH.n,
   abilities: { djump: false, dash: false, ember: false, thunder: false }, flags: {}, visited: {}, time: 0, kills: 0, v: 1, gv: GEN_VERSION,
   items: { dagger: 6 }, sel: 'dagger', bestiary: {},                // carried disposable items (see items.js) and the hotbar selection
 });
@@ -60,7 +60,7 @@ const hsl2rgb = h => { const k = h / 60, i = Math.floor(k) % 6, f = k - Math.flo
 // DIFFICULTY follows the path a player is expected to take: Prague, the Graveyard, the Mire, the Great Hall (its master gives the dash), the Cistern (entered from under Karluv Bridge: it needs the double jump AND the dash; its master gives fire), the Frozen Caverns (beyond the Cistern, through an ice wall that fire melts), the Chapel (its door waits for the
 // Hall and the Rimewyrm: the sigils), the Crypts, the Clockwork Dungeon (the Key of Tin lies in the Crypts), the Library (the Rimewyrm holds its key), the Throne.
 // Both tables below climb in that order: when the order of the castle changes, change them with it (and the 'abilities' of the zone's rooms in levelgen.js).
-const ZONE_HP = { 6: 1, 1: 1.15, 7: 1.4, 2: 1.95, 9: 2.15, 11: 2.35, 3: 2.9, 4: 3.2, 8: 3.4, 10: 3.5, 5: 4.2 };          // (how much tougher the ordinary monsters are in each zone: it climbs through the game)
+const ZONE_HP = { 6: 1, 1: 1.15, 7: 1.4, 2: 1.95, 9: 2.15, 11: 2.35, 3: 2.9, 4: 3.2, 8: 3.4, 10: 3.5, 12: 4.0, 5: 4.2 };          // (how much tougher the ordinary monsters are in each zone: it climbs through the game)
 // BOSSES have far more life than the monsters of their zone, and hit harder, and both grow the later the zone: [life factor, damage factor]
 const BOSS_K = { 6: [2.0, 1.25], 1: [2.3, 1.3], 7: [2.6, 1.4], 2: [3.2, 1.55], 9: [3.4, 1.6], 11: [3.6, 1.65], 3: [4.0, 1.75], 4: [4.3, 1.85], 8: [4.5, 1.9], 10: [4.7, 1.95], 5: [5.2, 2.15] };
 
@@ -291,6 +291,8 @@ export class Game {
     if (s.items && s.items.holy) { s.items.salt = Math.min(6, (s.items.salt || 0) + s.items.holy); delete s.items.holy; } if (s.sel === 'holy') s.sel = 'salt';          // (Aqua Vitae became Sal Terrae: the flasks you carried are salt now)
     s.items ||= {}; s.bestiary ||= {}; delete s.items.caltrops; delete s.items.axe; if (s.sel === 'caltrops' || s.sel === 'axe') s.sel = 'dagger'; this.save = s; this.world = buildWorld(s.seed || 0);
     if (s.gv !== GEN_VERSION || !this.world.rooms[s.room]) { s.gv = GEN_VERSION; s.room = this.world.start.room; s.spawnX = this.world.start.x * 16 + 8; s.spawnY = this.world.start.gy * 16; s.visited = {}; s.flags.opening_seen = true; }          // (a save made before the castle's layout last changed: the rooms are not where they were, so the hero wakes at the start with everything they carry; the maps fill in again)
+    else if ((s.patch || 0) < (PATCH.rooms[s.room] || 0)) { const at = this.world.rooms[s.room].meta.start; s.spawnX = at.tx * 16 + 8; s.spawnY = at.gy * 16; }          // (only that room has been rebuilt: he is set down at its way in)
+    s.patch = PATCH.n;
   }                       // (caltrops were removed from the game)
   openShop(keeper) { this.state = 'shop'; this.shop = new ShopScreen(this, keeper); A.sfx('select'); }
   pause() { this.state = 'pause'; this.pauseMenu = new PauseMenu(this); A.sfx('select'); }
@@ -490,7 +492,7 @@ export class Game {
     const p = this.player, S = this.save; if (p.dead || this.gaze || this.frame < (this.gateHintT || 0)) return;
     for (const lv of this.room.levers) {
       if (S.flags[lv.id] || lv.kind === 'grate') continue; const x0 = lv.gate[0][0] * 16, ys = lv.gate.map(q => q[1]), y0 = Math.min(...ys) * 16, y1 = (Math.max(...ys) + 1) * 16;
-      if (p.x > x0 - 24 && p.x < x0 + 56 && p.y > y0 && p.y < y1 + 8) { this.popup(p.x, p.y - 48, 'BARRED - A LEVER MUST RAISE IT', '#e8dcc0'); this.gateHintT = this.frame + 300; A.sfx('back'); return; }
+      if (p.x > x0 - 24 && p.x < x0 + 56 && p.y > y0 && p.y < y1 + 8) { this.popup(p.x, p.y - 48, lv.farText && (lv.farLeft ? p.x < x0 + 16 : p.x > x0 + 16) ? lv.farText : 'BARRED - A LEVER MUST RAISE IT', '#e8dcc0'); this.gateHintT = this.frame + 300; A.sfx('back'); return; }
     }
   }
   gateLift(a) { return (1 - Math.pow(1 - Math.min(1, a.t / a.dur), 2)) * (a.y1 - a.y0 + 0.5) * 16; }          // how far (px) a rising gate's bars have gone up

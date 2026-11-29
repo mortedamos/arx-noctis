@@ -454,7 +454,7 @@ export class PauseMenu {
 //   6. (2026-11-20) The map is PACKED, and has no lines at all: rooms touch their parent zones and the zones touch each other, with no space between areas (the layout is in maplayout.js), and the cursor's room shows where it
 //      leads only in the panel below.  It zooms: the mouse wheel, + / - (or the page keys, or a controller's shoulder buttons), the two buttons at the corner of the map, or X for the whole castle.
 // Each room takes as many cells as it needs: one per screen of the room.
-const ZCOL = { 1: '#4a6a3a', 2: '#8a6a2a', 3: '#6a4a9a', 4: '#4a7a7a', 5: '#9a2a3a', 6: '#a8542a', 7: '#3a7a5a', 8: '#9a7a3a', 9: '#3a6a9a', 10: '#8a5a2a', 11: '#5aa8d0' };
+const ZCOL = { 1: '#4a6a3a', 2: '#8a6a2a', 3: '#6a4a9a', 4: '#4a7a7a', 5: '#9a2a3a', 6: '#a8542a', 7: '#3a7a5a', 8: '#9a7a3a', 9: '#3a6a9a', 10: '#8a5a2a', 11: '#5aa8d0', 12: '#7a86a8' };
 const CELL_W = 10, CELL_H = 8, ZOOM_MAX = 3.2;          // (a cell is 10 x 8 px on the map; a room is one cell per 24 tiles across and per 14 tiles up: see mapCells)
 const rgbOf = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
 const shade = (hex, k) => { const c = rgbOf(hex).map(v => Math.round(v * k)); return `rgb(${c[0]},${c[1]},${c[2]})`; };

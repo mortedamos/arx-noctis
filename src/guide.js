@@ -7,7 +7,7 @@ const WORDS = {
   'guide sulphur': ['The Lady: One sigil burns on the chapel door, my love. The other is held by a wyrm under the ice, far below the city.', 'The Lady: Drop through the loose planks of Karluv Bridge. Leap twice as you fall, and let quicksilver carry you to the door in the pier.', 'The Lady: The keeper of the waters down there holds the fire that will melt your way to the ice.'],
   'guide sulphur fire': ['The Lady: One sigil burns on the chapel door. The other is held by the wyrm under the ice.', 'The Lady: Past the flooded gate of the Cistern stands a wall of ice. Burn it, and go down.'],
   'guide water': ['The Lady: One sigil burns on the chapel door. The other belongs to the steed that rides in the Great Hall.'],
-  'guide chapel open': ['The Lady: Both sigils burn. The chapel door will open to you now.', 'The Lady: Between the Entrance Hall and the Portrait Gallery, draw back the grate, and go down to the foot of the Oubliette.'],
+  'guide chapel open': ['The Lady: Both sigils burn. The chapel door will open to you now.', 'The Lady: Between the Entrance Hall and the Portrait Gallery, draw back the grate, and go down to the foot of the Ossuary.'],
   'guide salt': ['The Lady: One sigil burns on the throne door. The other is the Hierophant\'s, who winds the great works of the clock.', 'The Lady: His road begins in Prague, behind the high door above Smouldering Lane, up through the Orloj Tower.'],
   'guide tin': ['The Lady: That door is locked. The Key of Tin lies at the top of the Bone Stair.'],
   'guide hierophant': ['The Lady: Father... what did you do? What had you become?'],
