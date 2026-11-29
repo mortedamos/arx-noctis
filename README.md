@@ -223,6 +223,7 @@ src/
   player.js         the stranger (movement, ducking, sword, dash, spells)      cloak.js   the white cloak: a hanging cloth drawn behind the sprite
   slash.js          the sword swipes: the crescent painted on three attack frames is cut out of the sprite at load (assets.js) and drawn back in three.js, in the same shape, sweeping, streaked and fading, in the enchantment's colour
   enemies.js        regular monsters + the wyrms      beasts.js   villagers, swamp creatures, cultists, zealots
+  frozenfall.js     the frozen falls of the Black Ice Falls, painted as pixel art (lobes of ice, icicles, a heap of splash), one picture to each fall; game.js lights and sparks them
   bosses.js         the nine bosses + telegraphed hazard columns
   guide.js          where the Lady says to go next when a sigil is lit
   farewell.js       her farewell in the ending, by the Pages found

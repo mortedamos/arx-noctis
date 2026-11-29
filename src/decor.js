@@ -1,5 +1,6 @@
 // Static scenery drawn with the room (tombstones, torches, banners, doors ...) + the list of flames to light them.
 import { KEYS } from './itemdata.js';
+import { drawFrozenFall } from './frozenfall.js';
 import { IMG, SHEET, drawSheet } from './assets.js';
 import { extra, TILE } from './world.js';
 import { T } from './util.js';
@@ -138,17 +139,7 @@ export function drawDeco(g, d, cx, cy, t, room) {
     case 'voidpit': {          // a pit with no bottom (the Pit of Despair): the scenery fades into black below the banks, behind the planks and the hero.  x = its middle, y = the floor's row, w = its width, in pixels
       const w = d.w, top = y - 6, h = (room && room.ph ? room.ph - d.y : 128) + 40, gr = g.createLinearGradient(0, top, 0, top + Math.min(h, 90)); gr.addColorStop(0, 'rgba(2,0,6,0)'); gr.addColorStop(0.35, 'rgba(2,0,6,0.8)'); gr.addColorStop(1, 'rgba(1,0,3,1)');
       g.fillStyle = gr; g.fillRect(Math.round(x - w / 2), top, w, Math.min(h, 90)); g.fillStyle = 'rgb(1,0,3)'; if (h > 90) g.fillRect(Math.round(x - w / 2), top + 90, w, h - 90); break; }
-    case 'frozenfall': {          // water stopped dead as it went over a lip (the Black Ice Falls): a curtain of dark ice curving out from the ledge down to what lies below, icicle teeth under its shoulder, a frozen splash at its foot
-      const X = x + (d.lip - d.x), top = y + (d.from - d.y), foot = y + (d.to - d.y), s = d.dir, P = (dx, yy) => [Math.round(X + s * dx) + 0.5, Math.round(yy) + 0.5];
-      const shape = () => { g.beginPath(); g.moveTo(...P(-4, top - 4)); g.quadraticCurveTo(...P(9, top - 6), ...P(13, top + 10)); g.lineTo(...P(16, top + 26)); g.lineTo(...P(15, foot - 8)); g.lineTo(...P(19, foot)); g.lineTo(...P(-1, foot)); g.lineTo(...P(4, foot - 10)); g.lineTo(...P(4, top + 16)); g.quadraticCurveTo(...P(2, top + 3), ...P(-4, top + 1)); g.closePath(); };
-      g.save(); shape(); g.fillStyle = 'rgba(24,62,92,0.82)'; g.fill(); g.clip();
-      for (let k = 2; k < 17; k += 3) { const h = ((k * 7919 + d.lip) % 11) / 11; g.fillStyle = k % 2 ? 'rgba(150,215,240,0.34)' : 'rgba(4,14,26,0.55)'; for (let yy = top - 6 + h * 8; yy < foot; yy += 13 + h * 9) g.fillRect(Math.round(X + s * k + Math.sin(yy * 0.11 + k) * 1.5), Math.round(yy), 1, 9 + Math.round(h * 5)); }          // (the ripples it froze with)
-      g.restore();
-      shape(); g.strokeStyle = 'rgba(170,232,255,0.7)'; g.lineWidth = 1; g.stroke();
-      g.fillStyle = 'rgba(190,236,255,0.8)'; for (let i = 0; i < 4; i++) { const px = X + s * (5 + i * 3), py = top + 6 + i * 5, l = 5 + ((i * 5 + d.lip) % 6); g.beginPath(); g.moveTo(px - 1.5, py); g.lineTo(px + 1.5, py); g.lineTo(px, py + l); g.closePath(); g.fill(); }          // (icicles under the shoulder)
-      g.fillStyle = 'rgba(120,190,220,0.75)'; for (const [dx, h0] of [[-3, 5], [3, 9], [10, 6], [17, 10], [22, 4]]) { const px = X + s * dx; g.beginPath(); g.moveTo(px - 3, foot); g.lineTo(px + s, foot - h0); g.lineTo(px + 3, foot); g.closePath(); g.fill(); }          // (the splash, caught)
-      const gl = ((t || 0) * 0.6 + d.lip * 3) % (foot - top + 160); if (gl < foot - top) { g.fillStyle = 'rgba(240,252,255,0.9)'; g.fillRect(Math.round(X + s * 14), Math.round(top + gl), 1, 4); }          // (a glint slides down it now and then)
-      break; }
+    case 'frozenfall': drawFrozenFall(g, d, cx, cy, t); break;          // water stopped dead as it went over a lip (the Black Ice Falls): see frozenfall.js
     case 'waterfall': case 'spill': break;          // (waterfalls, spills and streams are water in the effects layer now: fx.setWater)
     case 'portrait': drawFramedPortrait(g, x, y, { ci: d.ci, a: d.emo, frame: d.frame }); break;          // a framed portrait on the wall: x = its centre, y = the bottom edge of the frame (see portraitart.js)
     case 'icicles': {          // a cluster of icicles hanging from the ceiling: x the middle, y the top

@@ -1362,8 +1362,12 @@ export function mendHeads(def) {
 // (No random numbers: the shaft's layout is what it would have been.)
 function freezeOver(def) {
   def.blackIce = true; def.currents = [];
-  for (const d of def.decos) if (d.t === 'spill') d.t = 'frozenfall';
   const W = def.w, at = (x, y) => (x < 0 || x >= W || y < 0 || y >= def.h ? TILE.SOLID : def.tiles[y * W + x]), traps = def.icicleTraps || [];
+  for (const d of def.decos) if (d.t === 'spill') {          // (the water it fell into is gone: each stands on the floor itself - or, at the foot, on the pool)
+    d.t = 'frozenfall';
+    const px = d.lip + d.dir * 11, pool = (def.pools || []).find(p => px >= p.x0 && px < p.x1 && d.to > p.y - 16 && d.to <= p.yb + 2);
+    if (pool) d.to = pool.y + 2; else { let row = Math.floor(d.to / 16); while (row < def.h - 1 && at(Math.floor(px / 16), row) !== TILE.SOLID && at(Math.floor(px / 16), row) !== TILE.PLAT) row++; d.to = row * 16; }
+  }
   for (let y = 3; y < def.h - 6 && traps.length < 16; y++) for (let x = 2; x < W - 2 && traps.length < 16; x++) {
     const h = ((Math.imul(x * 2654435761 ^ y * 40503, 0x6D2B79F5)) >>> 0) / 4294967296;
     if (h > 0.4 || at(x, y) !== TILE.SOLID || [1, 2, 3, 4].some(k => at(x, y + k) !== TILE.EMPTY)) continue;          // (hanging from the underside of a ledge, with room to fall)
