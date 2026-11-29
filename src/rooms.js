@@ -201,6 +201,8 @@ export function tidyRoom(def) {
 const STATIC_SPAWNS = new Set(['pzlever', 'pzcandle', 'pzdress', 'secretcase', 'statue', 'barrel', 'tablet', 'altar', 'chest', 'waystone', 'itemspawn', 'upgrade', 'lever', 'skull', 'bell', 'litcandle']);
 const BLOCK_DECOS = new Set(['brazier', 'column', 'door', 'gate', 'grate', 'table', 'cot', 'rack']);          // (nothing is set where these stand)
 const OUTDOOR_THEMES = new Set(['swamp', 'graveyard', 'ice']);                                       // open country: no candelabras (a mire or a glacier has no use for them - the ice caves are lit by ghostly wisps), whatever the builder asked for
+// is this standing place under water?  (x: a pixel column; y: the pixel row of the floor): in a stream or flood (def.currents), or on the bed of a pool
+export const inWater = (def, x, y) => (def.currents || []).some(c => Math.abs(c.y - y) < 8 && x > c.x0 - 8 && x < c.x1 + 8) || (def.pools || []).some(p => Math.abs(p.yb - y) < 8 && x > p.x0 - 8 && x < p.x1 + 8);
 export function arrangeCandelabras(def) {
   if (def.cdlDone) return; def.cdlDone = true;                                                          // (hand-built rooms are shared between worlds: do it once)
   if (OUTDOOR_THEMES.has(def.theme) && !def.indoor && !def.save) { def.decos = def.decos.filter(d => d.t !== 'cdl'); return; }
@@ -214,6 +216,7 @@ export function arrangeCandelabras(def) {
   for (let x = 3; x < W - 3; x++) for (let y = 2; y < H; y++) {
     const v = T(x, y); if (v !== TILE.SOLID && v !== TILE.PLAT) continue;
     if (def.rivers && def.rivers.some(c => y * 16 >= c.y && x * 16 >= c.x0 && x * 16 <= c.x1)) continue;          // (never under water)
+    if (inWater(def, x * 16 + 8, y * 16)) continue;          // (nor standing in a stream, a flood or a pool)
     if (T(x, y - 1) !== 0 || T(x, y - 2) !== 0 || T(x, y - 3) !== 0) continue;
     if (![x - 1, x + 1].every(xx => { const u = T(xx, y); return u === TILE.SOLID || u === TILE.PLAT; })) continue;
     spots.push({ x, y, wall: isSolid(T(x - 1, y - 1)) || isSolid(T(x + 1, y - 1)) || isSolid(T(x - 2, y - 1)) || isSolid(T(x + 2, y - 1)) });

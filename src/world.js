@@ -1,7 +1,7 @@
 // Rooms: tile grid, collision queries, tile-art themes (auto-tiled from the Gothicvania tilesets) and parallax backgrounds.
 import { W, H, T, mulberry32, hash1 } from './util.js';
 import { IMG, SHEET, drawSheet } from './assets.js';
-import { LIBRARY_THEME, ICE_THEME, bookTile, drawIceBlock, drawFloorBlock, drawLibrary, drawIceCave, drawForeground } from './newzones.js';
+import { LIBRARY_THEME, ICE_THEME, BLACK_ICE_THEME, bookTile, drawIceBlock, drawFloorBlock, drawLibrary, drawIceCave, drawForeground } from './newzones.js';
 export { drawForeground };
 
 export const TILE = { EMPTY: 0, SOLID: 1, PLAT: 2, SPIKE: 3, CRACK: 4, BARRICADE: 5, CRYSTAL: 6, SEAL: 7, ICE: 8, GATE: 9, FLOOR: 10 };          // (FLOOR: a cracked floor block that only the Alembic Strike breaks; ICE: a barrier of ice that the Ember spell melts; GATE: a portcullis of iron bars that a LEVER, somewhere else in the room, raises - see props.js Lever)
@@ -635,7 +635,7 @@ export function drawBackground(g, room, camX, camY, t) {
   const th = room.theme;
   if (room.disco) { drawDisco(g, room, camX, camY, t); return; }
   if (th === 'library') { drawLibrary(g, room, camX, camY, t); return; }          // (towers too: the shelves run up the shaft)
-  if (th === 'ice') { drawIceCave(g, room, camX, camY, t); return; }
+  if (th === 'ice') { drawIceCave(g, room, camX, camY, t); if (room.blackIce) { g.fillStyle = 'rgba(1,2,8,0.72)'; g.fillRect(0, 0, W, H); } return; }          // (the same caverns, all but lost in the dark)
   if (th === 'clockwork') { drawGears(g, room, camX, camY, t); return; }
   if (th === 'parapet') { drawVista(g, room, camX, camY, t); return; }
   if (th === 'cave') { drawCave(g, room, camX, camY, t); if (room.iceFrom !== undefined) drawFreezing(g, room, camX, camY, t); return; }
@@ -746,7 +746,7 @@ export class Room {
   // the ground of one tile (kind: 'solid' or 'plat'), in the room's theme.  With def.iceFrom the cold takes over from there down: frost on the rock, thicker row by row, and past three quarters of def.iceSpan the ice itself
   ground(g, kind, tx, ty, nbs, depth) {
     const f = this.iceFrom === undefined ? 0 : (ty - this.iceFrom) / this.iceSpan, icy = f >= 0.75;          // (the ice starts on a clean row: single tiles of one among the other look like holes)
-    (icy ? THEME.ice : THEME[this.theme])[kind](g, tx, ty, nbs, depth);
+    (this.blackIce ? BLACK_ICE_THEME : icy ? THEME.ice : THEME[this.theme])[kind](g, tx, ty, nbs, depth);
     if (f > 0 && !icy) frost(g, tx, ty, Math.max(0.05, f + (hash1(tx * 4.13 + ty * 9.57) - 0.5) * 0.2), kind === 'plat' || depth === 0, kind === 'plat' ? 10 : T);
   }
   isBony(tx, ty) { return !!this.boneWalls && (this.boneEnd === undefined || hash1(tx * 3.17 + ty * 7.77) < (this.boneEnd + 6 - tx) / 12); }

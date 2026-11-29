@@ -30,7 +30,7 @@ export class Enemy extends Entity {
     if (this.burnT > 0) {
       this.burnT--; const g = this.g;
       if (this.t % 4 === 0) g.fx.fire(this.x + rand(-5, 5), this.cy + this.h * 0.25, { scale: 0.5, n: 1 });
-      if (this.burnT % 24 === 0 && !this.dead) { this.hurt(this.burnDmg, 0, { id: -Math.floor(Math.random() * 1e9) - 1e6, noKb: true, color: '#ff9a40' }); }
+      if (this.burnT % 24 === 0 && !this.dead) { this.hurt(this.burnDmg, 0, { id: -Math.floor(Math.random() * 1e9) - 1e6, noKb: true, color: '#ff9a40', flame: true }); }
       if (this.burnT === 0) this.burnDmg = 0;
     }
   }

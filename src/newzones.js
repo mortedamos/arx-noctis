@@ -46,6 +46,26 @@ export const ICE_THEME = {
     for (const k of [2, 7, 12]) { const l = 3 + ((hash1(tx * 4.1 + k) * 4) | 0); g.fillStyle = '#8acae8'; g.fillRect(x + k, y + 6, 2, l); g.fillStyle = '#c8eefc'; g.fillRect(x + k, y + 6, 1, l - 1); }
   },
 };
+// BLACK ICE (the Black Ice Falls): glass over nothing - near black, a thin cold line along its top, a long reflection slanting through it
+export const BLACK_ICE_THEME = {
+  solid(g, tx, ty, nb, depth) {
+    const x = tx * T, y = ty * T, h = hash1(tx * 5.9 + ty * 2.9);
+    if (depth === 0) {
+      g.fillStyle = '#0a1320'; g.fillRect(x, y, T, T); g.fillStyle = '#1a3346'; g.fillRect(x, y, T, 4); g.fillStyle = '#7fd4ee'; g.fillRect(x, y, T, 1); g.fillStyle = '#2d6580'; g.fillRect(x, y + 1, T, 1);
+      g.fillStyle = 'rgba(210,248,255,0.85)'; g.fillRect(x + 2 + ((h * 9) | 0), y, 2, 1);
+      for (let k = 0; k < 7; k++) { g.fillStyle = 'rgba(90,160,200,' + (0.22 - k * 0.025).toFixed(3) + ')'; g.fillRect(x + ((h * 8) | 0) + 6 - k, y + 4 + k * 1.6, 2, 2); }
+    } else {
+      g.fillStyle = depth === 1 ? '#081019' : (h < 0.5 ? '#060c15' : '#050a12'); g.fillRect(x, y, T, T);
+      if (h < 0.34) { g.fillStyle = 'rgba(100,180,220,0.14)'; for (let k = 0; k < 8; k++) g.fillRect(x + 11 - k + ((h * 10) | 0) % 4, y + 2 + k * 1.6, 1, 2); }          // (a flaw deep in the ice catching what light there is)
+    }
+    if (!nb.l) { g.fillStyle = 'rgba(120,200,232,0.35)'; g.fillRect(x, y + 1, 1, T - 1); } if (!nb.r) { g.fillStyle = 'rgba(40,90,130,0.55)'; g.fillRect(x + T - 1, y + 1, 1, T - 1); } if (!nb.d) { g.fillStyle = 'rgba(60,130,170,0.5)'; g.fillRect(x, y + T - 1, T, 1); }
+  },
+  plat(g, tx, ty) {
+    const x = tx * T, y = ty * T; g.fillStyle = '#12263a'; g.fillRect(x, y, T, 5); g.fillStyle = '#7fd4ee'; g.fillRect(x, y, T, 1); g.fillStyle = '#05090f'; g.fillRect(x, y + 5, T, 1);
+    for (const k of [3, 10]) { const l = 3 + ((hash1(tx * 4.1 + k) * 5) | 0); g.fillStyle = '#1d3d57'; g.fillRect(x + k, y + 6, 2, l); g.fillStyle = '#5fa8c8'; g.fillRect(x + k, y + 6, 1, l - 1); }
+  },
+};
+
 // the ice barrier: a block of clear blue ice, glints on it, a cold white frame
 export function drawIceBlock(g, tx, ty) {
   const x = tx * T, y = ty * T, h = hash1(tx * 3.3 + ty * 8.1);

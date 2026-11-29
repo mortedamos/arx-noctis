@@ -6,7 +6,7 @@
 //     anything wider) with "modules" dropped in: save door, double-jump ledge, secret cell, the dash gulf, lore tablets
 //   - towers zig-zag upward in 2-3 row hops;  boss arenas get randomised platforms;  sanctuaries are fixed
 //   - the macro structure (zones, bosses, ability order, exits, save rooms) never changes, only the rooms' insides
-import { B, ZONES, ROOMS as AUTHORED, HOUSES, DOORS, arrangeCandelabras, tidyRoom } from './rooms.js';
+import { B, ZONES, ROOMS as AUTHORED, HOUSES, DOORS, arrangeCandelabras, tidyRoom, inWater } from './rooms.js';
 import { makePuzzle } from './puzzle.js';
 import { ITEMS, ITEM_ORDER } from './itemdata.js';
 const offerOf = (item, o = {}) => ({ item, qty: o.qty || ITEMS[item].pack, price: o.price || ITEMS[item].price, stock: o.stock || 3 });          // what a merchant sells: one pack, for its price, three times at most
@@ -229,7 +229,7 @@ const SPEC = {
   q3: { kind: 'corridor', zone: 9, name: 'The Drowned Aqueduct', w: [84, 98], opts: { ...LOOK[9], fog: 0.3 }, abilities: ['djump', 'dash'], streams: [2, 3],
     mods: [{ t: 'tablet', id: 'tab15', near: 'start', text: 'BEYOND THE LAST SLUICE STANDS THE GATE THE WATER WAS MADE TO KEEP. SOMETHING OLDER THAN THE CITY KEEPS IT NOW.' }],
     candles: [2, 3], barrels: [2, 3], mix: { zombie: [2, 3], swampthing: [1, 2], ghost: [1, 2], bat: [1, 2], frostwyrm: [1, 2], swampspider: [1, 2] } },
-  qb: { kind: 'arena', zone: 9, name: 'The Flooded Gate', w: [44, 50], h: 16, boss: 'drowned', reward: 'ember', plats: 2, rise: 3, seal: 'both', flyRow: 7, abilities: ['djump', 'dash'], decor: 'cistern', candles: [2, 2],
+  qb: { kind: 'arena', zone: 9, name: 'The Flooded Gate', w: [44, 50], h: 16, boss: 'drowned', reward: 'ember', plats: 0, seal: 'both', flyRow: 7, abilities: ['djump', 'dash'], decor: 'cistern', candles: [2, 2],
     opts: { ...LOOK[9], ambient: 0.28, boss: 'drowned', music: 'boss' } },
   tf: { kind: 'teleport', zone: 9, name: 'Waystone Floodgate', exitGate: 'ice', opts: LOOK[9] },          // (past the Flooded Gate - the Drowned Warden has just given fire - in front of the wall of ice that fire melts: a second waystone, so the way back to the wall is one jump)
   sq: { kind: 'sanctuary', zone: 9, name: 'Dry Sanctuary', parent: 'q1' },
@@ -268,7 +268,8 @@ const SPEC = {
   // ======== ZONE 11 - THE FROZEN CAVERNS (beyond the Cistern, behind a wall of ice that only fire melts; the ice floors are slippery; walls of ice bar the way and hide treasure; at the far end the RIMEWYRM guards the KEY OF ANTIMONY, which opens the Library)
   // THE FREEZING DEEP: down from the Cistern's wall of ice, far under the earth, into the Frozen Caverns: water runs along every floor and falls from lip to lip down to a deep pool cold enough to chill the blood; loose icicles overhead
   fd: { kind: 'shaft', zone: 11, name: 'The Freezing Deep', w: [28, 32], T: 12, S: 6, G: 6, levels: [12, 12], bottomEdge: true, flow: 0.4, freezing: true, spikes: true, dress: 'ice', torchEvery: 3, barrels: [1, 1], abilities: ['djump', 'dash', 'ember'], theme: 'ice', opts: { ...LOOK[11], ambient: 0.34, weather: 'snow' }, foes: [['wraith', 3], ['frostwyrm', 2], ['zombie', 3], ['skeleton', 3], ['bat', 2]] },
-  fb: { kind: 'shaft', zone: 11, name: 'The Black Ice Falls', sideDoor: { to: 'lz', raise: 2, right: true }, w: [28, 32], T: 12, S: 6, G: 6, levels: [8, 8], bottomEdge: true, flow: 0.45, freezing: true, spikes: true, dress: 'ice', torchEvery: 3, barrels: [1, 1], abilities: ['djump', 'dash', 'ember'], theme: 'ice', opts: { ...LOOK[11], ambient: 0.28, weather: 'snow' }, foes: [['wraith', 3], ['frostwyrm', 2], ['skeleton', 3], ['bat', 2]] },          // (deeper still, to the Frozen Caverns themselves)
+  // (the Freezing Deep is the freezing river; the Black Ice Falls is that river frozen mid-fall: blackIce - see freezeOver)
+  fb: { kind: 'shaft', blackIce: true, zone: 11, name: 'The Black Ice Falls', sideDoor: { to: 'lz', raise: 2, right: true }, w: [28, 32], T: 12, S: 6, G: 6, levels: [8, 8], bottomEdge: true, flow: 0.45, freezing: true, spikes: true, dress: 'ice', torchEvery: 3, barrels: [1, 1], abilities: ['djump', 'dash', 'ember'], theme: 'ice', opts: { ...LOOK[11], ambient: 0.9, weather: null, wisps: 3, tint: [0.0, 0.01, 0.035], vig: 0.66 }, foes: [['wraith', 3], ['frostwyrm', 2], ['skeleton', 3], ['bat', 2]] },          // (deeper still, to the Frozen Caverns themselves)
   ti: { kind: 'teleport', zone: 11, name: 'Waystone Rime Hollow', opts: LOOK[11], abilities: ['djump', 'dash', 'ember'] },
   i1: { kind: 'corridor', zone: 11, name: 'The Frozen Gallery', w: [102, 116], leverCell: true, opts: { ...LOOK[11], fog: 0.15 }, abilities: ['djump', 'dash', 'ember'],
     mods: [{ t: 'iceWall' }, { t: 'door', to: 'si', kind: 'wood' }, { t: 'cell', gate: 'ice', kind: 'hpup', id: 'i1_hp' }, { t: 'tablet', id: 'tab22', near: 'start', text: 'THE COLD CAME UP FROM THE FOUNDATIONS THE DAY THE SUN WAS TAKEN. NOTHING THAT FELL IN HAS THAWED. NOTHING THAT WALKS HERE FEELS IT.' }],
@@ -1356,6 +1357,47 @@ export function mendHeads(def) {
   return cut.length;
 }
 
+// FROZEN MID-FALL (spec.blackIce: the Black Ice Falls).  The shaft is made like the Freezing Deep, running water and all, and then stopped dead: nothing carries him along (def.currents goes), every fall over a lip
+// stands as a curtain of ice ('frozenfall', decor.js), the rock is black glass (def.blackIce: world.js; he slides much further on it: player.js), and many more icicles hang over the way, ready to drop.
+// (No random numbers: the shaft's layout is what it would have been.)
+function freezeOver(def) {
+  def.blackIce = true; def.currents = [];
+  for (const d of def.decos) if (d.t === 'spill') d.t = 'frozenfall';
+  const W = def.w, at = (x, y) => (x < 0 || x >= W || y < 0 || y >= def.h ? TILE.SOLID : def.tiles[y * W + x]), traps = def.icicleTraps || [];
+  for (let y = 3; y < def.h - 6 && traps.length < 16; y++) for (let x = 2; x < W - 2 && traps.length < 16; x++) {
+    const h = ((Math.imul(x * 2654435761 ^ y * 40503, 0x6D2B79F5)) >>> 0) / 4294967296;
+    if (h > 0.4 || at(x, y) !== TILE.SOLID || [1, 2, 3, 4].some(k => at(x, y + k) !== TILE.EMPTY)) continue;          // (hanging from the underside of a ledge, with room to fall)
+    const px = x * 16 + 8, py = (y + 1) * 16;
+    if (traps.some(q => Math.abs(q.x - px) < 80 && Math.abs(q.y - py) < 48) || def.doors.some(d => Math.abs(d.x - x) < 5 && d.gy > y && d.gy - y < 8) || (def.spurExit && x < 6 && Math.abs(def.spurExit.gy - y) < 7)) continue;
+    traps.push({ x: px, y: py, len: 18 + Math.round(h * 20), w: 6 + (x % 3) });
+  }
+  def.icicleTraps = traps;
+}
+
+// WATER AND FLAME, once the castle is joined up (decoration only: nothing here moves a stone).  No candelabra or brazier is left standing in water; and the Cistern, which is where the water comes down to, is
+// given falls all along it: one every four to seven columns, each from whatever hangs over that column to whatever lies under it, thin trickles and broad curtains.  No fall where it would hang over a door, a
+// thing to use, a flame or another fall.  (No random numbers: where they come is worked out from the room's name and the column.)
+const FALL_KEEP = new Set(['tablet', 'waystone', 'altar', 'chest', 'upgrade', 'lever', 'skull', 'itemspawn', 'statue', 'barrel']);
+export function waterAndFlame(def) {
+  if (def.watered) return; def.watered = true;
+  def.decos = def.decos.filter(d => !((d.t === 'cdl' || d.t === 'brazier') && inWater(def, d.x, d.y)));
+  if (def.zone !== 9 || def.theme !== 'cistern' || def.save) return;
+  let h = 2166136261; for (const ch of def.id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  const hash = n => { let t = Math.imul(h ^ (n * 2654435761), 0x6D2B79F5); t = Math.imul(t ^ (t >>> 15), 1 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const at = (x, y) => def.tiles[y * def.w + x], used = def.decos.filter(d => d.t === 'waterfall').map(d => d.x / 16);
+  for (let x = 2, next = 2 + Math.floor(hash(1) * 3); x < def.w - 2; x++) {          // (a column that will not do hands its turn to the next one)
+    if (x < next) continue;
+    const gaps = [];          // [first row of air, the floor's row]: every drop of five rows or more in this column
+    for (let y = 1, top = -1; y < def.h; y++) { const v = at(x, y); if (v === TILE.SOLID || v === TILE.PLAT) { if (top >= 0 && y - top >= 5) gaps.push([top, y]); top = -1; } else if (top < 0 && v === TILE.EMPTY && at(x, y - 1) === TILE.SOLID) top = y; }
+    if (!gaps.length) continue;
+    const [a, z] = gaps[Math.floor(hash(x + 91) * gaps.length)], cx = x + 0.5, over = (px, row, m) => Math.abs(px - cx) < m && row > a - 1 && row <= z + 1;
+    if (used.some(u => Math.abs(u - cx) < 3) || def.doors.some(d => over(d.x + 0.5, d.gy, 2.5)) || def.spawns.some(s => FALL_KEEP.has(s.type) && over(s.x + 0.5, s.y, 1.5)) || def.decos.some(d => (d.t === 'cdl' || d.t === 'brazier') && over(d.x / 16, d.y / 16, 1.2))) continue;
+    next = x + 4 + Math.floor(hash(x) * 4);
+    const broad = hash(x + 17) < 0.28;
+    def.decos.push({ t: 'waterfall', x: x * 16 + 8, y: z * 16, top: a * 16, w: Math.round(broad ? 22 + hash(x + 5) * 12 : 7 + hash(x + 5) * 8) }); used.push(cx);
+  }
+}
+
 // ------------------------------------------------------------------------------------------------ THE OPEN DESCENT (the Lower Road): wide, and made of unlike sections - see cavern.js for the rock.  Here go the doors,
 // the pools, the light and the haunts, and the proof: walked down AND back up with the real physics, and no single leap more than MAX_FALL tiles (a shelf is set in the way of one that is; if that will not do,
 // the shape is thrown out and another made).
@@ -2119,7 +2161,7 @@ function* buildSteps(seed, opts = {}) {
       if (!hand) throw new Error('level generator could not build room ' + id + ' for seed ' + seed + ': ' + (report.errors[id] || []).slice(0, 3).join(' | '));
       def = authoredDef(id); report.attempts[id] = MAX_TRY; report.fallbacks.push(id);
     }
-    def.id = id; if (SPEC[id].hidden) def.hidden = true; if (SPEC[id].areaLabel) def.areaLabel = SPEC[id].areaLabel; if (spec.kind === 'shaft' || spec.kind === 'cavern') mendHeads(def); tidyRoom(def); arrangeCandelabras(def); rooms[id] = def;          // (candelabras are scenery: set them once the room's doors and loot are known)
+    def.id = id; if (SPEC[id].hidden) def.hidden = true; if (SPEC[id].areaLabel) def.areaLabel = SPEC[id].areaLabel; if (spec.kind === 'shaft' || spec.kind === 'cavern') mendHeads(def); if (spec.blackIce) freezeOver(def); tidyRoom(def); arrangeCandelabras(def); rooms[id] = def;          // (candelabras are scenery: set them once the room's doors and loot are known)
   }
   const linked = new Set();
   for (const k of Object.keys(DOOR_LINK)) {
@@ -2130,6 +2172,7 @@ function* buildSteps(seed, opts = {}) {
   report.doorLinks = [...linked];
   const cut = fitCistern(rooms, specs, seed, report); yield stepNo / ORDER.length;
   link(rooms, linked); layoutMap(rooms); const joins = [...cut, ...joinUnder(rooms), ...joinParapets(rooms), ...joinVault(rooms, seed), ...joinPlunge(rooms)]; report.linkErrors = [...joins, ...checkLinks(rooms)];
+  for (const id of ORDER) if (rooms[id]) waterAndFlame(rooms[id]);
   const world = { seed, rooms, start: { room: 'v0', x: 12, gy: 12 }, order: ORDER.filter(id => rooms[id]), stones: ORDER.filter(id => rooms[id] && rooms[id].spawns.some(s => s.type === 'waystone')), report };
   report.ms = Math.round(now() - t0); cache.set(seed, world); if (cache.size > 6) cache.delete(cache.keys().next().value);
   return world;

@@ -59,7 +59,7 @@ export class Post {
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const v = t[y * w + x], i = (y * w + x) * 4;
       if (v === 8) { d[i + 1] = 255; if (y > 0 && !solid(t[(y - 1) * w + x])) d[i] = 235; any = true; }
-      else if (v === 1 && iceRoom) { d[i + 1] = 110; if (y > 0 && !solid(t[(y - 1) * w + x])) d[i] = 190; any = true; }
+      else if (v === 1 && iceRoom) { d[i + 1] = room.blackIce ? 150 : 110; if (y > 0 && !solid(t[(y - 1) * w + x])) d[i] = room.blackIce ? 245 : 190; any = true; }          // (black ice mirrors more)
     }
     this.pFinal.u.uReflOn.value = any ? 1 : 0; if (!any) return;
     let tx = this.reflTex;

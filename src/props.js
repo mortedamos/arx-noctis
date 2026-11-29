@@ -112,11 +112,14 @@ export function dropItem(g, kind, x, y) {
   if (kind === 'coin') { for (let i = 0; i < 2; i++) g.pickups.push(new Pickup('coin', x, y, rand(-1.4, 1.4), -rand(2, 3.4))); return; }
   g.pickups.push(new Pickup(kind, x, y));
 }
+// HEARTS ARE RARER by a quarter than the castle was laid out for: a pot or statue that was to hold one gives coins instead one time in four (settled as it is made, so its glow is true to what is in it)
+const rarer = kind => (kind === 'heart' && Math.random() < 0.25 ? 'coin' : kind);
 export function randomDrop(g, x, y, bonus = 0) {
   const r = Math.random();
-  // about one kill in four leaves something (it used to be six in ten), and a coin drop is two coins worth 15 each (it was three worth 10).  A heart, the health restore: 4 in 100 (it was 8)
-  if (r < 0.04 + bonus) dropItem(g, 'heart', x, y); else if (r < 0.10 + bonus) dropItem(g, 'mana', x, y); else if (r < 0.22 + bonus) dropItem(g, 'coin', x, y); else if (r < 0.235 + bonus) dropItem(g, 'gem', x, y);
-  else if (r < 0.26 + bonus) dropItem(g, 'it_' + randomItemId(), x, y);      // now and then a thrown weapon / bandage
+  // a little over one kill in four leaves something (it used to be six in ten), and a coin drop is two coins worth 15 each (it was three worth 10).  A heart, the health restore: 3 in 100 (it was 4, and 8 before that).
+  // An item (a thrown weapon, salt, a Panacea): 1 in 20 (it was 1 in 40)
+  if (r < 0.03 + bonus) dropItem(g, 'heart', x, y); else if (r < 0.09 + bonus) dropItem(g, 'mana', x, y); else if (r < 0.21 + bonus) dropItem(g, 'coin', x, y); else if (r < 0.225 + bonus) dropItem(g, 'gem', x, y);
+  else if (r < 0.275 + bonus) dropItem(g, 'it_' + randomItemId(), x, y);      // now and then a thrown weapon / bandage
 }
 
 // ------------------------------------------------------------------------------------------------ statue (breakable: 2-3 hits, but pays out 2-3 times what a candle does - and turns up about 2.5x less often)
@@ -126,7 +129,7 @@ const HALO = {};
 function haloOf(im, rgb) { const k = rgb.join(','); if (!HALO[k]) { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = 'rgb(' + k + ')'; g.fillRect(0, 0, c.width, c.height); HALO[k] = c; } return HALO[k]; }
 
 export class Statue {
-  constructor(x, y, o = {}) { this.x = x; this.y = y; this.drop = o.drop; this.id = o.id; this.dead = false; this.maxHp = this.hp = Math.random() < 0.5 ? 2 : 3; this.shake = 0; this.lastAtk = -1; this.t = 0; }
+  constructor(x, y, o = {}) { this.x = x; this.y = y; this.drop = rarer(o.drop); this.id = o.id; this.dead = false; this.maxHp = this.hp = Math.random() < 0.5 ? 2 : 3; this.shake = 0; this.lastAtk = -1; this.t = 0; }
   get box() { const im = IMG.cemetery_statue, w = Math.round(im.width * STATUE_SC * 0.6), h = Math.round(im.height * STATUE_SC); return { x: this.x - w / 2, y: this.y - h, w, h }; }
   hit(g, dmg, from) {
     if (this.dead || this.lastAtk === g.player.atkId) return false; this.lastAtk = g.player.atkId;     // one chip per swing
@@ -134,7 +137,7 @@ export class Statue {
     if (this.hp > 0) { A.sfx('block'); g.fx.sparks(cx, cy, 8, stone, 2.4, { gy: 0.15 }); g.fx.burst(cx, cy, 5, stone, { speed: 1.2, s0: 8 }); g.shake(1.5, 4); return true; }
     this.dead = true; A.sfx('break'); g.shake(3, 10); g.fx.burst(cx, cy, 16, stone, { speed: 2.2, s0: 14 }); g.fx.sparks(cx, cy, 14, stone, 3, { gy: 0.2 }); g.fx.souls(cx, cy, 4, COLORS.warm);
     dropItem(g, this.drop || 'coin', cx, cy);                                                           // the assigned treasure, then 1-2 more things from inside
-    for (let i = 0, extra = this.maxHp === 3 ? 1 : (Math.random() < 0.4 ? 1 : 0); i < extra; i++) dropItem(g, Math.random() < 0.12 ? 'gem' : Math.random() < 0.3 ? 'it_' + randomItemId() : choice(['coin', 'coin', 'heart', 'mana', 'potion']), cx + rand(-9, 9), cy);
+    for (let i = 0, extra = this.maxHp === 3 ? 1 : (Math.random() < 0.4 ? 1 : 0); i < extra; i++) dropItem(g, Math.random() < 0.12 ? 'gem' : Math.random() < 0.3 ? 'it_' + randomItemId() : rarer(choice(['coin', 'coin', 'heart', 'mana', 'potion'])), cx + rand(-9, 9), cy);
     return true;
   }
   // A statue has treasure inside, so it glows a little: a soft aura that slowly breathes (gold - or rose / blue when it holds a heart / mana), and now and then a twinkle drifts up off it.
@@ -164,11 +167,11 @@ function breakSparkle(g, t, b, rgb) {
   if (Math.random() < 0.5) g.fx.emit({ x: b.x + rand(0, b.w), y: b.y + rand(b.h * 0.3, b.h), vx: rand(-0.06, 0.06), vy: -rand(0.08, 0.25), life: rand(40, 80), s0: rand(4, 6), s1: 1.5, c0: [1, 1, 0.95], c1: k, a0: 1, a1: 0, kind: 6 });
 }
 export class Barrel {
-  constructor(x, y, o = {}) { this.x = x; this.y = y; this.drop = o.drop; this.dead = false; this.t = 0; this.crate = Math.abs(Math.floor(x / 16)) % 3 === 0; this.broken = 0; }
+  constructor(x, y, o = {}) { this.x = x; this.y = y; this.drop = rarer(o.drop); this.dead = false; this.t = 0; this.crate = Math.abs(Math.floor(x / 16)) % 3 === 0; this.broken = 0; }
   get box() { return this.crate ? { x: this.x - 11, y: this.y - 20, w: 22, h: 20 } : { x: this.x - 9, y: this.y - 24, w: 18, h: 24 }; }
   hit(g) {
     if (this.dead || this.broken) return false; this.broken = 1; const wood = [[0.62, 0.42, 0.22], [0.3, 0.18, 0.08]]; A.sfx('break'); g.shake(1, 4);
-    g.fx.burst(this.x, this.y - 11, 10, wood, { speed: 1.7, s0: 8 }); g.fx.sparks(this.x, this.y - 11, 9, wood, 2.6, { gy: 0.22 }); if (Math.random() < 0.7) dropItem(g, this.drop || choice(['coin', 'coin', 'heart', 'mana', 'coin']), this.x, this.y - 12); return true;       // (three in ten are empty)
+    g.fx.burst(this.x, this.y - 11, 10, wood, { speed: 1.7, s0: 8 }); g.fx.sparks(this.x, this.y - 11, 9, wood, 2.6, { gy: 0.22 }); if (Math.random() < 0.7) dropItem(g, this.drop || rarer(choice(['coin', 'coin', 'heart', 'mana', 'coin'])), this.x, this.y - 12); return true;       // (three in ten are empty)
   }
   update(g) { this.t++; if (this.broken && ++this.broken > 80) this.dead = true; if (!this.broken) { const d = this.drop || ''; breakSparkle(g, this.t, this.box, d === 'heart' ? [255, 130, 150] : d === 'mana' ? [130, 170, 255] : [255, 214, 120]); } }
   draw(ctx, cx, cy) {

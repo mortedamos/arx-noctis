@@ -695,7 +695,7 @@ const rot16 = a => ((Math.round(a / (Math.PI / 8)) % 16) + 16) % 16;
 const angDiff = (a, b) => ((b - a + 3 * Math.PI) % (Math.PI * 2)) - Math.PI;
 export class BossRimewyrm extends Boss {
   constructor(g, x, y, o) {
-    super(g, x, y + 14, 35, 29, o); this.hp = this.maxHp = 560; this.dmg = 16; this.xp = 380; this.bossName = 'THE RIMEWYRM'; this.voice = 'rimewyrm'; this.sub = 'WARDEN OF THE KEY OF ANTIMONY'; this.gravity = false; this.deathFx = COLORS.ice; this.triggerDist = 260; this.noDrop = true; this.alive = RW.segs; this.chunks = []; this.rage = 1; this.rageT = 1;
+    super(g, x, y + 14, 35, 29, o); this.hp = this.maxHp = 476; this.dmg = 16; this.xp = 380; this.bossName = 'THE RIMEWYRM'; this.voice = 'rimewyrm'; this.sub = 'WARDEN OF THE KEY OF ANTIMONY'; this.gravity = false; this.deathFx = COLORS.ice; this.triggerDist = 260; this.noDrop = true; this.alive = RW.segs; this.chunks = []; this.rage = 1; this.rageT = 1;
     this.ang = Math.PI; this.dir = -1; this.trail = []; this.parts = Array.from({ length: RW.segs + 1 }, () => ({ x, y })); this.rime = 0; this.rimeT = 0; this.bodyHit = false; this.lock = { x, y }; this.wind = 0; this.nIcicle = 0;
   }
   get spd() { return (this.phase === 2 ? 1.22 : 1) * this.rage; }
@@ -727,7 +727,8 @@ export class BossRimewyrm extends Boss {
     for (let i = 0; i <= this.alive; i++) { const q = this.parts[i]; if (overlap({ x: q.x - RW.touch / 2, y: q.y - RW.touch / 2, w: RW.touch, h: RW.touch }, p.hurtbox)) { p.hurt(Math.max(4, Math.round(this.dmg * 0.4)), q.x); return; } }
   }
   dangerous() { return this.state === 'swoop' && this.st >= Math.round(46 / this.spd) && this.st < Math.round(46 / this.spd) + 40; }
-  // while it is in its shell, a blade does nothing; fire cracks the shell; and when it is stunned every blow lands harder
+  // while it is in its shell, a blade does nothing; fire cracks the shell; and when it is stunned every blow lands harder.  It is a thing of cold: whatever burns it (opts.fire - the Ember spell, a thrown torch;
+  // opts.flame - burning on, the Flame Blade and its fireballs) does half as much again.  Only opts.fire opens the shell.
   hurt(dmg, dir, opts = {}) {
     const g = this.g;
     if (this.rime > 0 && this.active && !this.dying) {
@@ -735,6 +736,7 @@ export class BossRimewyrm extends Boss {
       if (!this.blockT || this.t - this.blockT > 14) { this.blockT = this.t; A.sfx('block'); g.popup(this.x, this.y - 54, 'ICE', '#cfe8ff'); g.fx.sparks(this.x, this.cy, 5, COLORS.white, 2.4); }
       return false;
     }
+    if (opts.fire || opts.flame) dmg = Math.round(dmg * 1.5);
     if (this.state === 'stunned') dmg = Math.round(dmg * 1.6);
     return super.hurt(dmg, dir, opts);
   }
@@ -795,19 +797,19 @@ export class BossRimewyrm extends Boss {
         this.steerSoft(this.x, r.ph - 64, 1.6); if (this.t % 6 === 0) g.fx.smoke(this.x, this.cy - 6, 1, { c0: [0.9, 0.95, 1], c1: [0.6, 0.7, 0.85], s0: 5, s1: 16, l: 0.5 });
         if (this.st > 190) { this.harmless = false; this.state = 'idle'; this.st = -30; this.plan = null; } break; }
       case 'frostbreath': {                                                       // it hangs back and rears up, the whole sweep of the breath shown on the ground; then a cone of killing cold sweeps across it.  A hit CHILLS you: a few seconds at half speed.  (A dash goes through it.)
-        const W0 = Math.round(52 / spd), W = W0 + 120, N = this.phase === 2 ? 72 : 58, L = this.phase === 2 ? 250 : 220, SW = 0.45;          // (the rear-up before the breath: +120 frames = a flat 2 seconds longer, however fast it is.  It still follows you for the first W0 - 14 frames, then the aim LOCKS and the wyrm hangs still, so the cone on the floor shows where the breath will land for the whole of the extra time)
+        const W0 = Math.round(52 / spd), W = W0 + 120, N = this.phase === 2 ? 72 : 58, L = this.phase === 2 ? 250 : 220, SW = 0.28;          // (the rear-up before the breath: +120 frames = a flat 2 seconds longer, however fast it is.  It still follows you for the first W0 - 14 frames, then the aim LOCKS and the wyrm hangs still, so the cone on the floor shows where the breath will land for the whole of the extra time)
         if (this.st === 1) { this.fbSide = p.x < pw / 2 ? 1 : -1; this.fbSweep = Math.random() < 0.5 ? -1 : 1; }
         if (this.st < W) {
           if (this.st < W0 - 14) { this.steerSoft(clamp(p.x + this.fbSide * 210, 90, pw - 90), 108, 1.8 * spd); this.dir = p.x >= this.x ? 1 : -1; this.ang = this.dir > 0 ? 0 : Math.PI; this.lock = { x: p.x, y: p.y - 16 }; }
           else { this.vx *= 0.7; this.vy *= 0.7; }          // (locked: it brakes and hangs where it is, so the cone does not slide about)
           const m = this.mouth(), a0 = Math.atan2(this.lock.y - m.y, this.lock.x - m.x), pt = a => [m.x + Math.cos(a) * L, m.y + Math.sin(a) * L];
-          this.fbA = a0; this.tell('frostbreath', this.st / W, [{ type: 'poly', pts: [[m.x, m.y], pt(a0 - SW - 0.12), pt(a0 - SW / 2), pt(a0), pt(a0 + SW / 2), pt(a0 + SW + 0.12)] }]);
+          this.fbA = a0; this.tell('frostbreath', this.st / W, [{ type: 'poly', pts: [[m.x, m.y], pt(a0 - SW - 0.08), pt(a0 - SW / 2), pt(a0), pt(a0 + SW / 2), pt(a0 + SW + 0.08)] }]);
         } else if (this.st < W + N) {
           this.steerSoft(this.x, this.cy, 0.3); this.dir = Math.cos(this.fbA) >= 0 ? 1 : -1; this.ang = this.dir > 0 ? 0 : Math.PI;
           const s = (this.st - W) / N, ang = this.fbA + this.fbSweep * (s - 0.5) * 2 * SW, m = this.mouth(), k = Math.min(1, (this.st - W) / 10, (W + N - this.st) / 12);
           g.fx.frostBreath(m.x, m.y, ang, k); g.fx.light(m.x + Math.cos(ang) * 70, m.y + Math.sin(ang) * 70, 150, 0.9, [0.6, 0.85, 1]);
           if (this.st === W) { this.cry(); A.sfx('freeze'); g.shake(2, 10); } if ((this.st - W) % 18 === 0) A.sfx('steam');
-          if (this.st % 3 === 0) for (let j = 1; j <= 9; j++) { const d = j * L / 9, hx = m.x + Math.cos(ang) * d, hy = m.y + Math.sin(ang) * d, hw = 12 + j * 6;
+          if (this.st % 3 === 0) for (let j = 1; j <= 9; j++) { const d = j * L / 9, hx = m.x + Math.cos(ang) * d, hy = m.y + Math.sin(ang) * d, hw = 10 + j * 4;
             if (overlap({ x: hx - hw / 2, y: hy - hw / 2, w: hw, h: hw }, p.hurtbox)) { if (p.hurt(Math.round(9 * (this.dmgK || 1)), this.x, { kb: 0.9, stun: 10, inv: 55 })) p.chill(this.phase === 2 ? 300 : 240); break; } }
         } else { this.state = 'idle'; this.st = -24; } break; }
       case 'blizzard': {
@@ -1412,7 +1414,7 @@ export class BossMirror extends Boss {
 // floor warn you).  SUBMERGE: it sinks out of sight - nothing can touch it - and bursts up again somewhere else, and where it rises is a geyser too.  In the second half it is quicker and does more at once.
 export class BossDrowned extends Boss {
   constructor(g, x, y, o) {
-    super(g, x, y + 39, 40, 78, o); this.hp = this.maxHp = 320; this.dmg = 13; this.xp = 170; this.bossName = 'THE DROWNED WARDEN'; this.voice = 'drowned'; this.sub = 'WHO KEEPS THE FLOODED GATE'; this.scale = 1.75; this.gravity = false; this.dir = -1;
+    super(g, x, y + 39, 40, 78, o); this.hp = this.maxHp = 272; this.dmg = 13; this.xp = 170; this.bossName = 'THE DROWNED WARDEN'; this.voice = 'drowned'; this.sub = 'WHO KEEPS THE FLOODED GATE'; this.scale = 1.75; this.gravity = false; this.dir = -1;
     this.deathFx = COLORS.blue; this.ice = { w: 80, h: 112 }; this.tx = x; this.under = false; this.surge = null;
   }
   get spd() { return this.phase === 2 ? 1.25 : 1; }

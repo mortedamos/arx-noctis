@@ -358,7 +358,7 @@ export class Game {
     const dirp = pos.dir || dir; this.player.place(pos.x, pos.y, dirp); this.player.invT = Math.max(this.player.invT, 40);
     this.snapCamera();
     // music + banners
-    this.chase = def.chase && pos && pos.y > def.h * 8 ? this.beginChase(def) : null;          // (the Bell Tower: entered from the street, it is already burning)
+    this.chase = def.chase && !S.flags.boss_vb && pos && pos.y > def.h * 8 ? this.beginChase(def) : null;          // (the Bell Tower: entered from the street, it is already burning - until the Cinder Warden is dead and Prague's fires are out)
     const nearZones = new Set(); for (const e of [...(def.exits || []), ...(def.doors || [])]) { const rz = this.world.rooms[e.room]; if (rz && rz.zone !== undefined && rz.zone !== def.zone) nearZones.add(rz.zone); }
     loaderFocus(def.zone, [...nearZones]);          // (the background loader fetches this zone's music and sounds first, then those of the zones this room's doors and edges lead to, then the rest of the castle)
     const zm = ZONES[def.zone].music, mus = def.boss ? zm : def.music;
@@ -434,7 +434,7 @@ export class Game {
     const box = p.attackBox(), dir = p.dir, down = !!p.seq.down; let hit = false, spring = false;          // (spring: the Alembic Strike has landed on something that throws the hero back up)
     for (const e of this.enemies) {
       if (e.dead || !e.hitBy(box)) continue;
-      if (e.hurt(p.swordDamage(), dir, { id: p.atkId, kb: p.seq.kb })) {
+      if (e.hurt(p.swordDamage(), dir, { id: p.atkId, kb: p.seq.kb, flame: !!p.ench && p.ench.type === 'fire' })) {          // (flame: this blow burns - the Flame Blade)
         hit = true; spring = true; p.gainMp(1.2); this.fx.sparks(e.x, e.cy, 4, COLORS.white, 3, { dir: dir > 0 ? 0 : Math.PI, spread: 0.6 });
         if (!e.dead) p.onSwordHit(e);                          // enchantment procs: freeze
       }
@@ -565,7 +565,7 @@ export class Game {
       const box = pr.box;
       if (pr.owner === 'player') {
         if (pr.reflected && this.save.flags.got_signet) this.signetHit(pr, box);          // the Reverberation Signet: what the Lacuna turns aside now wounds
-        if (!pr.reflected) for (const e of this.enemies) if (!e.dead && e.hitBy(box)) { if (e.parry && e.parry(pr, this)) break; if (e.hurt(pr.dmg, pr.vx >= 0 ? 1 : -1, { id: -(this.attackCounter + 5000 + Math.floor(Math.random() * 1e6)), color: '#ffb060', kb: 1.4, fire: !!pr.fireTiles })) { pr.explode(this); break; } }
+        if (!pr.reflected) for (const e of this.enemies) if (!e.dead && e.hitBy(box)) { if (e.parry && e.parry(pr, this)) break; if (e.hurt(pr.dmg, pr.vx >= 0 ? 1 : -1, { id: -(this.attackCounter + 5000 + Math.floor(Math.random() * 1e6)), color: '#ffb060', kb: 1.4, fire: !!pr.fireTiles, flame: pr.kind === 'fire' })) { pr.explode(this); break; } }
         for (const o of this.props) if (o.hit && !o.dead && overlap(box, o.box)) { o.hit(this, pr.dmg, 1); pr.explode(this); break; }
       } else if (!p.dead && overlap(box, p.hurtbox)) {
         if (p.hurt(pr.dmg, pr.x, { kb: pr instanceof FirePatch ? 1 : 2 })) { if (!(pr instanceof Shockwave) && !(pr instanceof FirePatch) && !pr.pierce) pr.explode ? pr.explode(this) : (pr.dead = true); }

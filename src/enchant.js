@@ -17,8 +17,8 @@ export const TUNE = {
   sealTime: 20 * 60,         // ...and this much longer for each Temporal Seal held
   addTime: 60 * 60,          // picking up the same gem again adds this much (one more minute), up to a fresh one's length plus this
   // ICE - chance to freeze per sword hit.  Stun-lock protection: a thawed enemy is immune to freezing for a while.
-  freezeChance: 0.2, freezeMin: 60, freezeMax: 180, freezeImmune: 240,                  // normal enemies: 1-3s frozen, then 4s immune
-  bossFreezeChance: 0.06, bossFreezeMin: 60, bossFreezeMax: 100, bossFreezeImmune: 480,  // bosses: rare, 1-1.7s, then 8s immune
+  freezeChance: 0.25, freezeMin: 60, freezeMax: 180, freezeImmune: 240,                 // normal enemies: 1-3s frozen, then 4s immune
+  bossFreezeChance: 0.075,bossFreezeMin: 60, bossFreezeMax: 100, bossFreezeImmune: 480,  // bosses: rare, 1-1.7s, then 8s immune
   frozenBonus: 1.2,          // frozen things take 20% extra damage
   // FIRE
   // PARITY: blade (110%) and fireball (25% of a bare blow) together do what a Sunbrand blow does (135%), when both strike the same foe
