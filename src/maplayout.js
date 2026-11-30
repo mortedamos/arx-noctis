@@ -5,7 +5,7 @@
 //   * A strip is set against the room it is entered from (its ANCHOR) in the direction the blueprint says (`sides`): 'beside' (to the right, level with the door), 'below' or 'above'.  If that place is
 //     taken it slides along or further out until it fits.  The strips are placed in the blueprint's `order`, so the ones that must be close to their anchor come first.
 //   * A side room (a sanctuary, a house, a vault, a lair) is set against its parent room, below it if there is room (above it if it climbs: `above`), side by side with its brothers.
-//   * A side room with a PLACE of its own (`slots`: the rooms off a two-floor room) goes right above or below its parent, under or over its door, and the parent's strip is only laid where that place is free.
+//   * A side room with a PLACE of its own (`slots`: the rooms off a two-floor room, and those marked `exact`) goes right above or below its parent, under or over its door, and the parent's strip is only laid where that place is free.
 import { clamp } from './util.js';
 
 export const mapCells = r => ({ cw: clamp(Math.round(r.w / 24), 1, 7), ch: clamp(Math.round(r.h / 14), 1, 7) });          // (a room is one cell across per 24 tiles and one up per 14: at least 1, at most 7 and 7 - the long ways down)
@@ -38,7 +38,7 @@ export function packMap({ ids, size, zone, chains, anchor, parent, sides, order,
       let from = -1e9;          // (left to right in the order their doors stand, never overlapping)
       for (const s of slots.filter(q => q.of === of && q.side === side && has(q.id)).sort((p, q) => p.at - q.at)) {
         const { cw, ch } = size[s.id], pw = size[of].cw, want = px + Math.max(0, Math.min(pw - cw, Math.round(s.at * pw - cw / 2))), y = side === 'above' ? py - ch : py + size[of].ch;
-        let got = null; for (const d of [0, 1, -1, 2, -2]) { const x = Math.max(from, want + d); if (x > px + pw - 1 || x + cw - 1 < px) continue; if (take(x, y, cw, ch)) { got = x; break; } }
+        let got = null; for (const d of s.exact ? [0] : [0, 1, -1, 2, -2]) { const x = Math.max(from, want + d); if (x > px + pw - 1 || x + cw - 1 < px) continue; if (take(x, y, cw, ch)) { got = x; break; } }          // (exact: that cell or - where a brother's door shares it - the next; never merely near)
         if (got === null) return null; out.push([s.id, got, y]); from = got + cw;
       }
     }

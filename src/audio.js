@@ -257,6 +257,8 @@ export const Audio_ = {
     steam() { this.noise(0.45, 3200, 1800, 0.14, 'highpass', 1); },
     gear() { this.tone(160, 120, 0.06, 'square', 0.07); this.noise(0.05, 1800, 900, 0.07, 'bandpass', 2); },
     dash() { this.noise(0.2, 700, 3200, 0.18, 'bandpass', 1.4); this.tone(200, 700, 0.15, 'sawtooth', 0.05); },
+    tick() { this.tone(2100, 1500, 0.025, 'square', 0.06); this.noise(0.02, 5200, 3000, 0.06, 'bandpass', 3); },          // a great clock's escapement
+    whoosh() { this.noise(0.42, 300, 1500, 0.22, 'bandpass', 1.2); this.tone(120, 70, 0.3, 'sine', 0.1); },          // something very heavy swinging past
     shriek() { this.tone(900, 1700, 0.7, 'sawtooth', 0.1); this.tone(1350, 2500, 0.7, 'square', 0.05); this.noise(0.7, 2500, 5000, 0.12, 'bandpass', 2); },
     flap() { this.noise(0.06, 500, 250, 0.05, 'bandpass', 1); },
     pickup() { this.tone(660, 990, 0.1, 'triangle', 0.1); },

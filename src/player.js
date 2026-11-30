@@ -56,7 +56,7 @@ export class Player extends Entity {
   get S() { return this.g.save; }
   get atkPower() { const S = this.S; return S.atk + Math.floor(S.level / 2); }
   get hurtbox() { const b = this.box; return { x: b.x + 1, y: b.y + 2, w: b.w - 2, h: b.h - 2 }; }
-  place(x, y, dir = 1) { this.x = x; this.y = y; this.vx = this.vy = 0; this.dir = dir; this.lastSafe = { x, y }; this.atk = 0; this.atkBuf = 0; this.dashT = 0; this.hurtT = 0; this.castT = 0; this.castItem = null; this.healT = 0; this.djumpT = 0; this.crouch = false; this.h = PH; this.trail.length = 0; if (this.g.fx.cloak) this.g.fx.cloak.ready = false; }
+  place(x, y, dir = 1) { this.x = x; this.y = y; this.vx = this.vy = 0; this.dir = dir; this.lastSafe = { x, y }; this.atk = 0; this.atkBuf = 0; this.dashT = 0; this.hurtT = 0; this.flungT = 0; this.castT = 0; this.castItem = null; this.healT = 0; this.djumpT = 0; this.crouch = false; this.h = PH; this.trail.length = 0; if (this.g.fx.cloak) this.g.fx.cloak.ready = false; }
 
   // ------------------------------------------------------------------ combat helpers
   swordDamage() { const E = this.ench; return Math.max(1, Math.round(this.atkPower * this.seq.dmg * (E ? ENCH[E.type].dmg : 1))); }
@@ -77,10 +77,15 @@ export class Player extends Entity {
       if (el === 'soot' && S.flags.got_mantle) { dmg = Math.max(1, Math.round(dmg * 0.5)); g.popup(this.x, this.y - 52, 'ASHEN', '#ffb070'); }          // the Ashen Mantle: fire hurts half as much (and leaves no soot)
       else if (el) this.addStain(el, clamp(dmg / 14, 0.18, 0.5)); }      // fire singes, filth dirties, claws and fangs draw blood
     S.hp -= Math.max(1, Math.round(dmg)); this.hurtT = opts.stun || 18; this.invT = opts.inv || 80; this.atk = 0; this.atkBuf = 0; this.dashT = 0; this.castT = 0;
-    const d = this.x < fromX ? -1 : 1; this.vx = d * (opts.kb === undefined ? 2.0 : opts.kb); this.vy = -2.6; this.onGround = false; this.dir = -d;
+    const d = this.x < fromX ? -1 : 1; this.vx = d * (opts.kb === undefined ? 2.0 : opts.kb); this.vy = -(opts.lift || 2.6); this.onGround = false; this.dir = -d; this.flungT = opts.fling ? this.hurtT : 0;
     g.fx.hurtFlash(0.9); g.fx.sparks(this.x, this.y - 18, 10, COLORS.red, 3); g.shake(3, 10); g.hitstop = 5; A.sfx('hurt');
+    if (opts.fling) { g.shake(8, 20); g.hitstop = 10; A.sfx('boom'); g.fx.flash([1, 0.92, 0.8], 0.22); g.fx.ring(this.x, this.y - 20, 46, [1, 0.88, 0.62], 16, 0.2); g.fx.sparks(this.x, this.y - 20, 16, [[1, 0.95, 0.7], [1, 0.6, 0.25]], 5, { dir: d > 0 ? 0 : Math.PI, spread: 0.8 }); }          // (struck by a great force)
     if (S.hp <= 0) { S.hp = 0; this.die(); }
     return true;
+  }
+  slamWall() {          // flung into a wall
+    const g = this.g, wx = this.x + this.hitX * 7; this.flungT = 0; g.shake(7, 16); g.hitstop = 7; A.sfx('boom'); g.fx.ring(wx, this.y - 18, 34, [1, 0.85, 0.6], 14, 0.2);
+    g.fx.burst(wx, this.y - 18, 18, [[0.72, 0.68, 0.62], [0.32, 0.3, 0.3]], { speed: 2.4, s0: 10, s1: 2 });
   }
   die() { this.dead = true; this.deathT = 0; this.vx = 0; this.clearEnchant(false); this.g.onPlayerDeath(); }
   heal(n) { const S = this.S; const b = S.hp; S.hp = Math.min(S.maxHp, S.hp + n); if (S.hp > b) { this.g.popup(this.x, this.y - 40, '+' + Math.round(S.hp - b), '#7dff8a'); this.g.fx.souls(this.x, this.y - 16, 5, COLORS.green); } }
@@ -269,7 +274,9 @@ export class Player extends Entity {
       if (this.x < c.x0 - (c.vx < 0 ? past : 0) || this.x > c.x1 + (c.vx > 0 ? past : 0) || this.y > c.y + 4 || this.y < c.y - 40 || (this.onGround && this.y < c.y - 4)) continue;
       drift = c.vx * (this.onGround ? 1 : 0.4); break;
     }
+    if (!drift && room.belt && this.onGround && Math.abs(this.y - room.belt.y) < 3) drift = room.belt.vx;          // (the Hierophant's floor, turned into a cog belt, carries whoever stands on it)
     if (drift) { const v0 = this.vx; this.vx = v0 + drift; moveX(this, room); if (this.vx !== 0) this.vx = v0; } else moveX(this, room);
+    if (this.flungT > 0) { this.flungT--; if (this.hitX) this.slamWall(); else if (Math.abs(this.vx) > 2.4 && this.t % 2 === 0) g.fx.smoke(this.x - Math.sign(this.vx) * 4, this.y - 12, 1, { s0: 6, s1: 19, c0: [0.78, 0.75, 0.7], c1: [0.32, 0.3, 0.3], a: 0.5, l: 0.7 }); }          // (flung: a wake of dust behind him)
     moveY(this, room);
     if (room.movers) room.movers.land(this);
 

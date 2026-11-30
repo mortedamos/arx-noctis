@@ -6,6 +6,7 @@
 //   3. a windup that always lasts at least ~0.75s before anything can hurt you; after an attack the boss is open for a beat
 // Passive body contact only does a fraction of damage; the full amount is reserved for the moment the attack is live.
 import { Enemy } from './enemies.js';
+import { Input } from './input.js';
 import { drawSheet, SHEET } from './assets.js';
 import { ICON } from './procart.js';
 import * as D from './dialogue.js';
@@ -20,6 +21,9 @@ import { heroFrame, JUMP_CY, JATK_CY, TwinDagger, TwinTorch, TwinSalt, TwinArrow
 import { clamp, rand, approach, overlap } from './util.js';
 import { Icicle } from './icicles.js';
 import { turnBack } from './items.js';
+import { TILE } from './world.js';
+import { ClockHands, Pendulum, CogBelt } from './clockwork.js';
+import { drawDeco } from './decor.js';
 
 // name shown over the boss + colour + pictogram for each attack
 const ATTACKS = {
@@ -35,6 +39,8 @@ const ATTACKS = {
   feathers: { label: 'FEATHERS', rgb: [200, 220, 255], icon: 'feather' },
   skulls: { label: 'SKULL VOLLEY', rgb: [100, 220, 255], icon: 'skull' },
   gears: { label: 'GEAR TOSS', rgb: [230, 180, 80], sheet: 'gear' },
+  pendulum: { label: 'PENDULUM', rgb: [226, 200, 132], glyph: 'pendulum' },          // (the Brazen Hierophant: a great blade swings across the hall)
+  clock: { label: 'THE HOURS: DASH!', rgb: [255, 214, 120], glyph: 'clock' },          // (he becomes the hub of a clock; its hands are passed by dashing through them)
   gearslam: { label: 'GEAR SLAM', rgb: [230, 180, 80], sheet: 'gear' },          // (the Boiler Golem: it slams the floor and gears fall from the ceiling and roll away)
   summon: { label: 'SUMMONS', rgb: [180, 110, 255], icon: 'skull' },
   dive: { label: 'DIVE', rgb: [255, 255, 255], glyph: 'diag' },
@@ -48,6 +54,7 @@ const ATTACKS = {
   lunge: { label: 'BLOOD LUNGE', rgb: [255, 70, 90], glyph: 'chevrons' },
   bolts: { label: 'BLOOD BOLTS', rgb: [255, 60, 90], icon: 'orb' },
   mist: { label: 'MIST STEP', rgb: [190, 110, 255], glyph: 'diag' },
+  bite: { label: 'THE BITE', rgb: [255, 40, 60], glyph: 'fangs' },
   slash: { label: 'SWORD', rgb: [214, 214, 255], glyph: 'chevrons' },
   combo: { label: 'FLAMING CUTS', rgb: [255, 150, 60], glyph: 'chevrons' },          // (the Black Knight, and the six below)
   combo3: { label: 'FLAMING CUTS', rgb: [255, 150, 60], glyph: 'chevrons' },
@@ -87,9 +94,12 @@ const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 function drawGlyph(ctx, kind, x, y, dir, col, t) {
   ctx.fillStyle = col;
   if (kind === 'chevrons') { const hot = Math.floor(t / 4) % 3; for (let i = 0; i < 3; i++) { ctx.globalAlpha = i === hot ? 1 : 0.5; const cx = x + dir * (i * 5 - 5); for (let r = -4; r <= 4; r++) ctx.fillRect(cx + dir * (4 - Math.abs(r)) - (dir < 0 ? 1 : 0), y + r, 2, 1); } }
+  else if (kind === 'fangs') { ctx.fillRect(x - 8, y - 8, 17, 3); for (const fx of [-5, 5]) for (let r = 0; r < 10; r++) { const w = Math.max(0, Math.floor((9 - r) / 3)); ctx.fillRect(x + fx - w, y - 5 + r, w * 2 + 1, 1); } ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 5, y - 5, 1, 5); ctx.fillRect(x + 5, y - 5, 1, 5); }
   else if (kind === 'down') { ctx.fillRect(x - 1, y - 8, 3, 8); for (let r = 0; r < 5; r++) ctx.fillRect(x - (4 - r), y + r, 2 * (4 - r) + 1, 1); ctx.fillRect(x - 8, y + 7, 17, 2); ctx.globalAlpha = 0.6; ctx.fillRect(x - 10, y + 5, 2, 1); ctx.fillRect(x + 9, y + 5, 2, 1); }
   else if (kind === 'bars') { for (const [i, h] of [[-1, 8], [0, 13], [1, 8]]) ctx.fillRect(x - 1 + i * 6 - 1, y + 7 - h, 3, h); ctx.fillRect(x - 9, y + 7, 19, 1); }
   else if (kind === 'diag') { for (let i = 0; i < 9; i++) ctx.fillRect(x - 6 + i, y - 6 + i, 3, 2); ctx.fillRect(x + 1, y + 3, 7, 2); ctx.fillRect(x + 6, y - 2, 2, 7); }
+  else if (kind === 'pendulum') { ctx.fillRect(x - 2, y - 10, 4, 3); for (let i = 0; i < 10; i++) ctx.fillRect(x - 1 + Math.round(i * 0.45), y - 8 + i, 2, 1); for (let r = 0; r < 6; r++) { const w = Math.round(9 * Math.sqrt(1 - (r / 6.5) ** 2)); ctx.fillRect(x + 4 - w, y + 3 + r, w * 2 + 1, 1); } }
+  else if (kind === 'clock') { for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8; ctx.fillRect(Math.round(x + Math.cos(a) * 9) - 1, Math.round(y + Math.sin(a) * 9) - 1, 2, 2); } ctx.fillRect(x - 1, y - 7, 2, 8); for (let i = 0; i < 6; i++) ctx.fillRect(x + i - 1, y + Math.round(i * 0.7) - 1, 2, 2); }
   ctx.globalAlpha = 1;
 }
 
@@ -214,7 +224,7 @@ export class Column {
 
 // -------------------------------------------------------------------------------------------- Boss base
 // how bosses read the player (see Boss.choose): which of their attacks are for when you are close, far off, or in the air
-const CLOSE_ATK = new Set(['combo', 'combo3', 'sweep', 'burst', 'punch', 'scoop', 'gearslam', 'slam', 'stomp', 'lunge', 'strikes', 'tentacles', 'leap', 'dive', 'vents', 'shelves', 'spikes']);
+const CLOSE_ATK = new Set(['bite', 'combo', 'combo3', 'sweep', 'burst', 'punch', 'scoop', 'gearslam', 'slam', 'stomp', 'lunge', 'strikes', 'tentacles', 'leap', 'dive', 'vents', 'shelves', 'spikes']);
 const FAR_ATK = new Set(['thrust', 'art', 'fireball', 'embers', 'breath', 'bolts', 'tideorbs', 'spores', 'skulls', 'feathers', 'gears', 'geysers', 'pillars', 'mist', 'summon', 'charge', 'gallop', 'pages', 'tomes', 'ink', 'frostbreath', 'souls', 'wake', 'blink']);
 const AIR_ATK = new Set(['fireball', 'feathers', 'bolts', 'skulls', 'pillars', 'spores', 'embers', 'breath', 'tideorbs', 'pages', 'ink', 'frostbreath', 'souls']);
 const combo_min = w => Math.max(58, Math.round(w * 0.5));
@@ -640,8 +650,6 @@ export class BossAngel extends Boss {
   }
 }
 
-// ============================================================================================== 4. THE BRAZEN HIEROPHANT  (code id: colossus)
-// The master of the Underworks: a giant of the bronze-robed, silver-masked mage (Ars Notoria mage 1, drawn at 1.15).  He hovers a little above the floor; the quake attack lifts him high (the tell), then drops him.
 // ------------------------------------------------------------------------------------------------ THE LIBRARIAN
 // A robed keeper of the Lord's archive, hanging in the air among the shelves.  He tears pages from his own books and flings them, brings whole shelves down on you (look for the markers on the floor),
 // calls haunted tomes out of the stacks, and - angrier, in his second phase - bursts into rings of ink.  He guards the KEY OF GOLD, the key to the Shadow Throne.
@@ -842,40 +850,147 @@ export class BossRimewyrm extends Boss {
   }
 }
 
+// ============================================================================================== 4. THE BRAZEN HIEROPHANT  (code id: colossus)
+// The master of the Underworks: a giant of the bronze-robed, silver-masked mage (Ars Notoria mage 1, drawn at 1.15).  He FLOATS about his foundry.  He drops straight down to SLAM the floor (and is stuck there a moment: the
+// opening), opens STEAM VENTS, throws GEARS, sets a great PENDULUM swinging, and calls up THE HOURS: he flies to the middle of what you see and becomes the hub of a clock whose two hands burn whoever they cross, and then a
+// third goes once round the dial in four seconds - a dash goes clean through them.  While the hours stand nothing can touch him.  At half his life the platforms give way for good and the floor turns into a cog belt.
 export class BossColossus extends Boss {
-  constructor(g, x, y, o) { super(g, x, y, 46, 100, o); this.hp = this.maxHp = 420; this.dmg = 16; this.xp = 260; this.bossName = 'THE BRAZEN HIEROPHANT'; this.voice = 'colossus'; this.sub = 'MASTER OF THE UNDERWORKS'; this.scale = 1.15; this.dir = -1; this.deathFx = COLORS.gold; this.ice = { w: 84, h: 116 }; }
+  constructor(g, x, y, o) {
+    super(g, x, y, 46, 100, o); this.hp = this.maxHp = 420; this.dmg = 16; this.xp = 260; this.bossName = 'THE BRAZEN HIEROPHANT'; this.voice = 'colossus'; this.sub = 'MASTER OF THE UNDERWORKS'; this.scale = 1.15; this.dir = -1; this.deathFx = COLORS.gold; this.ice = { w: 84, h: 116 }; this.gravity = false;
+    this.way = null; this.wayT = 0; this.since = 2; this.hub = null; this.clock = null; this.pend = null; this.shield = false; this.blockT = -99; this.plats = []; this.chunks = []; this.collapseT = 0; this.belt = null;          // (since: attacks since the last clock)
+  }
   get spd() { return this.phase === 2 ? 1.25 : 1; }
-  intro(g) { if (this.st === 8) { A.sfx('boom'); g.shake(5, 50); g.fx.flash([1, 0.6, 0.3], 0.3); A.sfx('steam'); } if (this.st % 8 === 0) g.fx.smoke(this.x + rand(-20, 20), this.y - 96, 1, { s0: 10, s1: 26, c0: [0.8, 0.82, 0.88], c1: [0.4, 0.42, 0.5], a: 0.4 }); this.faceP(); }
+  groundY() { return this.g.room.ph - 32; }
+  physics() {          // he has no weight: he is where he steers himself (y is his feet), and when he dies he sinks to the floor
+    const r = this.g.room, floor = r.ph - 32;
+    if (this.dying) { this.vx = this.vy = 0; this.y = Math.min(floor, this.y + 0.7); } else { this.x += this.vx; this.y += this.vy; }
+    this.x = clamp(this.x, 40, r.pw - 40); this.y = clamp(this.y, 140, floor); if (this.flashT > 0) this.flashT--;
+  }
+  glide(tx, ty, max, k = 0.04) { this.vx += (clamp((tx - this.x) * k, -max, max) - this.vx) * 0.12; this.vy += (clamp((ty - this.y) * k, -max, max) - this.vy) * 0.12; }
+  drift() {          // somewhere new to float to every second or two: mostly near enough to be seen, and low enough to be cut (now and then with a jump)
+    const p = this.g.player, pw = this.g.room.pw, floor = this.groundY();
+    if (!this.way || --this.wayT <= 0) { this.way = { x: clamp(p.x + rand(-160, 160), 60, pw - 60), y: floor - rand(10, 58) }; this.wayT = Math.round(rand(60, 130)); }
+    this.glide(this.way.x, this.way.y + Math.sin(this.t * 0.06) * 4, 1.5 * this.spd, 0.03);
+  }
+  intro(g) { this.vx = 0; this.vy = this.st < 70 ? -0.5 : 0; if (this.st === 8) { A.sfx('boom'); g.shake(5, 50); g.fx.flash([1, 0.6, 0.3], 0.3); A.sfx('steam'); } if (this.st % 8 === 0) g.fx.smoke(this.x + rand(-20, 20), this.y - 96, 1, { s0: 10, s1: 26, c0: [0.8, 0.82, 0.88], c1: [0.4, 0.42, 0.5], a: 0.4 }); this.faceP(); }
+  hurt(dmg, dir, opts = {}) {          // while the hours stand, blows glance off him
+    if (this.shield && this.active && !this.dying) {
+      if (this.t - this.blockT > 16) { this.blockT = this.t; A.sfx('block'); this.g.popup(this.x, this.y - 108, 'SHIELDED', '#ffe0a0'); this.g.fx.sparks(this.x, this.y - 50, 6, COLORS.gold, 2.6); this.g.fx.ring(this.x, this.y - 50, 44, [1, 0.85, 0.45], 12, 0.2); }
+      return false;
+    }
+    return super.hurt(dmg, dir, opts);
+  }
+  touch() { if (this.shield || this.pend) return; super.touch(); }          // (while the hours stand or the pendulum swings, bumping into him does no harm: the clock and the blade are the danger)
+  onPhase2() {          // the platforms shake loose, and then the floor begins to turn
+    super.onPhase2(); const r = this.g.room;
+    this.plats = []; for (let ty = 0; ty < r.h; ty++) for (let tx = 0; tx < r.w; tx++) if (r.get(tx, ty) === TILE.PLAT) this.plats.push([tx, ty]);
+    this.collapseT = 70; this.way = null;
+  }
+  collapse(g) {          // down they come, a piece at a time (each piece wears the room's own picture of it)
+    const r = g.room;
+    const under = d => this.plats.some(([tx, ty]) => d.y === ty * 16 && d.x >= tx * 16 && d.x <= tx * 16 + 16), going = r.decos.filter(under);          // (a candelabra that stood on one goes down with it, and its flames go out)
+    if (going.length) {
+      r.decos = r.decos.filter(d => !going.includes(d));          // (a new list: this one is the castle's own blueprint)
+      g.flames = g.flames.filter(f => !going.some(d => Math.abs(f.x - d.x) < 16 && f.y <= d.y && f.y > d.y - 48));
+      for (const d of going) this.chunks.push({ deco: d, x: d.x, y: d.y - 16, x0: d.x, y0: d.y - 16, vx: 0, vy: 0, rot: 0, vr: 0 });
+    }
+    for (const [tx, ty] of this.plats) {
+      if (r.get(tx, ty) !== TILE.PLAT) continue;
+      const c = document.createElement('canvas'); c.width = c.height = 16; if (r.canvas) c.getContext('2d').drawImage(r.canvas, tx * 16, ty * 16, 16, 16, 0, 0, 16, 16);
+      this.chunks.push({ x: tx * 16 + 8, y: ty * 16 + 8, vx: rand(-0.5, 0.5), vy: -rand(0, 1.2), rot: 0, vr: rand(-0.09, 0.09), art: c });
+      r.set(tx, ty, TILE.EMPTY); g.fx.burst(tx * 16 + 8, ty * 16 + 8, 6, [[0.65, 0.55, 0.4], [0.3, 0.25, 0.2]], { speed: 1.6, s0: 9, s1: 2 });
+    }
+    this.plats = []; g.shake(6, 22); A.sfx('break'); A.sfx('crumble'); A.sfx('gear');
+    this.belt = new CogBelt(this.groundY(), r.pw); g.popup(this.x, this.y - 108, 'THE FLOOR TURNS', '#ffd070');
+  }
+  stepWorks(g) {          // what he has set going runs on its own: the pendulum, the falling platforms, the belt
+    if (this.pend) { this.pend.step(g); if (this.pend.done) this.pend = null; }
+    if (this.collapseT > 0) {
+      this.collapseT--;
+      if (this.collapseT % 5 === 0) for (const [tx, ty] of this.plats) if (Math.random() < 0.35) g.fx.burst(tx * 16 + 8, ty * 16 + 12, 2, [[0.65, 0.55, 0.4], [0.3, 0.25, 0.2]], { speed: 0.7, s0: 5, s1: 1, up: -0.3 });
+      if (this.collapseT % 14 === 0) { g.shake(2, 8); A.sfx('crumble'); }
+      if (this.collapseT === 0) this.collapse(g);
+    }
+    const floor = this.groundY();
+    for (const c of this.chunks) { c.vy += 0.22; c.x += c.vx; c.y += c.vy; c.rot += c.vr; if (c.y > floor - 6) { c.done = true; g.fx.burst(c.x, floor - 3, 7, [[0.65, 0.55, 0.4], [0.3, 0.25, 0.2]], { speed: 1.6, s0: 10, s1: 2, up: 0.6 }); } }
+    if (this.chunks.some(c => c.done)) this.chunks = this.chunks.filter(c => !c.done);
+    if (this.belt) g.room.belt = { y: floor, vx: this.belt.step(g) };
+  }
+  die() { if (!this.dying) { this.clock = null; this.pend = null; this.shield = false; this.belt = null; this.g.room.belt = null; this.collapseT = 0; this.vx = this.vy = 0; } super.die(); }
   ai(g) {
-    const p = g.player, spd = this.spd, d = Math.abs(this.dx());
+    const p = g.player, spd = this.spd, d = Math.abs(this.dx()), floor = this.groundY(), pw = g.room.pw;
     if (this.t % 4 === 0) g.fx.glow(this.x, this.y - 84, 14, [1, 0.62, 0.2], 0.55); g.fx.light(this.x, this.y - 60, 90, 0.6);
+    if (this.t % 7 === 0 && this.y < floor - 4) g.fx.smoke(this.x + rand(-14, 14), this.y - 4, 1, { s0: 5, s1: 14, c0: [0.75, 0.72, 0.68], c1: [0.35, 0.33, 0.32], a: 0.3, l: 0.6 });          // (the steam that holds him up)
+    this.stepWorks(g);
     switch (this.state) {
-      case 'idle': this.faceP(); this.vx = approach(this.vx, d > 70 ? this.dir * 0.4 * spd : 0, 0.05); if (this.t % 28 === 0 && Math.abs(this.vx) > 0.2) { A.sfx('boom'); g.shake(1, 6); }
-        this.planNext(d < 120 ? ['slam', 'slam', 'vents', 'gears'] : ['vents', 'gears', 'slam'], Math.round(92 / spd)); break;
-      case 'slam': {
-        const T0 = Math.round(54 / spd); this.vx = 0; if (this.st === 1) { this.faceP(); A.sfx('steam'); }
-        const hb = { x: this.dir > 0 ? this.x : this.x - 110, y: this.y - 100, w: 110, h: 100 };
-        if (this.st < T0) { this.tell('slam', this.st / T0, [{ type: 'rect', ...hb }]); if (this.st % 6 === 0) g.fx.smoke(this.x - this.dir * 10, this.y - 90, 1, { s0: 8, s1: 18, c0: [0.8, 0.85, 0.9], c1: [0.4, 0.45, 0.5], a: 0.35 }); }
-        else if (this.st === T0) { A.sfx('boom'); g.shake(8, 22); g.fx.ring(this.x + this.dir * 54, this.y - 4, 70, [1, 0.85, 0.5], 22, 0.15); g.fx.sparks(this.x + this.dir * 54, this.y - 10, 24, COLORS.gold, 5, { gy: 0.2 });
-          if (overlap(hb, p.hurtbox)) p.hurt(this.dmg, this.x); for (const s of [-1, 1]) g.addProjectile(new Shockwave(this.x + s * 40, this.y, s, { dmg: 9, speed: 2.0, life: 60, color: COLORS.gold })); }
-        else if (this.st > T0 + 50) { this.state = 'idle'; this.st = -10; } break; }     // 50 frames stuck in the floor = your opening
+      case 'idle':
+        this.faceP(); this.drift();
+        if (!this.plan && this.since >= (this.phase === 2 ? 3 : 4)) this.plan = 'clock';          // (the hours come round every few attacks, never at random)
+        if (this.planNext(d < 130 ? ['slam', 'slam', 'pendulum', 'vents', 'gears'] : ['vents', 'gears', 'pendulum', 'slam'], Math.round(92 / spd))) this.since = this.state === 'clock' ? 0 : this.since + 1;
+        break;
+      case 'slam': {          // he flies up beside you, holds, and drops straight down
+        const T0 = Math.round(60 / spd), LOCK = T0 - 18, DROP = 7;
+        if (this.st === 1) { this.faceP(); A.sfx('steam'); }
+        const hb = { x: this.dir > 0 ? this.x : this.x - 110, y: floor - 100, w: 110, h: 100 };
+        if (this.st < T0) {
+          this.tell('slam', this.st / T0, [{ type: 'rect', ...hb }]); if (this.st % 6 === 0) g.fx.smoke(this.x - this.dir * 10, this.y - 90, 1, { s0: 8, s1: 18, c0: [0.8, 0.85, 0.9], c1: [0.4, 0.45, 0.5], a: 0.35 });
+          if (this.st < LOCK) this.glide(clamp(p.x - this.dir * 54, 60, pw - 60), floor - 66, 3.4 * spd, 0.08);
+          else if (this.st < T0 - DROP) this.vx = this.vy = 0;
+          else { this.vx = 0; this.vy = (floor - this.y) / (T0 - this.st); }
+        } else if (this.st === T0) {
+          this.vx = this.vy = 0; this.y = floor; hb.x = this.dir > 0 ? this.x : this.x - 110;
+          A.sfx('boom'); g.shake(8, 22); g.fx.ring(this.x + this.dir * 54, floor - 4, 70, [1, 0.85, 0.5], 22, 0.15); g.fx.sparks(this.x + this.dir * 54, floor - 10, 24, COLORS.gold, 5, { gy: 0.2 });
+          if (overlap(hb, p.hurtbox)) p.hurt(this.dmg, this.x); for (const s of [-1, 1]) g.addProjectile(new Shockwave(this.x + s * 40, floor, s, { dmg: 9, speed: 2.0, life: 60, color: COLORS.gold }));
+        } else { this.vx = this.vy = 0; if (this.st > T0 + 50) { this.state = 'idle'; this.st = -10; this.way = null; } }          // (50 frames stuck in the floor = your opening)
+        break; }
       case 'vents':
-        this.vx = 0; if (this.st < 22) this.tell('vents', this.st / 22);
-        if (this.st === 22) { A.sfx('steam'); const n = this.phase === 2 ? 4 : 3; for (let i = 0; i < n; i++) { const x = clamp(i === 0 ? p.x : p.x + rand(-130, 130), 30, g.room.pw - 30); g.addProjectile(new Column(x, this.y, 'steam', { warn: 62 + i * 14, active: 44, dmg: 12, w: 30, h: 150 })); } }
+        this.drift(); if (this.st < 22) this.tell('vents', this.st / 22);
+        if (this.st === 22) { A.sfx('steam'); const n = this.phase === 2 ? 4 : 3; for (let i = 0; i < n; i++) { const x = clamp(i === 0 ? p.x : p.x + rand(-130, 130), 30, pw - 30); g.addProjectile(new Column(x, floor, 'steam', { warn: 62 + i * 14, active: 44, dmg: 12, w: 30, h: 150 })); } }
         if (this.st > 170) { this.state = 'idle'; this.st = -10; } break;
       case 'gears': {
-        this.vx = 0; this.faceP(); const times = this.phase === 2 ? [38, 62, 86] : [38, 66];
+        this.faceP(); this.drift(); const times = this.phase === 2 ? [38, 62, 86] : [38, 66];
         if (this.st < 38) this.tell('gears', this.st / 38);
         if (times.includes(this.st)) { A.sfx('gear'); const vx = clamp((p.x - this.x) / 75, -2.8, 2.8); g.addProjectile(Object.assign(new Projectile(this.x + this.dir * 40, this.y - 80, vx, -3.4, 'gear', { dmg: 12, life: 400, scale: 1.8 }), { w: 18, h: 18 })); g.fx.sparks(this.x + this.dir * 40, this.y - 80, 8, COLORS.gold, 3); }
         if (this.st > times[times.length - 1] + 40) { this.state = 'idle'; this.st = -10; } break; }
+      case 'pendulum': {          // he winds the works from above the middle of its swing: the blade passes under his feet
+        if (this.st === 1) { this.pend = new Pendulum(clamp(p.x, 190, pw - 190), floor, { swings: this.phase === 2 ? 4 : 3, half: this.phase === 2 ? 76 : 90, side: Math.random() < 0.5 ? -1 : 1, dmg: this.dmg, warn: 64 }); A.sfx('steam'); }
+        const pd = this.pend; this.faceP();
+        if (!pd) { this.state = 'idle'; this.st = -16; this.way = null; break; }
+        this.glide(pd.px, floor - 70, 2.4, 0.05); if (this.st < pd.warn) this.tell('pendulum', this.st / pd.warn);
+        break; }
+      case 'clock': {          // THE HOURS: he flies to the middle of what you see; then the hands radiate from him (see clockwork.js), and nothing touches him until they are gone
+        const T0 = 66;
+        if (this.st <= T0 - 18) this.hub = { x: clamp(g.camera.x + 192, 70, pw - 70), y: floor - 92 };
+        this.faceP();
+        if (this.st < T0) { this.glide(this.hub.x, this.hub.y + 50, 6, 0.09); this.tell('clock', this.st / T0); break; }
+        this.vx = this.vy = 0; this.x = this.hub.x; this.y = this.hub.y + 50;
+        if (this.st === T0) { this.clock = new ClockHands(this.hub.x, this.hub.y, Math.round(this.dmg * 0.9)); this.shield = true; this.cry(); g.fx.ring(this.hub.x, this.hub.y, 100, [1, 0.85, 0.45], 30, 0.12); }
+        this.clock.step(g);
+        if (this.clock.done) { this.clock = null; this.shield = false; this.state = 'idle'; this.st = -20; this.way = null; this.since = 0; }
+        break; }
     }
   }
+  drawWarn(ctx, cx, cy) {          // (all of this lies behind him and behind the hero)
+    if (this.belt) this.belt.draw(ctx, cx, cy);
+    super.drawWarn(ctx, cx, cy);
+    if (this.clock) this.clock.draw(ctx, cx, cy);
+    if (this.pend) this.pend.draw(ctx, cx, cy);
+  }
   draw(ctx, cx, cy) {
-    const T0 = Math.round(54 / this.spd); let id = 'ars_mage1_r0', f = Math.floor(this.t / 9) % 4, lift = 6 + Math.sin(this.t * 0.07) * 3;          // hovers a little above the floor
-    if (this.state === 'slam') { id = 'ars_mage1_r1'; f = Math.floor(this.t / 6) % 4; lift = this.st < T0 ? 6 + Math.sin(Math.min(1, this.st / T0) * Math.PI / 2) * 40 : Math.max(0, 6 - (this.st - T0) * 3); }      // rises (the tell), then crashes down on the beat
-    else if (this.state === 'gears') { id = 'ars_mage1_r1'; f = Math.floor(this.t / 6) % 4; lift += this.st < 38 ? Math.min(14, this.st * 0.6) : 4; }
-    else if (this.state === 'vents') { id = 'ars_mage1_r1'; f = Math.floor(this.t / 8) % 4; }
-    this.spr(ctx, id, f, cx, cy + lift, { flash: this.flashT > 0 });
+    for (const c of this.chunks) {          // (what is falling: pieces of platform, and whatever stood on them)
+      if (c.deco) { drawDeco(ctx, c.deco, cx - (c.x - c.x0), cy - (c.y - c.y0), this.t, this.g.room); continue; }
+      ctx.save(); ctx.translate(Math.round(c.x - cx), Math.round(c.y - cy)); ctx.rotate(c.rot); ctx.drawImage(c.art, -8, -8); ctx.restore();
+    }
+    let id = 'ars_mage1_r0', f = Math.floor(this.t / 9) % 4;
+    if (this.state === 'slam' || this.state === 'gears' || this.state === 'pendulum') { id = 'ars_mage1_r1'; f = Math.floor(this.t / 6) % 4; }
+    else if (this.state === 'vents' || this.state === 'clock') { id = 'ars_mage1_r1'; f = Math.floor(this.t / 8) % 4; }
+    const bob = this.dying || this.state === 'slam' || this.state === 'clock' ? 0 : Math.sin(this.t * 0.07) * 2;
+    this.spr(ctx, id, f, cx, cy + bob, { flash: this.flashT > 0 });
+    if (this.shield) {          // the ward about him: a ring of golden motes, turning
+      const x = this.x - cx, y = this.y - 50 - cy; ctx.save(); ctx.fillStyle = '#ffe9a8';
+      for (let i = 0; i < 34; i++) { const a = i * Math.PI * 2 / 34 + this.t * 0.03; ctx.globalAlpha = 0.45 + 0.4 * Math.sin(this.t * 0.14 + i * 1.7); ctx.fillRect(Math.round(x + Math.cos(a) * 38) - 1, Math.round(y + Math.sin(a) * 58) - 1, 2, 2); }
+      ctx.restore();
+    }
   }
 }
 
@@ -1061,52 +1176,180 @@ export class BossBramble extends Boss {
 // ============================================================================================== 8. THE CRIMSON COUNT (an optional lair behind a door in the Nave)
 // A vampire lord in crimson armour (sprites: assets2D's Gothic Vampire Undead Horde, the free download xxg_4_free).  BLOOD LUNGE: he crouches, then dashes through the air where you stand with his blade.  BLOOD BOLTS: a fan of crimson orbs.
 // MIST STEP: he dissolves and returns behind you with a slash (the ring on the floor shows where).  In the second half he also LEAPS onto where you stand, and is quicker.
+// THE BITE: stay at his side and he snatches at you; caught, he drinks - your life becomes his - until you tear free (tap attack).  A dash takes you through the snatch, a jump clears it; torn from, he reels, open.
+// BAT SWARM: cut him too often too fast and he bursts into bats that no blade can touch, which sweep through you and gather into him again across the hall.
+// BLOOD MOON (the second half): the hall turns red; the lunge comes back for a second pass; the mist step feints (two rings, one of them true: its motes rise at the last); and bolts that strike the floor leave
+// POOLS of blood, that sting to stand in and that he drinks from to heal.
 export class BossVampire extends Boss {
   constructor(g, x, y, o) {
     super(g, x, y, 26, 66, o); this.hp = this.maxHp = 200; this.dmg = 12; this.xp = 120; this.bossName = 'THE CRIMSON COUNT'; this.voice = 'vampire'; this.sub = 'WHO DRINKS THE DARK'; this.dir = -1; this.deathFx = COLORS.red; this.ice = { w: 56, h: 84 };
-    this.live = false; this.hitDone = false; this.tx = x;
+    this.live = false; this.hitDone = false; this.tx = x; this.fake = null;
+    this.nearT = 0; this.biteCd = 90; this.holding = false; this.mash = 0;
+    this.struck = 0; this.struckT = 0; this.swarmCd = 0; this.wantSwarm = false; this.bats = null;
+    this.moon = false; this.moonA = 0; this.shots = []; this.pools = []; this.floorY = y;
   }
   get spd() { return this.phase === 2 ? 1.2 : 1; }
-  tele(k) { return Math.round({ lunge: 52, bolts: 50, mist: 46, leap: 54 }[k] / this.spd); }
+  tele(k) { return Math.round(({ lunge: 52, lunge2: 24, bolts: 50, mist: 46, leap: 54, bite: 30 }[k] || 52) / this.spd); }
+  get need() { return this.phase === 2 ? 6 : 5; }          // (taps of the sword button to tear free)
   dangerous() { return this.live; }
   intro(g) {
     if (this.st === 8) { this.cry(); g.shake(3, 36); g.fx.flash([0.9, 0.1, 0.2], 0.3); g.fx.ring(this.x, this.cy, 100, [1, 0.2, 0.3], 40, 0.1); g.fx.burst(this.x, this.cy, 24, [[0.8, 0.05, 0.12], [0.15, 0, 0.05]], { speed: 3, s0: 14, up: 0.4 }); }
     this.faceP();
   }
+  onHurt(dmg, dir, opts = {}) {
+    const was = this.phase; super.onHurt(dmg, dir, opts);
+    if (was !== this.phase || opts.color !== undefined || this.hp <= 0 || this.state === 'reel') return;          // (only the sword's own blows are counted; and while he reels from a broken bite they are free)
+    this.struck = this.struckT > 0 ? this.struck + 1 : 1; this.struckT = 100;
+    if (this.struck >= (this.phase === 2 ? 3 : 4) && this.swarmCd === 0 && this.state !== 'swarm') this.wantSwarm = true;
+  }
+  onPhase2() {
+    this.release(false); this.endSwarm(false); super.onPhase2(); this.wantSwarm = false;
+    const g = this.g, r = g.room; this.moon = true; g.fx.setAmbient(Math.max(r.ambient, 0.28), [0.24, 0.0, 0.025], 0.76); g.fx.flash([0.9, 0.05, 0.1], 0.55); g.popup(this.x, this.y - 92, 'THE BLOOD MOON RISES', '#ff6a78');
+  }
+  die() {
+    const g = this.g, r = g.room; this.release(false); this.endSwarm(false); this.pools = []; this.shots = [];
+    if (this.moon) { this.moon = false; g.fx.setAmbient(r.ambient, r.tint, r.vig); }
+    super.die();
+  }
   swordBox(reach = 58) { return { x: this.dir > 0 ? this.x - 4 : this.x - reach + 4, y: this.y - 66, w: reach, h: 58 }; }
   strike(g, extra = 0) { const p = g.player; if (!this.hitDone && overlap(this.swordBox(), p.hurtbox)) { this.hitDone = true; p.hurt(this.dmg + extra, this.x); } }
+
+  // ---------------------------------------------------------------- the bite
+  grab(g) {
+    const p = g.player; this.holding = true; this.state = 'drink'; this.st = 0; this.mash = 0; this.vx = 0; this.nearT = 0; this.biteCd = 420; this.live = false;
+    this.cry(); A.sfx('hurt'); g.shake(3, 12); g.fx.flash([0.8, 0, 0.05], 0.35); if (p.addStain) p.addStain('blood', 0.5);
+  }
+  drain(g) {
+    const p = g.player, S = g.save, take = Math.max(3, Math.round(this.dmg * 0.27)), give = Math.round(this.maxHp * 0.016);
+    S.hp -= take; g.popup(p.x - this.dir * -16, p.y - 30, take, '#ff5a64'); this.hp = Math.min(this.maxHp, this.hp + give); g.popup(this.x, this.y - 78, '+' + give, '#ff9aa4'); A.sfx('hit'); g.fx.hurtFlash(0.45);
+    if (S.hp <= 0) { S.hp = 0; this.release(false); p.die(); }
+  }
+  release(broke) {          // he lets go: torn from (broke), or because he has had his fill, or something else has happened
+    if (!this.holding) return; this.holding = false; this.harmless = false; const g = this.g, p = g.player;
+    if (!p.dead) { p.hurtT = 12; p.invT = 80; p.vx = this.dir * 3; p.vy = -2.6; p.onGround = false; }
+    if (broke) { this.state = 'reel'; this.st = 0; this.vx = -this.dir * 2.4; this.struck = 0; g.popup(p.x, p.y - 52, 'BROKE FREE', '#ffe9a0'); g.fx.ring(p.x, p.y - 22, 36, [1, 0.9, 0.6], 14, 0.25); A.sfx('block'); }
+    else { this.state = 'idle'; this.st = -30; }
+  }
+
+  // ---------------------------------------------------------------- the bat swarm
+  startSwarm(g) {
+    const p = g.player, pw = g.room.pw, y0 = this.floorY - 40; this.wantSwarm = false; this.struck = 0; this.swarmCd = this.phase === 2 ? 300 : 420;
+    this.state = 'swarm'; this.st = 0; this.plan = null; this.fake = null; this.invuln = true; this.harmless = true; this.vx = 0; this.vy = 0; this.alpha = 0; this.live = false;
+    const x2 = clamp(p.x < pw / 2 ? p.x + 170 : p.x - 170, 60, pw - 60);
+    this.sw = { x0: this.x, y0, x1: 2 * p.x - (this.x + x2) / 2, y1: 2 * (p.y - 24) - y0, x2, y2: y0 };          // (a curve from him, through where you stand, to where he will gather)
+    this.bats = Array.from({ length: 11 }, (_, i) => ({ a: rand(0, 6.28), r: rand(8, 30), w: rand(0.12, 0.24) * (i % 2 ? 1 : -1), x: this.x, y: y0 }));
+    A.sfx('flap'); this.cry(); g.fx.burst(this.x, this.y - 40, 26, [[0.55, 0.05, 0.12], [0.12, 0, 0.06]], { speed: 2.6, s0: 16, up: 0.3 });
+  }
+  endSwarm(landed) {
+    if (!this.bats) return; this.bats = null; this.invuln = false; this.harmless = false; this.alpha = 1;
+    if (!landed) return; const g = this.g; this.x = this.sw.x2; this.faceP(); this.state = 'idle'; this.st = -6;
+    A.sfx('flap'); g.fx.burst(this.x, this.y - 40, 24, [[0.55, 0.05, 0.12], [0.12, 0, 0.06]], { speed: 2.4, s0: 16, up: 0.3 }); g.fx.ring(this.x, this.y - 36, 44, [1, 0.2, 0.3], 16, 0.2);
+  }
+
+  // ---------------------------------------------------------------- the blood pools
+  addPool(x) {
+    const near = this.pools.find(q => Math.abs(q.x - x) < 24); if (near) { near.life = 600; return; }
+    this.pools.push({ x, y: this.floorY, t: 0, life: 600, r: 14, cd: 0 }); if (this.pools.length > 4) this.pools.shift();
+    this.g.fx.burst(x, this.floorY - 3, 10, [[0.7, 0.02, 0.08], [0.3, 0, 0.04]], { speed: 1.6, s0: 9, s1: 2, up: 0.8 }); A.sfx('splash');
+  }
+  nearPool(range) { let best = null; for (const q of this.pools) { const d = Math.abs(q.x - this.x); if (d < range && (!best || d < Math.abs(best.x - this.x))) best = q; } return best; }
+  stepPools(g) {
+    const p = g.player;
+    this.shots = this.shots.filter(pr => { if (!pr.dead) return true; if (g.room.solid(Math.floor(pr.x / 16), Math.floor(pr.y / 16)) && Math.abs(pr.y - this.floorY) < 18) this.addPool(clamp(pr.x, 30, g.room.pw - 30)); return false; });          // (a bolt that struck the floor)
+    for (const q of this.pools) {
+      q.t++; q.life--; if (q.cd > 0) q.cd--;
+      g.fx.glow(q.x, q.y - 2, 15, [0.95, 0.04, 0.1], 0.26 + 0.1 * Math.sin(q.t * 0.08));          // (so it shows in the dark)
+      if (q.t % 9 === 0) g.fx.emit({ x: q.x + rand(-q.r, q.r), y: q.y - 2, vx: 0, vy: -rand(0.15, 0.45), life: 26, s0: 4, s1: 1, c0: [0.9, 0.08, 0.14], c1: [0.35, 0, 0.04], a0: 0.8, a1: 0, kind: 1 });
+      if (!p.dead && !q.cd && p.invT === 0 && p.onGround && Math.abs(p.y - q.y) < 8 && Math.abs(p.x - q.x) < q.r + 3) {          // standing in it
+        q.cd = 30; const take = Math.max(2, Math.round(this.dmg * 0.18)); g.save.hp -= take; g.popup(p.x, p.y - 38, take, '#ff5a64'); g.fx.hurtFlash(0.25); A.sfx('hit'); if (g.save.hp <= 0) { g.save.hp = 0; p.die(); }
+      }
+      if (this.state === 'idle' && this.onGround && this.hp < this.maxHp && q.t % 10 === 0 && Math.abs(this.x - q.x) < q.r + 6) {          // he drinks from it
+        const give = Math.max(2, Math.round(this.maxHp * 0.007)); this.hp = Math.min(this.maxHp, this.hp + give); q.life -= 40; g.popup(this.x, this.y - 78, '+' + give, '#ff9aa4');
+        for (let i = 0; i < 5; i++) g.fx.emit({ x: q.x + rand(-10, 10), y: q.y - 2, vx: (this.x - q.x) * 0.02, vy: -rand(0.8, 2), life: 28, s0: 6, s1: 1, c0: [0.95, 0.1, 0.18], c1: [0.4, 0, 0.05], a0: 0.9, a1: 0, kind: 2 });
+      }
+    }
+    this.pools = this.pools.filter(q => q.life > 0);
+  }
+
   ai(g) {
     const p = g.player, spd = this.spd, d = Math.abs(this.dx()); this.live = false;
+    if (this.onGround) this.floorY = this.y;
+    for (const k of ['biteCd', 'swarmCd', 'struckT']) if (this[k] > 0) this[k]--;
+    if (this.holding && p.dead) this.release(false);
+    this.stepPools(g);
+    if (this.moon) { g.fx.light(this.x, this.y - 40, 150, 0.5, [1, 0.12, 0.14]); if (this.t % 4 === 0) g.fx.emit({ x: g.camera.x + rand(0, 384), y: g.camera.y + rand(-6, 60), vx: rand(-0.12, 0.12), vy: rand(0.2, 0.55), life: rand(80, 140), s0: 4, s1: 1, c0: [0.95, 0.1, 0.14], c1: [0.35, 0, 0.03], a0: 0.8, a1: 0, kind: 1 }); }
+    if (this.wantSwarm && this.state !== 'swarm') { if (this.holding) this.wantSwarm = false; else this.startSwarm(g); }
     if (this.t % 6 === 0 && this.alpha > 0.5) g.fx.emit({ x: this.x + rand(-12, 12), y: this.y - rand(6, 60), vx: rand(-0.2, 0.2), vy: -rand(0.2, 0.6), life: 30, s0: 6, s1: 1, c0: [0.7, 0.05, 0.12], c1: [0.2, 0, 0.05], a0: 0.7, a1: 0, kind: 6 });     // a faint crimson haze
-    g.fx.light(this.x, this.y - 40, 70, 0.4 * this.alpha);
+    if (this.alpha > 0.5) g.fx.light(this.x, this.y - 40, 70, 0.4 * this.alpha);
     switch (this.state) {
-      case 'idle':
-        this.alpha = 1; this.faceP(); if (this.vx * this.dir < 0) this.vx = 0;          // (turning round - you jumped over him - stops him dead: no sliding on backwards)
-        this.vx = approach(this.vx, d > 130 ? this.dir * 1.1 : 0, 0.06);          // (he only ever walks TOWARD you: he used to back away when you came close - facing you, so it looked like walking backwards)
-        this.planNext(this.phase === 2 ? ['lunge', 'bolts', 'mist', 'leap'] : ['lunge', 'bolts', 'mist'], Math.round(80 / spd)); break;
-      case 'lunge': {
-        const T0 = this.tele('lunge'), run = 30, sp = this.phase === 2 ? 6.2 : 5.2;
-        if (this.st < T0) { this.vx = 0; if (this.st === 1) { this.faceP(); this.hitDone = false; } this.tell('lunge', this.st / T0, [{ type: 'lane', x0: this.x, x1: this.x + this.dir * sp * run, y: this.y }]); }
+      case 'idle': {
+        this.alpha = 1; this.faceP();
+        const sip = this.moon && this.hp < this.maxHp ? this.nearPool(200) : null;          // (hurt, with blood on the floor near by: he goes to drink)
+        if (sip && Math.abs(sip.x - this.x) > 6) { this.dir = sip.x > this.x ? 1 : -1; this.vx = approach(this.vx, this.dir * 1.4, 0.12); }
+        else { if (this.vx * this.dir < 0) this.vx = 0; this.vx = approach(this.vx, !sip && d > 130 ? this.dir * 1.1 : 0, sip ? 0.2 : 0.06); }          // (turning round - you jumped over him - stops him dead: no sliding on backwards.  He only ever walks TOWARD you)
+        const close = d < 64 && Math.abs(p.y - this.y) < 30;
+        this.nearT = close ? this.nearT + 1 : Math.max(0, this.nearT - 2);
+        if (this.nearT > (this.phase === 2 ? 34 : 48) && this.biteCd === 0 && this.st > 0 && p.invT === 0) { this.plan = null; this.lastAtk = 'bite'; this.state = 'bite'; this.st = 0; break; }          // (stood at his side too long)
+        const list = this.phase === 2 ? ['lunge', 'bolts', 'mist', 'leap'] : ['lunge', 'bolts', 'mist']; if (close && this.biteCd === 0) list.push('bite', 'bite');
+        this.planNext(list, Math.round(80 / spd)); break; }
+      case 'bite': {
+        const T0 = this.tele('bite'), run = 11, sp = 5.6;
+        if (this.st < T0) { this.vx = 0; if (this.st === 1) { this.faceP(); this.hitDone = false; } this.tell('bite', this.st / T0, [{ type: 'lane', x0: this.x, x1: this.x + this.dir * (sp * run + 18), y: this.y }]); g.fx.glow(this.x + this.dir * 8, this.y - 52, 8, [1, 0.1, 0.15], 0.85); }
+        else if (this.st < T0 + run) {
+          if (this.st === T0) A.sfx('dash'); this.vx = this.dir * sp; this.live = false;
+          if (!p.dead && p.invT === 0 && p.y > this.y - 14 && overlap({ x: this.dir > 0 ? this.x - 4 : this.x - 24, y: this.y - 52, w: 28, h: 46 }, p.hurtbox)) this.grab(g);          // (he reaches for the throat of one who stands: a jump takes you over it, and a dash - with its moment of safety - through it)
+        } else { this.vx = approach(this.vx, 0, 0.8); if (this.st > T0 + run + 36) { this.state = 'idle'; this.st = -10; this.biteCd = Math.max(this.biteCd, 240); } }
+        break; }
+      case 'drink': {
+        this.vx = 0; this.harmless = true;
+        p.x = clamp(this.x + this.dir * 16, 20, g.room.pw - 20); p.y = this.y; p.vx = 0; p.vy = 0; p.dir = -this.dir; p.hurtT = 3; p.invT = 3; p.atk = 0; p.dashT = 0; p.castT = 0; p.jumpBuf = 0;
+        if (Input.pressed.attack) { this.mash++; this.flashT = 4; g.shake(1.5, 5); g.fx.sparks(p.x, p.y - 24, 5, [[1, 1, 1], [1, 0.5, 0.4]], 2.2); A.sfx('hit'); }
+        if (this.st % 3 === 0) g.fx.emit({ x: p.x + rand(-3, 3), y: p.y - 28 + rand(-3, 3), vx: -this.dir * rand(0.5, 1.1), vy: -rand(0.4, 1), life: 18, s0: 5, s1: 1, c0: [0.95, 0.1, 0.18], c1: [0.45, 0, 0.05], a0: 0.95, a1: 0, kind: 2 });          // (his blood goes up to the Count's mouth)
+        if (this.mash >= this.need) this.release(true);
+        else if (this.st % 20 === 12) this.drain(g);
+        if (this.holding && this.st > 150) this.release(false);          // (sated)
+        break; }
+      case 'reel': this.vx = approach(this.vx, 0, 0.12); if (this.st > 56) { this.state = 'idle'; this.st = -4; } break;          // torn from: he staggers, and every blow is yours
+      case 'swarm': {
+        const D = 100, k = Math.min(1, this.st / D), q = k * k * (3 - 2 * k), s = this.sw, a = (1 - q) * (1 - q), b = 2 * (1 - q) * q, c = q * q;
+        const mx = clamp(a * s.x0 + b * s.x1 + c * s.x2, 30, g.room.pw - 30), my = Math.min(this.floorY - 8, a * s.y0 + b * s.y1 + c * s.y2), spread = Math.sin(Math.PI * k);
+        this.x = mx; this.vx = 0;
+        for (const bt of this.bats) {
+          bt.a += bt.w; const rr = 5 + bt.r * (0.25 + spread); bt.x = mx + Math.cos(bt.a) * rr * 1.5; bt.y = Math.min(this.floorY - 5, my + Math.sin(bt.a * 1.3) * rr * 0.8);
+          if (!p.dead && overlap({ x: bt.x - 5, y: bt.y - 4, w: 10, h: 8 }, p.hurtbox)) p.hurt(Math.max(4, Math.round(this.dmg * 0.4)), bt.x);
+          if ((this.t + (bt.r | 0)) % 8 === 0) g.fx.emit({ x: bt.x, y: bt.y, vx: 0, vy: 0, life: 18, s0: 7, s1: 1, c0: [0.7, 0.04, 0.12], c1: [0.2, 0, 0.05], a0: 0.8, a1: 0, kind: 2 });
+        }
+        if (this.st % 24 === 1) A.sfx('flap');
+        if (this.st >= D) this.endSwarm(true);
+        break; }
+      case 'lunge': case 'lunge2': {          // (lunge2: under the blood moon he turns at the end of the dash and comes back)
+        const back = this.state === 'lunge2', T0 = this.tele(this.state), run = 30, sp = this.phase === 2 ? 6.2 : 5.2;
+        if (this.st < T0) { this.vx = approach(this.vx, 0, 1); if (this.st === 1) { this.faceP(); this.hitDone = false; } this.tell('lunge', this.st / T0, [{ type: 'lane', x0: this.x, x1: this.x + this.dir * sp * run, y: this.y }]); }
         else if (this.st < T0 + run) { if (this.st === T0) { A.sfx('dash'); g.fx.ring(this.x, this.cy, 40, [1, 0.2, 0.3], 14, 0.2); } this.vx = this.dir * sp; this.live = true; this.strike(g, 3); g.fx.emit({ x: this.x - this.dir * 10, y: this.y - rand(8, 56), vx: -this.dir * 0.6, vy: rand(-0.2, 0.2), life: 14, s0: 10, s1: 2, c0: [0.9, 0.1, 0.2], c1: [0.3, 0, 0.1], a0: 0.8, a1: 0, kind: 0 }); }
-        else { this.vx = approach(this.vx, 0, 0.5); if (this.st > T0 + run + 26) { this.state = 'idle'; this.st = -10; } }
+        else { this.vx = approach(this.vx, 0, 0.5); if (!back && this.moon && this.st > T0 + run + 6) { this.state = 'lunge2'; this.st = 0; } else if (this.st > T0 + run + 26) { this.state = 'idle'; this.st = -10; } }
         break; }
       case 'bolts': {
         const T0 = this.tele('bolts'); this.vx = 0; this.faceP();
         if (this.st < T0) { this.tell('bolts', this.st / T0, [{ type: 'line', x0: this.x, y0: this.y - 46, x1: p.x, y1: p.y - 20 }]); g.fx.glow(this.x + this.dir * 20, this.y - 40, 8 + this.st * 0.35, [1, 0.1, 0.2], 0.5); }
         else if (this.st === T0 || (this.phase === 2 && this.st === T0 + 18)) {
           A.sfx('cast'); const n = this.st === T0 ? (this.phase === 2 ? 5 : 3) : 3, base = Math.atan2(p.y - 24 - (this.y - 46), p.x - this.x);
-          for (let i = 0; i < n; i++) { const a = base + (i - (n - 1) / 2) * 0.22, sp = 2.4 + (i % 2) * 0.3; g.addProjectile(new Projectile(this.x + this.dir * 24, this.y - 46, Math.cos(a) * sp, Math.sin(a) * sp, 'blood', { dmg: 8, life: 220 })); }
+          for (let i = 0; i < n; i++) { const a = base + (i - (n - 1) / 2) * 0.22, sp = 2.4 + (i % 2) * 0.3, pr = new Projectile(this.x + this.dir * 24, this.y - 46, Math.cos(a) * sp, Math.sin(a) * sp, 'blood', { dmg: 8, life: 220 }); g.addProjectile(pr); if (this.moon) this.shots.push(pr); }
           g.fx.ring(this.x + this.dir * 24, this.y - 46, 26, [1, 0.15, 0.25], 14);
         } else if (this.st > T0 + (this.phase === 2 ? 40 : 26)) { this.state = 'idle'; this.st = -12; }
         break; }
       case 'mist': {
         const T0 = this.tele('mist'), V = 16;                                   // T0: the warning, then V steps as a cloud, then a slash behind you
-        if (this.st === 1) { const side = p.dir > 0 ? -1 : 1; this.tx = clamp(p.x + side * 72, 50, g.room.pw - 50); this.hitDone = false; }
-        if (this.st < T0) { this.vx = 0; this.faceP(); this.tell('mist', this.st / T0, [{ type: 'ring', x: this.tx, y: this.y, r: 34 }]); }
-        else if (this.st < T0 + V) {
+        if (this.st === 1) {
+          const side = p.dir > 0 ? -1 : 1, at = s => clamp(p.x + s * 72, 50, g.room.pw - 50); this.tx = at(side); this.fake = null; this.hitDone = false;
+          if (this.moon) { let other = at(-side); if (Math.random() < 0.5) [this.tx, other] = [other, this.tx]; if (Math.abs(other - this.tx) > 40) this.fake = other; }          // (the feint: either side, and a second ring that is a lie)
+        }
+        if (this.st < T0) {
+          this.vx = 0; this.faceP(); this.tell('mist', this.st / T0, [{ type: 'ring', x: this.tx, y: this.y, r: 34 }, ...(this.fake !== null ? [{ type: 'ring', x: this.fake, y: this.y, r: 34 }] : [])]);
+          if (this.fake !== null && this.st > T0 - 15 && this.st % 2 === 0) g.fx.emit({ x: this.tx + rand(-18, 18), y: this.y - 2, vx: 0, vy: -rand(0.9, 1.8), life: 22, s0: 6, s1: 1, c0: [1, 0.15, 0.2], c1: [0.4, 0, 0.05], a0: 1, a1: 0, kind: 1 });          // (the true one gives itself away at the last)
+        } else if (this.st < T0 + V) {
           if (this.st === T0) { A.sfx('flap'); g.fx.burst(this.x, this.cy, 22, [[0.55, 0.05, 0.12], [0.12, 0, 0.06]], { speed: 2.4, s0: 16, up: 0.3 }); this.invuln = true; this.harmless = true; }
           this.vx = 0; this.alpha = Math.max(0, 1 - (this.st - T0) / 6);
-          if (this.st === T0 + V - 1) { this.x = this.tx; this.dir = p.x >= this.x ? 1 : -1; g.fx.burst(this.x, this.cy, 22, [[0.55, 0.05, 0.12], [0.12, 0, 0.06]], { speed: 2.4, s0: 16, up: 0.3 }); A.sfx('flap'); }
+          if (this.st === T0 + V - 1) { this.x = this.tx; this.fake = null; this.dir = p.x >= this.x ? 1 : -1; g.fx.burst(this.x, this.cy, 22, [[0.55, 0.05, 0.12], [0.12, 0, 0.06]], { speed: 2.4, s0: 16, up: 0.3 }); A.sfx('flap'); }
         } else if (this.st < T0 + V + 18) {
           this.invuln = false; this.harmless = false; this.faceP(); this.alpha = Math.min(1, (this.st - T0 - V) / 6);
           if (this.st >= T0 + V + 8) { this.live = true; this.strike(g, 2); if (this.st === T0 + V + 8) { A.sfx('slash'); g.fx.ring(this.x + this.dir * 28, this.y - 36, 30, [1, 0.2, 0.3], 12, 0.2); } }
@@ -1122,15 +1365,35 @@ export class BossVampire extends Boss {
         break; }
     }
   }
+  drawPool(ctx, q, cx, cy) {          // a slick of blood on the floor: it spreads as it lands and shrinks as it is used up
+    const w = Math.max(3, Math.round(q.r * Math.min(1, q.t / 14, q.life / 90))), x = Math.round(q.x - cx), y = Math.round(q.y - cy);
+    ctx.fillStyle = '#25010a'; ctx.fillRect(x - w, y - 2, w * 2, 3); ctx.fillRect(x - w + 3, y - 3, Math.max(1, w * 2 - 6), 1); ctx.fillRect(x - w + 2, y + 1, Math.max(1, w * 2 - 4), 1);
+    ctx.fillStyle = '#7a0716'; ctx.fillRect(x - w + 2, y - 2, Math.max(1, w * 2 - 4), 2);
+    ctx.fillStyle = '#c81a30'; ctx.fillRect(x - Math.round(w * 0.6), y - 2, Math.max(1, Math.round(w * 0.55)), 1); ctx.fillRect(x + Math.round(w * 0.25), y - 1, Math.max(1, Math.round(w * 0.3)), 1);
+    ctx.fillStyle = '#ff7a86'; ctx.fillRect(x - w + 3 + ((Math.floor(q.t / 11) * 5) % Math.max(1, w * 2 - 6)), y - 2, 1, 1);
+  }
   draw(ctx, cx, cy) {
-    const T = this.tele(this.state === 'bolts' ? 'bolts' : this.state === 'mist' ? 'mist' : this.state === 'leap' ? 'leap' : 'lunge'); let id = 'vampire_idle', f = Math.floor(this.t / 9) % 6;
+    this.moonA += ((this.moon ? 1 : 0) - this.moonA) * 0.04;
+    if (this.moonA > 0.02) { ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = this.moonA; ctx.fillStyle = '#ff5c62'; ctx.fillRect(0, 0, 384, 216); ctx.restore(); }          // (the hall turns red: everything drawn so far, so the hero and the Count stand out of it)
+    for (const q of this.pools) this.drawPool(ctx, q, cx, cy);
+    if (this.bats) { for (const b of this.bats) drawSheet(ctx, 'bat', (Math.floor(this.t / 3) + (b.r | 0)) % 4, b.x - cx, b.y - cy, { dir: Math.cos(b.a) > 0 ? 1 : -1, ay: 0.5 }); return; }
+    const s = this.state, T = this.tele(s); let id = 'vampire_idle', f = Math.floor(this.t / 9) % 6;
     if (this.dying) { if (this.dying < 54) { id = 'vampire_hurt'; f = Math.min(3, Math.floor(this.dying / 14)); } else { id = 'vampire_dead'; f = Math.min(2, Math.floor((this.dying - 54) / 16)); } }
-    else if (this.state === 'lunge') { id = 'vampire_atk'; f = this.st < T * 0.5 ? 0 : this.st < T ? 1 : this.st < T + 14 ? 2 : 3; }
-    else if (this.state === 'bolts') { id = 'vampire_atk'; f = this.st < T * 0.55 ? 0 : this.st < T ? 1 : 2; }
-    else if (this.state === 'mist') { id = this.st < T + 16 ? 'vampire_idle' : 'vampire_atk'; f = this.st < T + 16 ? 0 : this.st < T + 16 + 8 ? 1 : this.st < T + 16 + 14 ? 2 : 3; }
-    else if (this.state === 'leap') { id = 'vampire_jump'; f = this.st < T * 0.6 ? 0 : this.st < T ? 1 : !this.onGround ? (this.vy < -2.5 ? 2 : this.vy < 0 ? 3 : this.vy < 2 ? 4 : 5) : 6; }
+    else if (s === 'lunge' || s === 'lunge2') { id = 'vampire_atk'; f = this.st < T * 0.5 ? 0 : this.st < T ? 1 : this.st < T + 14 ? 2 : 3; }
+    else if (s === 'bite') { if (this.st < T) { id = 'vampire_hurt'; f = 3; } else { id = 'vampire_atk'; f = this.st < T + 11 ? 0 : 1; } }
+    else if (s === 'drink') { id = 'vampire_atk'; f = 0; }
+    else if (s === 'reel') { id = 'vampire_hurt'; f = Math.min(3, Math.floor(this.st / 9)); }
+    else if (s === 'bolts') { id = 'vampire_atk'; f = this.st < T * 0.55 ? 0 : this.st < T ? 1 : 2; }
+    else if (s === 'mist') { id = this.st < T + 16 ? 'vampire_idle' : 'vampire_atk'; f = this.st < T + 16 ? 0 : this.st < T + 16 + 8 ? 1 : this.st < T + 16 + 14 ? 2 : 3; }
+    else if (s === 'leap') { id = 'vampire_jump'; f = this.st < T * 0.6 ? 0 : this.st < T ? 1 : !this.onGround ? (this.vy < -2.5 ? 2 : this.vy < 0 ? 3 : this.vy < 2 ? 4 : 5) : 6; }
     else if (Math.abs(this.vx) > 0.2) { id = 'vampire_run'; f = Math.floor(this.t / 6) % 5; }
     this.spr(ctx, id, f, cx, cy + 1, { dy: 1, flash: this.flashT > 0 });
+  }
+  drawIntent(ctx, cx, cy) {
+    if (!this.holding) return super.drawIntent(ctx, cx, cy);
+    const p = this.g.player, n = this.need, x = Math.round(p.x - cx), y = Math.round(p.y - cy - 78);          // (shown whatever the hints setting: without it there is no knowing how to get free)
+    drawText(ctx, Input.touchOn ? 'TAP THE SWORD!' : 'TAP ATTACK!', x, y - 9, { align: 'center', color: this.t % 16 < 8 ? '#ffffff' : '#ffc890', outline: '#000' });
+    for (let i = 0; i < n; i++) { const bx = x - n * 4 + i * 8; ctx.fillStyle = '#000'; ctx.fillRect(bx - 1, y + 1, 7, 5); ctx.fillStyle = i < this.mash ? '#ffd860' : '#6a1824'; ctx.fillRect(bx, y + 2, 5, 3); }
   }
 }
 
@@ -1175,7 +1438,7 @@ export class BossGolem extends Boss {
         if (this.st < T0) { this.tell(k, this.st / T0, [{ type: 'rect', ...hb }]); if (this.st % 5 === 0) { const v = this.vent(1); this.steam(v.x, v.y, 2, 1.6); } }          // (the boiler blows off steam as the arm draws back)
         else if (this.st === T0 + 1) {
           A.sfx(k === 'punch' ? 'slash' : 'boom'); g.shake(k === 'punch' ? 4 : 6, 14); g.fx.sparks(this.x + this.dir * 56, this.y - (k === 'punch' ? 40 : 14), 12, COLORS.gold, 4, { gy: 0.15 });
-          if (!this.hitDone && overlap(hb, p.hurtbox)) { this.hitDone = true; p.hurt(this.dmg + (k === 'scoop' ? 2 : 0), this.x); }
+          if (!this.hitDone && overlap(hb, p.hurtbox)) { this.hitDone = true; p.hurt(this.dmg + (k === 'scoop' ? 2 : 0), this.x, k === 'scoop' ? { kb: 5.8, lift: 5.4, stun: 48, inv: 96, fling: true } : { kb: 7.4, lift: 3.5, stun: 38, inv: 90, fling: true }); }          // (the fist sends him flat across the loft; the uppercut, high)
           if (k === 'scoop' && this.phase === 2) for (const sd of [-1, 1]) g.addProjectile(new Shockwave(this.x + sd * 36, this.y, sd, { dmg: 8, speed: 2.0, life: 56, big: true }));
         } else if (this.st > T0 + 40) { this.state = 'idle'; this.st = -10; } break; }
       case 'fireball': {
@@ -1192,7 +1455,7 @@ export class BossGolem extends Boss {
         else if (this.st === T0 + 1) {
           A.sfx('boom'); g.shake(9, 30); g.fx.flash([1, 0.85, 0.6], 0.2); g.fx.ring(this.x + this.dir * 56, this.y, 120, [1, 0.8, 0.45], 26, 0.14); g.fx.sparks(this.x + this.dir * 56, this.y - 10, 14, COLORS.gold, 4.4, { gy: 0.15 });
           for (const sd of [-1, 1]) g.fx.burst(this.x + this.dir * 56, this.y - 2, 6, [[0.6, 0.55, 0.5], [0.25, 0.23, 0.25]], { speed: 1.6 * sd, s0: 9, s1: 2, up: 0.5 });
-          if (!this.hitDone && overlap(hb, p.hurtbox)) { this.hitDone = true; p.hurt(this.dmg + 2, this.x); }
+          if (!this.hitDone && overlap(hb, p.hurtbox)) { this.hitDone = true; p.hurt(this.dmg + 2, this.x, { kb: 6.6, lift: 4.5, stun: 44, inv: 94, fling: true }); }
           const n = this.phase === 2 ? 6 : 4, pw = g.room.pw, xs = []; for (let tries = 0; xs.length < n && tries < 80; tries++) { const x = rand(46, pw - 46); if (xs.every(q => Math.abs(q - x) > 70)) xs.push(x); }
           xs.sort(() => Math.random() - 0.5).forEach((x, i) => { let ty = 3; while (ty * 16 < g.room.ph && !g.room.solid(Math.floor(x / 16), ty)) ty++;          // (the floor below that spot)
             g.addProjectile(new RollingGear(x, 38, { delay: 24 + i * 10 + Math.floor(rand(0, 8)), floorY: ty * 16, dmg: 11, life: 330 })); });

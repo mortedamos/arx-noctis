@@ -70,9 +70,9 @@ const SPEC = {
   ot: { kind: 'tower', zone: 8, name: 'The Orloj Tower', areaLabel: 'The Orloj Tower', parent: 'v2', orloj: true, w: [30, 34], h: [40, 46], top: [11, 13], opts: { ...LOOK[8], ambient: 0.36 }, abilities: ['djump'], topItem: { kind: 'astrolabe', id: 'got_astrolabe' },
     mods: [{ t: 'tablet', id: 'tab18', text: 'THE CLOCK STILL KEEPS PRAGUE\'S HOUR. THE APOSTLES STILL WALK IN THEIR WINDOWS, AND THE SUN IS STILL ON ITS DIAL. IT IS THE ONLY SUN LEFT.' }], candles: [3, 3], barrels: [1, 1], mix: { skeleton: [1, 2], ghost: [1, 1], fireskull: [2, 2], bat: [2, 2], sorcerer: [1, 1] } },
   // THE BOILER LOFT: a loft of brass and steam above the Orloj's clock, where the Boiler Golem keeps the fires.  Its door is the one on the tower's top landing; the door on its far side (to the Clockwork Dungeon) is sealed by a sigil until the golem is dead.
-  og: { kind: 'arena', zone: 8, name: 'The Boiler Loft', areaLabel: 'The Orloj Tower', parent: 'ot', loft: true, w: [44, 50], h: 14, boss: 'golem', reward: 'athanor', plats: 2, rise: 3, abilities: ['djump'], decor: 'brazier', candles: [2, 2], jets: 2, jetGap: 12,
+  og: { kind: 'arena', zone: 8, name: 'The Boiler Loft', areaLabel: 'The Orloj Tower', parent: 'ot', loft: true, w: [44, 50], h: 14, boss: 'golem', reward: 'athanor', plats: 0, abilities: ['djump'], decor: 'brazier', candles: [2, 2], jets: 2, jetGap: 12,
     opts: { ...LOOK[8], ambient: 0.32, boss: 'golem', music: 'boss' } },
-  v2: { kind: 'corridor', zone: 6, name: 'Smouldering Lane', tall: 26, w: [90, 104], outdoor: true, opts: LOOK[6],
+  v2: { kind: 'corridor', zone: 6, name: 'Smouldering Lane', crown: { h: 544, id: 'v2_crown' }, tall: 26, w: [90, 104], outdoor: true, opts: LOOK[6],
     mods: [{ t: 'door', to: 'sv', kind: 'wood' }, { t: 'door', to: 'hv4', kind: 'house', tag: 'cooper' }, { t: 'djLedge', kind: 'atkup', id: 'v2_atk' }, { t: 'djLedge', kind: 'hpup', id: 'v2_hp' }, { t: 'tablet', id: 'tab9', near: 'start', text: 'THE BELLS WERE THE FIRST TO FALL SILENT. THE PRIEST BARRED THE CHAPEL DOOR AND PRAYED. IT DID NOT HELP.' }],
     candles: [3, 5], barrels: [1, 2], mix: { zombie: [2, 3], skeleton: [1, 2], hound: [1, 1], bat: [1, 2], fireskull: [1, 1], villager: [1, 2] } },
   v3: { kind: 'tower', zone: 6, name: 'The Bell Tower', bell: true, chase: true, w: [28, 32], h: [34, 38], top: [8, 10], opts: { ...LOOK[6], ambient: 0.4 },
@@ -243,10 +243,10 @@ const SPEC = {
   k3: { kind: 'gears', zone: 8, name: 'The Great Gear', w: [76, 80], opts: LOOK[8], abilities: ['djump', 'dash', 'ember'] },
   kb: { kind: 'arena', zone: 8, name: "The Hierophant's Foundry", w: [44, 50], h: 16, boss: 'colossus', reward: 'spring', plats: 2, rise: 3, seal: 'left', abilities: ['djump'], decor: 'brazier', candles: [2, 2], jets: 3,
     opts: { ...LOOK[8], ambient: 0.32, boss: 'colossus', music: 'boss' } },
-  sk: { kind: 'sanctuary', zone: 8, name: 'Brass Sanctuary', parent: 'k1' },
+  sk: { kind: 'sanctuary', zone: 8, name: 'Brass Sanctuary', parent: 'k1', mapUnder: true },
   // A PUZZLE ROOM (see puzzle.js): three levers, three candelabras, and a chest that stays locked until all three burn.  (The second starts lit, so the THIRD lever lights the rest at once - and it is the only way: pulls of the other two have to be taken back.)  levers 1 and 3 toggle two candelabras each and lever 2 only the middle one (counted 0, 1, 2 from the left)
   kp: { kind: 'interior', zone: 8, name: 'The Winding Room', parent: 'k2', look: 'puzzle', w: [24, 24], theme: 'hall', ambient: 0.4, tint: [0.07, 0.04, 0.0], empty: true, puzzle: { count: 3, rules: [{ flip: [0, 1] }, { flip: [1] }, { flip: [0, 2] }], goal: [0, 1, 2], start: [1], randomLevers: true, foes: ['sorcerer', 'fireskull', 'hound'], chest: { kind: 'seal', id: 'kp_chest' } } },
-  vk: { kind: 'interior', zone: 8, name: "The Engineer's Vault", parent: 'k1', look: 'vault', theme: 'hall', ambient: 0.42, tint: [0.07, 0.04, 0.0], npcs: [0, 0], chest: { kind: 'hpup', id: 'vk_chest' } },
+  vk: { kind: 'interior', zone: 8, name: "The Engineer's Vault", parent: 'k1', mapUnder: true, look: 'vault', theme: 'hall', ambient: 0.42, tint: [0.07, 0.04, 0.0], npcs: [0, 0], chest: { kind: 'hpup', id: 'vk_chest' } },
   // ======== ZONE 10 - THE LIBRARY OF AGES (inside Arx Noctis, off the Crossing Hall behind a locked door: the Lord's archive, where haunted books fly and the Librarian keeps the KEY OF GOLD that opens the Shadow Throne)
   // THE INDEX STAIR: the climb from the Archive Passage up to the Library of Ages
   xl: { kind: 'tower', zone: 10, name: 'The Index Stair', w: [26, 30], h: [44, 46], top: [9, 11], tall: true, abilities: ['djump', 'dash', 'ember'], opts: { ...LOOK[10], ambient: 0.4 }, candles: [2, 3], barrels: [1, 2], mix: { tome: [3, 4], grimoire: [1, 1], ghost: [1, 2], bat: [2, 3] } },
@@ -1402,6 +1402,16 @@ export function waterAndFlame(def) {
   }
 }
 
+// THE CROWN OF THE ORLOJ TOWER (spec.crown: { h: how high up the tower's picture, in px; id }): a short plank on the cornice under the tower's roof, as the tower stands over Smouldering Lane, and on it a chest that
+// holds a TEMPORAL SEAL.  It is twenty-six rows above the door's balcony: only the Ouroboros gets a hero there (jump, double jump, dash, jump, again and again).  Laid after the street is made, with no random
+// numbers, so the street is what it would have been.
+function towerCrown(def, crown) {
+  const tower = def.decos.find(d => d.t === 'orlojtower'); if (!tower) return;
+  const x = Math.floor(tower.x / 16), row = Math.round((tower.y - crown.h) / 16);
+  for (let tx = x - 2; tx <= x + 2; tx++) def.tiles[row * def.w + tx] = TILE.PLAT;
+  def.spawns.push({ type: 'chest', x, y: row, o: { contents: 'seal', id: crown.id, secret: true } });
+}
+
 // ------------------------------------------------------------------------------------------------ THE OPEN DESCENT (the Lower Road): wide, and made of unlike sections - see cavern.js for the rock.  Here go the doors,
 // the pools, the light and the haunts, and the proof: walked down AND back up with the real physics, and no single leap more than MAX_FALL tiles (a shelf is set in the way of one that is; if that will not do,
 // the shape is thrown out and another made).
@@ -2073,6 +2083,7 @@ function layoutMap(rooms) {
   // the rooms off a two-floor room stand on the map where their doors are: over it for a door on the upper floor, under it for one on the floor (or where the room's own mapSide says)
   const slots = ids.flatMap(id => { const P = parent[id]; if (!P || !SPEC[P].deck || !rooms[P]) return []; const d = rooms[P].doors.find(q => q.room === id); return d ? [{ id, of: P, side: SPEC[id].mapSide || (d.gy <= rooms[P].h / 2 + 1 ? 'above' : 'below'), at: (d.x + 0.5) / rooms[P].w }] : []; });
   for (const id of ids) { const P = parent[id]; if (!SPEC[id].underDoor || !rooms[P]) continue; const d = rooms[P].doors.find(q => q.room === id); if (d) slots.push({ id, of: P, side: 'below', at: (d.x + 0.5) / rooms[P].w }); }          // (and a small room marked underDoor, right under its door)
+  for (const id of ids) { const P = parent[id]; if (!SPEC[id].mapUnder || !rooms[P]) continue; const d = rooms[P].doors.find(q => q.room === id); if (d) slots.push({ id, of: P, side: 'below', at: (d.x + 0.5) / rooms[P].w, exact: true }); }          // (mapUnder: under the very cell its door is in - the corridor is moved along the map, if need be, until that cell is free)
   const pos = packMap({ ids, size, zone, chains: CHAINS, anchor, parent, sides: MAP_SIDES, order: MAP_ORDER, above: MAP_ABOVE, early: [...MAP_ABOVE, 'ls'], steps, spurs, slots, cover: [{ id: 'w2', under: 'dv' }], pins: [{ id: 'q0', under: 'br', at: pierAt(rooms.br) }, { id: 'i2', right: 'hp', dy: 2 }, { id: 'xt', right: 'p2' }] });          // (the Weeping Hollow lies right under the Drowned Vault; the Icefall's top stands right of the Hoarfrost Plunge's foot, under the Abyss)
   for (const id of ORDER) if (rooms[id]) rooms[id].map = pos[id] || (SPEC[id].parent && pos[SPEC[id].parent]) || { x: 0, y: 0 };          // (a secret room is not on the map: it takes its parent's place)
 }
@@ -2165,7 +2176,7 @@ function* buildSteps(seed, opts = {}) {
       if (!hand) throw new Error('level generator could not build room ' + id + ' for seed ' + seed + ': ' + (report.errors[id] || []).slice(0, 3).join(' | '));
       def = authoredDef(id); report.attempts[id] = MAX_TRY; report.fallbacks.push(id);
     }
-    def.id = id; if (SPEC[id].hidden) def.hidden = true; if (SPEC[id].areaLabel) def.areaLabel = SPEC[id].areaLabel; if (spec.kind === 'shaft' || spec.kind === 'cavern') mendHeads(def); if (spec.blackIce) freezeOver(def); tidyRoom(def); arrangeCandelabras(def); rooms[id] = def;          // (candelabras are scenery: set them once the room's doors and loot are known)
+    def.id = id; if (SPEC[id].hidden) def.hidden = true; if (SPEC[id].areaLabel) def.areaLabel = SPEC[id].areaLabel; if (spec.kind === 'shaft' || spec.kind === 'cavern') mendHeads(def); if (spec.blackIce) freezeOver(def); tidyRoom(def); arrangeCandelabras(def); if (spec.crown) towerCrown(def, spec.crown); rooms[id] = def;          // (candelabras are scenery: set them once the room's doors and loot are known)
   }
   const linked = new Set();
   for (const k of Object.keys(DOOR_LINK)) {
