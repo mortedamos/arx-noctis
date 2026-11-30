@@ -7,6 +7,7 @@ import { Audio_ as A } from './audio.js';
 import { ENEMY_TYPES } from './enemies.js';
 import { BEAST_TYPES } from './beasts.js';
 import { BOSS_TYPES } from './bosses.js';
+import { VULN, KINDS, css } from './vuln.js';
 import { ZONES } from './rooms.js';
 import { drawSheet } from './assets.js';
 import { ICON } from './procart.js';
@@ -67,6 +68,11 @@ export function noteSeen(g, e) {
 export function noteKill(g, e) { const k = typeKey(e); if (!k || !BEST[k]) return; const b = entry(g.save, k); b.seen = Math.max(b.seen, 1); b.kills++; const z = g.world.rooms[g.room.id].zone; if (!b.zones.includes(z)) b.zones.push(z); }
 export const bestiaryCount = S => ORDER.filter(k => S.bestiary && S.bestiary[k] && S.bestiary[k].seen).length;
 
+const TXT = 0.84;          // the size of the page's small text (1 = the menus'): a little under it, so that the page is not crowded
+
+// the names are stored in capitals; the page writes them as names: "The Mire Mother" (a little word inside one stays small)
+const nameCase = s => s.toLowerCase().split(' ').map((w, i) => i && (w === 'of' || w === 'the' || w === 'and') ? w : w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+
 export class BestiaryScreen {
   constructor(g, onBack) { this.g = g; this.onBack = onBack; this.sel = 0; this.top = 0; this.t = 0; this.models = {}; }
   // the creature itself, made once and never added to the world
@@ -88,12 +94,12 @@ export class BestiaryScreen {
     this.top = clamp(this.sel - Math.floor(rows / 2), 0, Math.max(0, n - rows));
     ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = 'rgba(8,5,14,0.96)'; ctx.fillRect(6, 8, W - 12, H - 16); ctx.strokeStyle = '#3a2f4a'; ctx.strokeRect(6.5, 8.5, W - 13, H - 17);
-    drawText(ctx, 'BESTIARY', W / 2, 14, { align: 'center', color: GOLD, scale: 1.6 }); drawText(ctx, `FOUND ${bestiaryCount(S)}/${n}`, W - 14, 16, { align: 'right', color: DIM });
+    drawText(ctx, 'BESTIARY', W / 2, 14, { align: 'center', color: GOLD, scale: 1.45 }); drawText(ctx, `FOUND ${bestiaryCount(S)}/${n}`, W - 14, 16, { align: 'right', color: DIM, scale: TXT });
     for (let i = 0; i < rows; i++) {                                                                              // the list
       const j = this.top + i; if (j >= n) break; const k = ORDER[j], b = B[k], seen = b && b.seen, y = 44 + i * 12, on = j === this.sel;
-      if (on) { ctx.fillStyle = 'rgba(232,184,74,0.18)'; ctx.fillRect(12, y - 2, 138, 12); drawText(ctx, '>', 14, y, { color: GOLD }); }
-      drawText(ctx, seen ? BEST[k][0] : '???', 24, y, { color: !seen ? '#4a4458' : on ? GOLD : k.startsWith('boss_') ? '#e0a0a0' : PALE });
-      if (b && b.kills) drawText(ctx, String(b.kills), 146, y, { align: 'right', color: DIM });
+      if (on) { ctx.fillStyle = 'rgba(232,184,74,0.18)'; ctx.fillRect(12, y - 2, 138, 12); drawText(ctx, '>', 14, y, { color: GOLD, scale: TXT }); }
+      drawText(ctx, seen ? nameCase(BEST[k][0]) : '???', 23, y, { color: !seen ? '#4a4458' : on ? GOLD : k.startsWith('boss_') ? '#e0a0a0' : PALE, scale: TXT, font: 'mixed' });
+      if (b && b.kills) drawText(ctx, String(b.kills), 148, y, { align: 'right', color: DIM, scale: TXT });
     }
     if (this.top > 0) drawText(ctx, '^', 80, 36, { align: 'center', color: DIM }); if (this.top + rows < n) drawText(ctx, 'v', 80, 44 + rows * 12, { align: 'center', color: DIM });
     // the creature
@@ -108,15 +114,18 @@ export class BestiaryScreen {
       } catch (err) { ctx.restore(); this.models[k] = null; }
     } else if (seen) drawSheet(ctx, 'icons', ICON.indexOf('skull'), X + (W - X - 12) / 2, 64, { ay: 0.5, scale: 3 });
     else drawText(ctx, '?', X + (W - X - 12) / 2, 56, { align: 'center', color: '#4a4458', scale: 3 });
-    if (!seen) { drawText(ctx, 'NOT YET MET', X, 104, { color: '#6a6078', scale: 1.2 }); wrapText('Creatures are written here the first time you see them.', W - X - 14, 1, 'mixed').forEach((ln, i) => drawText(ctx, ln, X, 118 + i * 10, { color: DIM, font: 'mixed' })); }
+    if (!seen) { drawText(ctx, 'NOT YET MET', X, 104, { color: '#6a6078', scale: 1.05 }); wrapText('Creatures are written here the first time you see them.', W - X - 14, TXT, 'mixed').forEach((ln, i) => drawText(ctx, ln, X, 118 + i * 9, { color: DIM, font: 'mixed', scale: TXT })); }
     else {
-      drawText(ctx, BEST[k][0], X, 103, { color: GOLD, scale: 1.2, outline: '#000' });
+      drawText(ctx, BEST[k][0], X, 103, { color: GOLD, scale: 1.08, outline: '#000' });
       let y = 117;                                                                                                // (each block starts where the one above it ends, so a long description can never run over the next line)
-      for (const ln of wrapText(BEST[k][1], W - X - 14, 1, 'mixed')) { drawText(ctx, ln, X, y, { color: PALE, font: 'mixed' }); y += 10; }
-      y += 3; const zones = (b.zones || []).map(z => ZONES[z] && ZONES[z].name).filter(Boolean).join(', ').toUpperCase();
-      if (zones) for (const ln of wrapText('SEEN IN: ' + zones, W - X - 14, 1).slice(0, 3)) { drawText(ctx, ln, X, y, { color: '#b5a47a' }); y += 9; }
-      drawText(ctx, b.kills ? `HP ${(e && e.maxHp) || '?'}    HARM ${(e && e.dmg) || '?'}    DEFEATED ${b.kills}` : 'DEFEAT ONE TO LEARN ITS STRENGTH', X, Math.min(y + 3, H - 30), { color: b.kills ? PALE : '#6a6078' });
+      for (const ln of wrapText(BEST[k][1], W - X - 14, TXT, 'mixed')) { drawText(ctx, ln, X, y, { color: PALE, font: 'mixed', scale: TXT }); y += 9.6; }
+      y += 4; const zones = (b.zones || []).map(z => ZONES[z] && ZONES[z].name).filter(Boolean).join(', ');          // ('mixed' below: these lines keep their own capitals)
+      if (zones) { for (const ln of wrapText('Seen in: ' + zones, W - X - 14, TXT, 'mixed').slice(0, clamp(Math.floor((H - 31 - y) / 8.5), 1, 4))) {          // (as many lines of places as there is room for)
+        drawText(ctx, ln, X, y, { color: '#b5a47a', font: 'mixed', scale: TXT }); y += 8.5; } y += 3; }
+      const cls = boss && BOSS_TYPES[k] && BOSS_TYPES[k].name, weak = cls && S.flags['vuln_' + cls] && VULN[cls];          // (written down once a blow has shown it: vuln.js)
+      if (weak) { for (const ln of wrapText('Vulnerable to: ' + nameCase(KINDS[weak.to[0]].name), W - X - 14, TXT, 'mixed').slice(0, 2)) { drawText(ctx, ln, X, y, { color: css(KINDS[weak.to[0]].rgb), font: 'mixed', scale: TXT }); y += 8.5; } y += 3; }
+      drawText(ctx, b.kills ? `HP ${(e && e.maxHp) || '?'}    HARM ${(e && e.dmg) || '?'}    DEFEATED ${b.kills}` : 'DEFEAT ONE TO LEARN ITS STRENGTH', X, Math.min(y, H - 28), { color: b.kills ? PALE : '#6a6078', scale: TXT });
     }
-    drawText(ctx, 'UP / DOWN CHOOSE     ESC BACK', W / 2, H - 14, { align: 'center', color: DIM });
+    drawText(ctx, 'UP / DOWN CHOOSE     ESC BACK', W / 2, H - 16, { align: 'center', color: DIM, scale: TXT });
   }
 }

@@ -1,6 +1,7 @@
 // Rooms: tile grid, collision queries, tile-art themes (auto-tiled from the Gothicvania tilesets) and parallax backgrounds.
 import { W, H, T, mulberry32, hash1 } from './util.js';
 import { IMG, SHEET, drawSheet } from './assets.js';
+import { drawClouds } from './clouds.js';
 import { LIBRARY_THEME, ICE_THEME, BLACK_ICE_THEME, bookTile, drawIceBlock, drawFloorBlock, drawLibrary, drawIceCave, drawForeground } from './newzones.js';
 export { drawForeground };
 
@@ -496,6 +497,7 @@ function drawVista(g, room, camX, camY, t) {
   const A = vistaArt(), hz = Math.round(104 - camY * 0.4), wrap = (v, n) => ((v % n) + n) % n;
   g.fillStyle = '#0b1020'; g.fillRect(0, 0, W, H);
   layerScaled(g, IMG.moon_sky, 0.5, camX * 0.012 + 40, hz - 150);
+  drawClouds(g, 'storm', camX, hz - 92, t);
   layerScaled(g, A.peaks, 0.45, camX * 0.035, hz - 36);
   const land = g.createLinearGradient(0, hz + 8, 0, H); land.addColorStop(0, '#34405e'); land.addColorStop(0.45, '#233248'); land.addColorStop(1, '#162230'); g.fillStyle = land; g.fillRect(0, hz + 12, W, H - hz - 12);
   // Prague, small on its bank - and still alight, once the Warden's torches have been thrown
@@ -631,6 +633,35 @@ function drawDisco(g, room, camX, camY, t) {
   g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, 0, W, H);
 }
 
+// THE WINDOWS THE MOON SHINES THROUGH that are in view, in screen px, for the shafts of light (shafts.js): the lancets in the chapel's and the throne's wall panels, and the narrow lights of a tower.
+// (The same arithmetic, and the same order of tests, as the drawing below and in drawInterior.)
+export function moonWindows(room, camX, camY) {
+  const th = room.theme, out = [];
+  if (room.disco || room.dark || room.house || ['library', 'ice', 'clockwork', 'parapet', 'cave', 'cistern'].includes(th)) return out;
+  if (room.interior) {
+    if (th === 'village') return out;          // (the light outside those windows is the town burning)
+    const color = (INTERIOR_TINT[th] || INTERIOR_TINT.hall)[3], wx = Math.floor(camX), wy = Math.floor(camY);
+    for (let by = Math.floor((wy - 20) / 128) * 128 + 40; by < wy + H + 20; by += 128) {
+      const wxx = ((Math.floor(hash1(Math.round(by / 128) * 5.1) * 3) * 53 + 70) % 160);
+      for (let bx = Math.floor((wx - 90) / 160) * 160; bx < wx + W + 90; bx += 160) { const x = bx + wxx - wx - 5, y = by - wy + 18; if (x > -80 && x < W && y > -100 && y < H) out.push({ x, y, w: 10, h: 34, len: 96, floor: false, color, a: 0.2 }); }
+    }
+    return out;
+  }
+  if (th !== 'chapel' && th !== 'throne') return out;
+  const P = PANELS[th], GAP = P.gap === undefined ? 6 : P.gap, total = P.rects.reduce((a, r) => a + r[2] + GAP, 0), off = ((-camX * 0.5) % total + total) % total - total, bottom = room.horizon - camY * 0.5 + 4;
+  for (let rep = 0; rep < 4; rep++) {
+    let xx = off + rep * total;
+    for (const r of P.rects) {
+      if (r[0] === 0 && r[2] === 160) {          // (the panel with the window: its glass stands 57 px in and 66 px down)
+        const x = Math.round(xx) + 57, y = Math.round(bottom - r[3]) + 66, fall = room.horizon - camY - y;
+        if (x > -170 && x < W && fall > 30) out.push({ x, y, w: 28, h: 65, len: Math.min(fall, 200), floor: fall <= 200, color: th === 'throne' ? [235, 130, 165] : [135, 165, 255], a: 0.27 });
+      }
+      xx += r[2] + GAP;
+    }
+  }
+  return out;
+}
+
 export function drawBackground(g, room, camX, camY, t) {
   const th = room.theme;
   if (room.disco) { drawDisco(g, room, camX, camY, t); return; }
@@ -648,6 +679,7 @@ export function drawBackground(g, room, camX, camY, t) {
     const hz = room.horizon - camY, grd = g.createLinearGradient(0, 0, 0, H); grd.addColorStop(0, '#2a1f42'); grd.addColorStop(0.6, '#6a5078'); grd.addColorStop(1, '#a8708a'); g.fillStyle = grd; g.fillRect(0, 0, W, H);
     if (burn > 0) { const fg = g.createLinearGradient(0, 0, 0, H); fg.addColorStop(0, '#3a1f3a'); fg.addColorStop(0.6, '#8a4a52'); fg.addColorStop(1, '#c0683a'); g.globalAlpha = burn; g.fillStyle = fg; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
     layerRepeat(g, IMG.town_sky, camX * 0.03, hz - IMG.town_sky.height + 70, 0);
+    drawClouds(g, 'dusk', camX, hz - 178, t, 1 - burn); drawClouds(g, 'burning', camX, hz - 178, t, burn);          // (smoke-dark, and red from underneath, as the town catches)
     layerRepeat(g, IMG.dusk_far, camX * 0.05, hz - IMG.dusk_far.height + 36, 0);                  // Mountain at Dusk (ansimuz, CC0): ranges behind the town
     layerRepeat(g, IMG.dusk_mountains, camX * 0.1, hz - IMG.dusk_mountains.height + 40, 0);
     layerRepeat(g, IMG.town_mid, camX * 0.22, hz - IMG.town_mid.height + 18, 0);
@@ -671,6 +703,7 @@ export function drawBackground(g, room, camX, camY, t) {
     if (room.bg === 'dusk') {        // Mountain at Dusk (ansimuz, CC0): five parallax layers behind the headstones
       const hz = room.horizon - camY, grd = g.createLinearGradient(0, 0, 0, hz); grd.addColorStop(0, '#2a1a3a'); grd.addColorStop(1, '#8a5a82'); g.fillStyle = grd; g.fillRect(0, 0, W, H);
       layerRepeat(g, IMG.dusk_sky, camX * 0.02, hz - IMG.dusk_sky.height + 24, 0);
+      drawClouds(g, 'dusk', camX, hz - 180, t);
       layerRepeat(g, IMG.dusk_far, camX * 0.06, hz - IMG.dusk_far.height + 24, 0);
       layerRepeat(g, IMG.dusk_mountains, camX * 0.14, hz - IMG.dusk_mountains.height + 24, 0);
       layerRepeat(g, IMG.dusk_trees, camX * 0.3, hz - IMG.dusk_trees.height + 28, 0);
@@ -679,6 +712,7 @@ export function drawBackground(g, room, camX, camY, t) {
     // the moonlit graveyard (Anokolisa 'Final', 32px art drawn at half size so the 768px sky exactly fills the 384px screen): moon and clouds, a mausoleum + chapel with lit windows, ivy and headstones nearer
     const hz = room.horizon - camY; g.fillStyle = '#0b1020'; g.fillRect(0, 0, W, H);
     layerScaled(g, IMG.moon_sky, 0.5, camX * 0.02, hz - 208 - 8);
+    drawClouds(g, 'moon', camX, hz - 186, t);
     layerScaled(g, IMG.moon_tombs, 0.5, camX * 0.12, hz - 208 + 44);
     layerScaled(g, [IMG.moon_foliage1, IMG.moon_foliage2, IMG.moon_foliage1, IMG.moon_foliage1, IMG.moon_foliage2], 0.5, camX * 0.3, hz - 208 + 62);
     return;

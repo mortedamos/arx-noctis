@@ -1,6 +1,8 @@
 // Static scenery drawn with the room (tombstones, torches, banners, doors ...) + the list of flames to light them.
 import { KEYS } from './itemdata.js';
 import { drawFrozenFall } from './frozenfall.js';
+import { sigilArt } from './sigil.js';
+import { drawHanging, isBanner } from './banner.js';
 import { IMG, SHEET, drawSheet } from './assets.js';
 import { extra, TILE } from './world.js';
 import { T } from './util.js';
@@ -135,7 +137,7 @@ export function drawDeco(g, d, cx, cy, t, room) {
       g.fillStyle = '#a07c32'; g.beginPath(); g.arc(bx, by, d.bob || 9, 0, Math.PI * 2); g.fill(); g.fillStyle = '#5d4519'; g.beginPath(); g.arc(bx + 1.5, by + 1.5, (d.bob || 9) * 0.62, 0, Math.PI * 2); g.fill(); g.fillStyle = 'rgba(255,235,170,0.5)'; g.beginPath(); g.arc(bx - 2.5, by - 2.5, (d.bob || 9) * 0.25, 0, Math.PI * 2); g.fill();
       g.restore(); break; }
     case 'img': { const im = IMG[d.img], sc = d.scale || 1, w = Math.round(im.width * sc), h = Math.round(im.height * sc); g.drawImage(im, Math.round(x - w / 2), y - h + (d.sink === undefined ? (SINK[d.img] || 0) : d.sink), w, h); break; }
-    case 'hang': { const im = IMG[d.img], sc = d.scale || 1, w = Math.round(im.width * sc), h = Math.round(im.height * sc); g.drawImage(im, Math.round(x - w / 2), y, w, h); break; }       // hangs from the top edge (banners, a caged skeleton)
+    case 'hang': { if (isBanner(d)) { drawHanging(g, d, x, y, t); break; } const im = IMG[d.img], sc = d.scale || 1, w = Math.round(im.width * sc), h = Math.round(im.height * sc); g.drawImage(im, Math.round(x - w / 2), y, w, h); break; }       // hangs from the top edge (a caged skeleton; banners move: banner.js)
     case 'voidpit': {          // a pit with no bottom (the Pit of Despair): the scenery fades into black below the banks, behind the planks and the hero.  x = its middle, y = the floor's row, w = its width, in pixels
       const w = d.w, top = y - 6, h = (room && room.ph ? room.ph - d.y : 128) + 40, gr = g.createLinearGradient(0, top, 0, top + Math.min(h, 90)); gr.addColorStop(0, 'rgba(2,0,6,0)'); gr.addColorStop(0.35, 'rgba(2,0,6,0.8)'); gr.addColorStop(1, 'rgba(1,0,3,1)');
       g.fillStyle = gr; g.fillRect(Math.round(x - w / 2), top, w, Math.min(h, 90)); g.fillStyle = 'rgb(1,0,3)'; if (h > 90) g.fillRect(Math.round(x - w / 2), top + 90, w, h - 90); break; }
@@ -263,12 +265,7 @@ export function drawDeco(g, d, cx, cy, t, room) {
       break; }
     case 'cut': {          // a piece cut out of a picture (img; sx, sy, sw, sh): standing on y, or hanging from it
       const im = IMG[d.img]; if (im && im.width) g.drawImage(im, d.sx, d.sy, d.sw, d.sh, Math.round(x - d.sw / 2), Math.round(d.hang ? y : y - d.sh), d.sw, d.sh); break; }
-    case 'banner': {
-      const len = (d.len || 5) * T, w = 20, sway = Math.sin(t * 0.03 + d.x * 0.05) * 2, top = y - 0; g.fillStyle = d.color || '#7a1e2a';
-      g.fillRect(x - w / 2, top, w, len - 6); g.beginPath(); g.moveTo(x - w / 2, top + len - 6); g.lineTo(x + w / 2, top + len - 6); g.lineTo(x + w / 2 + sway, top + len + 2); g.lineTo(x + sway * 0.5, top + len - 4); g.lineTo(x - w / 2 + sway, top + len + 2); g.closePath(); g.fill();
-      g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(x + 2, top, w / 2 - 2, len - 6);
-      g.fillStyle = '#c9a14a'; g.fillRect(x - w / 2 - 1, top, w + 2, 3); g.fillRect(x - 1, top + 12, 2, 10); g.fillRect(x - 4, top + 15, 8, 2); g.fillRect(x - 3, top + 24, 6, 1); break;
-    }
+    case 'banner': drawHanging(g, d, x, y, t); break;          // (the castle's banners, with the sign of Arx Noctis: banner.js)
     case 'door': {
       if (d.hid && !(room && room.flags && room.flags[d.hid])) break;          // (a hidden door: not there until its flag is set)
       const sprite = d.kind === 'crypt' ? IMG.dg_arch : IMG.dg_door; if (sprite) { const w = Math.round(sprite.width * 0.5), h = Math.round(sprite.height * 0.5); g.drawImage(sprite, Math.round(x - w / 2), y - h, w, h); break; }
@@ -276,7 +273,7 @@ export function drawDeco(g, d, cx, cy, t, room) {
       g.fillStyle = '#0a0612'; g.fillRect(x - w / 2, y - h, w, h); g.beginPath(); g.arc(x, y - h, w / 2, Math.PI, 0); g.fill();
       g.strokeStyle = wood ? '#5d5470' : '#6a6458'; g.lineWidth = 3; g.beginPath(); g.moveTo(x - w / 2 - 1, y); g.lineTo(x - w / 2 - 1, y - h); g.arc(x, y - h, w / 2 + 1, Math.PI, 0); g.lineTo(x + w / 2 + 1, y); g.stroke();
       if (wood) { g.fillStyle = '#4a2f18'; g.fillRect(x - w / 2 + 2, y - h + 4, w - 4, h - 4); g.fillStyle = '#6a4424'; for (let i = 0; i < 4; i++) g.fillRect(x - w / 2 + 3 + i * 7, y - h + 5, 1, h - 6); g.fillStyle = '#d9a93a'; g.fillRect(x + 6, y - 22, 3, 3); }
-      else { g.fillStyle = '#1a1424'; g.fillRect(x - w / 2 + 3, y - h + 3, w - 6, h - 3); g.fillStyle = '#6a6458'; g.fillRect(x - 5, y - h + 8, 10, 2); g.fillRect(x - 1, y - h + 4, 2, 10); }
+      else { g.fillStyle = '#1a1424'; g.fillRect(x - w / 2 + 3, y - h + 3, w - 6, h - 3); g.drawImage(sigilArt(), Math.round(x) - 10, y - h - 4); }
       break;
     }
     case 'grave': {          // HER grave: a mound of earth, a worn headstone, a few white flowers, and a candle burning with a blue flame - the one arcane light on the hill, where the ghost shows

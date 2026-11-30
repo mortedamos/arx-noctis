@@ -1,7 +1,8 @@
 // Post-processing for the whole picture.  The sprite canvas is uploaded as a texture every frame, the effects scene (fire, light, darkness, fog, particles) is drawn over it into a render target, and
 // that finished image goes through three passes before it reaches the screen:
 //   * BLOOM: whatever is bright (flames, magic, lightning, lit windows) is blurred and added back, so fire and spells glow instead of just being orange;
-//   * CHROMATIC FLASH: the red, green and blue pull apart for a moment when the hero is hurt or the sky flashes.
+//   * CHROMATIC FLASH: the red, green and blue pull apart for a moment when the hero is hurt or the sky flashes;
+//   * SHOCKWAVE: a heavy blow bends the picture in a ring that races outward from where it landed (fx.ripple).
 // It is skipped (the plain two-canvas picture is used) when the GLOW option is off.
 import * as THREE from 'three';
 
@@ -12,9 +13,14 @@ const BLUR = `precision highp float; varying vec2 vUv; uniform sampler2D uTex; u
 void main(){ vec3 s=texture2D(uTex,vUv).rgb*0.2270; s+=(texture2D(uTex,vUv+uDir*1.3846).rgb+texture2D(uTex,vUv-uDir*1.3846).rgb)*0.3162; s+=(texture2D(uTex,vUv+uDir*3.2308).rgb+texture2D(uTex,vUv-uDir*3.2308).rgb)*0.0703; gl_FragColor=vec4(s,1.0); }`;
 const FINAL = `precision highp float; varying vec2 vUv; uniform sampler2D uTex; uniform sampler2D uBloom; uniform float uTime; uniform float uAb; uniform float uBloomK; uniform float uAspect;
 uniform sampler2D uRefl; uniform vec2 uReflSize; uniform vec2 uCam; uniform float uReflOn;
+uniform vec4 uRip[4];          // a shockwave: x, y (screen px, y downward), radius (px), strength (px)
 float h21(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 void main(){
-  vec2 uv=vUv; vec2 dir=(vUv-0.5)*uAb;
+  vec2 uv=vUv; float crest=0.0;
+  for(int i=0;i<4;i++){ vec4 q=uRip[i]; if(q.w<=0.0) continue;
+    vec2 away=vec2(vUv.x*384.0,(1.0-vUv.y)*216.0)-q.xy; float d=length(away), off=(d-q.z)/18.0; if(abs(off)>=1.0 || d<0.5) continue;
+    float k=1.0-abs(off), push=sin(off*3.14159)*k*q.w; vec2 n=away/d; uv-=vec2(n.x*push/384.0, -n.y*push/216.0); crest+=k*k*q.w*0.011; }
+  vec2 dir=(vUv-0.5)*uAb;
   vec3 c=vec3(texture2D(uTex,uv+dir).r,texture2D(uTex,uv).g,texture2D(uTex,uv-dir).b);
   if(uReflOn>0.5){                       // ICE: a glassy surface mirrors what stands above it, and glints
     vec2 sp=vec2(vUv.x*384.0,(1.0-vUv.y)*216.0), wp=sp+uCam, tc=floor(wp/16.0), tuv=(tc+0.5)/uReflSize;
@@ -34,7 +40,7 @@ void main(){
       }
     }
   }
-  c+=texture2D(uBloom,vUv).rgb*uBloomK;
+  c+=texture2D(uBloom,uv).rgb*uBloomK + vec3(crest);
   gl_FragColor=vec4(c,1.0);
 }`;
 
@@ -49,7 +55,7 @@ export class Post {
     this.pBase = pass(BASE, { uTex: { value: this.tex } });
     this.pBright = pass(BRIGHT, { uTex: { value: this.rtA.texture } });
     this.pBlur = pass(BLUR, { uTex: { value: null }, uDir: { value: new THREE.Vector2() } });
-    this.pFinal = pass(FINAL, { uTex: { value: this.rtA.texture }, uBloom: { value: this.rtB.texture }, uTime: { value: 0 }, uAb: { value: 0 }, uBloomK: { value: 0.6 }, uAspect: { value: this.aspect }, uRefl: { value: new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat, THREE.UnsignedByteType) }, uReflSize: { value: new THREE.Vector2(1, 1) }, uCam: { value: new THREE.Vector2() }, uReflOn: { value: 0 } });
+    this.pFinal = pass(FINAL, { uTex: { value: this.rtA.texture }, uBloom: { value: this.rtB.texture }, uTime: { value: 0 }, uAb: { value: 0 }, uBloomK: { value: 0.6 }, uAspect: { value: this.aspect }, uRip: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] }, uRefl: { value: new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat, THREE.UnsignedByteType) }, uReflSize: { value: new THREE.Vector2(1, 1) }, uCam: { value: new THREE.Vector2() }, uReflOn: { value: 0 } });
     this.ab = 0; this.reflTex = null;
   }
   // which tiles are glassy (call whenever the room is loaded or a tile changes): R = how well it mirrors (a floor of ice with open air above it), G = how much it glints (ice itself)
@@ -81,6 +87,11 @@ export class Post {
       this.pBlur.u.uTex.value = this.rtC.texture; this.pBlur.u.uDir.value.set(0, hy * (1 + i)); r.setRenderTarget(this.rtB); r.clear(); r.render(this.pBlur.s, this.cam);
     }
     const camX = fx.camX, camY = fx.camY; U.uTime.value = fx.time; U.uCam.value.set(camX, camY);
+    for (let i = 0; i < 4; i++) {          // the shockwaves: each races out, quickly at first, and dies away
+      const v = fx.ripples[i], q = U.uRip.value[i]; if (!v) { q.set(0, 0, 0, 0); continue; }
+      const t = Math.min(1, v.life / v.max), e = 1 - (1 - t) * (1 - t);
+      q.set(v.x - camX, v.y - camY, 10 + 170 * v.power * e, 6.5 * Math.min(1.4, v.power) * Math.pow(1 - t, 1.3));
+    }
     const want = 0.0009 + Math.max(0, fx.hurt) * 0.014 + Math.max(0, fx.flashA) * 0.007; this.ab += (want - this.ab) * 0.5; U.uAb.value = this.ab < 0.0012 ? 0 : this.ab;          // (tiny offsets are rounded away so the pixel art stays crisp)
     U.uBloomK.value = fx.bloomK === undefined ? 0.55 : fx.bloomK;
     r.setRenderTarget(null); r.clear(); r.render(this.pFinal.s, this.cam);

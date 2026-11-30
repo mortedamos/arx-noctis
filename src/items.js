@@ -43,7 +43,7 @@ class Dagger extends Thrown {
   update(g) {
     const r = this.step(g);
     if (r === 'wall' || r === 'floor') { g.fx.sparks(this.x + this.dir * 4, this.y, 4, [[1, 1, 1], [0.7, 0.75, 0.9]], 1.6); A.sfx('block'); this.dead = true; return; }
-    for (const e of this.touching(g)) { if (this.strike(g, e, this.dmg, '#dfe6f5')) { g.fx.sparks(this.x, this.y, 4, [[1, 1, 1], [1, 0.9, 0.5]], 2); this.dead = true; return; } }
+    for (const e of this.touching(g)) { if (this.strike(g, e, this.dmg, '#dfe6f5', { dagger: true })) { g.fx.sparks(this.x, this.y, 4, [[1, 1, 1], [1, 0.9, 0.5]], 2); this.dead = true; return; } }
     for (const o of g.props) if (o.hit && !o.dead && o.box && this.x > o.box.x && this.x < o.box.x + o.box.w && this.y > o.box.y && this.y < o.box.y + o.box.h) { o.hit(g, this.dmg, this.dir); this.dead = true; return; }
   }
   draw(ctx, cx, cy) { const x = this.x - cx, y = this.y - cy, d = this.dir; ctx.fillStyle = '#dfe6f5'; ctx.fillRect(Math.round(x - 4 * d - (d < 0 ? 4 : 0)), Math.round(y - 1), 8, 2); ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(x + (d > 0 ? 1 : -4)), Math.round(y - 1), 3, 1); ctx.fillStyle = '#8a5a2a'; ctx.fillRect(Math.round(x - (d > 0 ? 6 : -3)), Math.round(y - 1), 3, 2); }
@@ -72,7 +72,7 @@ class MagicArrow extends Thrown {
     g.fx.glow(this.x, this.y, 8, [0.9, 0.95, 1], 0.5); g.fx.light(this.x, this.y, 30, 0.4, [0.85, 0.92, 1]);
     if (r === 'wall' || r === 'floor') { g.fx.sparks(this.x + ca * 4, this.y + sa * 4, 6, [[1, 1, 1], [0.7, 0.85, 1]], 2); A.sfx('block'); this.dead = true; return; }
     for (const q of g.projectiles) if (q.destructible && !q.dead && Math.abs(q.x - this.x) < 9 && Math.abs(q.y - this.y) < 9) { q.explode(g); g.fx.sparks(this.x, this.y, 8, [[1, 1, 1], [0.7, 0.85, 1]], 2.4); this.dead = true; return; }          // it shoots down a wisp
-    for (const e of this.touching(g)) if (this.strike(g, e, this.dmg, '#e8f0ff')) { g.fx.sparks(this.x, this.y, 8, [[1, 1, 1], [0.7, 0.85, 1]], 2.6); g.fx.ring(this.x, this.y, 12, [0.9, 0.95, 1], 12, 0.25); this.dead = true; return; }
+    for (const e of this.touching(g)) if (this.strike(g, e, this.dmg, '#e8f0ff', { arrow: true })) { g.fx.sparks(this.x, this.y, 8, [[1, 1, 1], [0.7, 0.85, 1]], 2.6); g.fx.ring(this.x, this.y, 12, [0.9, 0.95, 1], 12, 0.25); this.dead = true; return; }
     for (const o of g.props) if (o.hit && !o.dead && o.box && this.x > o.box.x && this.x < o.box.x + o.box.w && this.y > o.box.y && this.y < o.box.y + o.box.h) { o.hit(g, this.dmg, this.dir); this.dead = true; return; }
   }
   draw(ctx, cx, cy) {
@@ -128,7 +128,7 @@ class SaltBed {
       if (e.dead || e.invuln) continue;
       const last = this.seen.get(e) ?? -99; if (this.t - last < 24) continue;
       const at = this.patches.find(q => standsIn(q, e.x, e.y, e.w)); if (!at) continue; this.seen.set(e, this.t);
-      e.hurt(saltDmg(this.dmg, e), 0, { id: hitId(), color: '#f4f1e6', noKb: true }); saltBites(g, this.cloud, at, e.x);
+      e.hurt(saltDmg(this.dmg, e), 0, { id: hitId(), color: '#f4f1e6', noKb: true, salt: true }); saltBites(g, this.cloud, at, e.x);
     }
   }
   draw() {}
@@ -144,7 +144,7 @@ class SaltThrow extends Thrown {
     if (r === 'wall') return this.burst(g, { wall: true });          // it strikes the wall and showers down its foot
     for (const e of this.touching(g)) {
       const y = floorUnder(g, e.x, e.y - 4);
-      if (y === null || e.y < y - 6) this.strike(g, e, saltDmg(this.dmg, e), '#f4f1e6', { noKb: true });          // (a foe in the air is hit by the handful itself; one on the ground will be standing in it)
+      if (y === null || e.y < y - 6) this.strike(g, e, saltDmg(this.dmg, e), '#f4f1e6', { noKb: true, salt: true });          // (a foe in the air is hit by the handful itself; one on the ground will be standing in it)
       return this.burst(g, {});
     }
   }

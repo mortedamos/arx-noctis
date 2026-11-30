@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { W, H, rand, clamp, noise1, TAU } from './util.js';
 import { Cloak } from './cloak.js';
+import { Shafts } from './shafts.js';
 import { Post } from './post.js';
 import { Slashes } from './slash.js';
 import { FlameBlades } from './flameblade.js';
@@ -385,9 +386,11 @@ export class FX {
     this.waterMesh = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.ShaderMaterial({ vertexShader: QVERT, fragmentShader: WATERFRAG, uniforms: this.waterU, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, ...NORMAL_PM }));
     this.waterMesh.renderOrder = -3; this.waterMesh.frustumCulled = false; this.waterMesh.visible = false; this.scene.add(this.waterMesh);
     this.gusts = [];                              // bursts of moving air (see gust())
+    this.ripples = [];                            // shockwaves bending the picture (see ripple(); drawn by post.js)
     this.wisps = new Wisps(this);                  // will-o'-the-wisps (see Wisps)
     this.focus = null;                              // the hero's position {x, y}: wisps will not let it come near
     this.cloak = new Cloak(this.scene);          // the hero's white cloak (see cloak.js)
+    this.shafts = new Shafts(this.scene);        // moonlight through the tall windows (see shafts.js)
     this.slashes = new Slashes(this.scene);      // the sword swipes (see slash.js)
     this.blades = new FlameBlades(this.scene);   // flaming blades (see flameblade.js)
     this.salt = new SaltGrains(this.scene);      // thrown salt and the beds it lies in (see salt.js)
@@ -409,7 +412,7 @@ export class FX {
   // wipe everything (used when changing rooms)
   reset() {
     this.water = []; this.waterU.uN.value = 0; this.waterMesh.visible = false;
-    this.slashes.reset(); this.salt.reset(); this.blades.reset();
+    this.slashes.reset(); this.salt.reset(); this.blades.reset(); this.shafts.reset(); this.ripples.length = 0;
     this.add.n = 0; this.alpha.n = 0; this.gusts.length = 0; this.wisps.set(0); this.lights.length = 0; this.pendingThunder.length = 0; this.flashA = 0; this.hurt = 0;
     for (const q of this.quads) { q.m.visible = false; this.quadPool.push(q.m); } this.quads.length = 0;
     for (const b of this.bolts) { for (const m of b.parts) { this.scene.remove(m); m.material.dispose(); } for (const g of b.geos) g.dispose(); } this.bolts.length = 0;
@@ -429,6 +432,8 @@ export class FX {
   setFlows(vs) { for (let i = 0; i < this.water.length && i < vs.length; i++) this.water[i].v = vs[i]; }
   setCamera(x, y) { this.camX = x; this.camY = y; this.cam.position.x = x + this.shakeX; this.cam.position.y = y + this.shakeY; this.darkMesh.position.set(x + W / 2 + this.shakeX, y + H / 2 + this.shakeY, -1); this.fogMesh.position.set(x + W / 2 + this.shakeX, y + H / 2 + this.shakeY, -1); this.waterMesh.position.set(x + W / 2 + this.shakeX, y + H / 2 + this.shakeY, -1); this.rainMesh.position.set(x + W / 2 + this.shakeX, y + H / 2 + this.shakeY, 1); this.flashMesh.position.set(x + W / 2, y + H / 2, 0); }
   setShake(sx, sy) { this.shakeX = sx; this.shakeY = sy; }
+  // the windows in view, in screen px (world.js: moonWindows); call after setCamera
+  setShafts(wins) { this.shafts.set(wins.map(v => ({ ...v, x: v.x + this.camX, y: v.y + this.camY })), this.time); }
 
   // ------------------------------------------------------------ quads
   makeQuad() {
@@ -461,6 +466,8 @@ export class FX {
       this.emit({ x: x + rand(-2, 2), y: y + rand(-2, 2), vx: Math.cos(a) * v, vy: Math.sin(a) * v - (o.up || 0), gy: o.gy || 0, drag: o.drag || 0.93, life: rand(o.l0 || 18, o.l1 || 38), s0: o.s0 || 14, s1: o.s1 || 2, c0: color[0], c1: color[1], a0: o.a0 || 0.9, a1: 0, kind: o.kind === undefined ? 0 : o.kind, rot: rand(TAU), vrot: rand(-0.1, 0.1) }); }
   }
   ring(x, y, r1, color = [1, 1, 1], life = 24, thick = 0.18, r0 = 4) { return this.quad({ kind: 'ring', x, y, w: r0 * 2, w1: r1 * 2, life, color, p: [thick], a0: 0.9, a1: 0 }); }
+  // a shockwave from a heavy blow at x, y (world px); power about 0.6 (a hard landing) .. 1.7 (a giant falls)
+  ripple(x, y, power = 1) { this.ripples.push({ x, y, power, life: 0, max: 26 + 14 * power }); if (this.ripples.length > 4) this.ripples.shift(); }
   flash(color = [1, 1, 1], a = 0.6) { this.flashCol = color; this.flashA = Math.max(this.flashA, a); }
   hurtFlash(a = 1) { this.hurt = Math.max(this.hurt, a); }
 
@@ -624,6 +631,7 @@ export class FX {
     this.time += dt / 60;
     for (const o of this.water) o.ph += (o.type > 1.5 ? Math.abs(o.v) : o.v) * dt / 60;          // (each stream's pattern flows on at its own speed: see the water shader)
     this.add.update(dt); this.alpha.update(dt); this.slashes.update(dt); this.salt.update(dt);
+    for (let i = this.ripples.length - 1; i >= 0; i--) { const v = this.ripples[i]; v.life += dt; if (v.life >= v.max) this.ripples.splice(i, 1); }
     for (let i = this.gusts.length - 1; i >= 0; i--) {
       const g = this.gusts[i]; g.life += dt; if (g.life > g.max) { this.gusts.splice(i, 1); continue; }
       g.x += g.vx * 0.35 * dt; g.y += g.vy * 0.35 * dt; g.k = g.s * Math.pow(1 - g.life / g.max, 1.5); this.add.push(g); this.alpha.push(g);

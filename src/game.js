@@ -7,7 +7,7 @@ import { loadFonts, drawText, textWidth } from './font.js';
 import { Audio_ as A } from './audio.js';
 import { ZONES, KEEP } from './rooms.js';
 import { buildWorld, buildWorldAsync, adoptWorld, worldReady, randomSeed, GEN_VERSION, PATCH, arrivalBesideStone } from './levelgen.js';
-import { Room, TILE, drawBackground, discoBeams, drawForeground, drawGateTile } from './world.js';
+import { Room, TILE, drawBackground, discoBeams, drawForeground, drawGateTile, moonWindows } from './world.js';
 import { Player, SPELLS } from './player.js';
 import { ENEMY_TYPES } from './enemies.js';
 import { BEAST_TYPES } from './beasts.js';
@@ -26,6 +26,8 @@ import { Projectile, Shockwave, FirePatch } from './projectiles.js';
 import { Skull, SKULL_COUNT, Bell, LitCandle, Statue, Barrel, Altar, Waystone, Tablet, Chest, Lever, Upgrade, Relic, Pickup, chestGift, ABILITIES, UPGRADES, SecretCase } from './props.js';
 import { PuzzleLever, puzzlePiece, puzzleDress } from './puzzleprops.js';
 import { drawDeco, isBack, roomFlames, drawFlames2D, drawFireWall, decoCoversHazard, platesOver, sigilOf, drawSigilCard } from './decor.js';
+import { isBanner, bannerHem, stirBanner } from './banner.js';
+import { VULN, STAGGER_T, drawStagger } from './vuln.js';
 import { frozenArt } from './frozenfall.js';
 import { guideLines } from './guide.js';
 import { drawIce } from './enchant.js';
@@ -137,6 +139,19 @@ export class Game {
   popup(x, y, text, color = '#fff') { this.popups.push({ x, y, text, color, life: 55 }); }
   banner(title, sub = '', dur = 190, o = {}) { this.bannerObj = { title, sub, t: 0, dur, ...o }; }
   shake(a, frames) { this.shakeA = Math.max(this.shakeA, a); this.shakeT = Math.max(this.shakeT, frames); }
+  // a boss; one that is staggered sags toward its feet and the colour goes out of it
+  drawBossBody(ctx, e, cx, cy) {
+    if (!(e.stagger > 0) || e.dying) { e.draw(ctx, cx, cy); return; }
+    const x = e.x - cx, y = e.y - cy, sag = Math.min(1, (STAGGER_T - e.stagger) / 12, e.stagger / 12);
+    ctx.save(); ctx.translate(x, y); ctx.scale(1 + 0.05 * sag, 1 - 0.09 * sag); ctx.translate(-x, -y);
+    if ('filter' in ctx) ctx.filter = 'grayscale(' + (0.8 * sag).toFixed(2) + ') brightness(' + (1 - 0.15 * sag).toFixed(2) + ')';          // (a browser without canvas filters only sees the sag)
+    e.draw(ctx, cx, cy); ctx.restore();
+  }
+  // a heavy blow at x, y: the picture bends in a ring about it (post.js), and the banners near it swing
+  blow(x, y, power = 1) {
+    this.fx.ripple(x, y, power);
+    for (const d of this.hangings || []) { const dx = d.x - x, far = Math.abs(dx); if (far < 260 * power) stirBanner(d, (dx < 0 ? -1 : 1) * Math.min(1, power * (1.15 - far / (260 * power))), this.frame); }
+  }
   addProjectile(p) { const b = this.boss; if (b && b.active && b.dmgK && p.owner === 'enemy' && !p.kScaled && typeof p.dmg === 'number') { p.dmg = Math.max(1, Math.round(p.dmg * b.dmgK)); p.kScaled = true; } this.projectiles.push(p); return p; }          // (a boss's shots hurt as much more as the boss does)
   after(frames, fn) { this.delayed.push({ t: frames, fn }); }
   // the name of the area a door or an open edge leads to: the zone's name when it is another zone (THE GREAT HALL), else the room's own (WEAVER'S COTTAGE)
@@ -315,6 +330,7 @@ export class Game {
     if (id === 'ib' && S.flags.boss_ib) { for (let i = 0; i < tiles.length; i++) if (tiles[i] === TILE.PLAT) tiles[i] = 0; for (let ty = def.h - 2; ty < def.h; ty++) for (let tx = 5; tx <= def.w - 6; tx++) tiles[ty * def.w + tx] = 0; }          // (the Rimewyrm's floor stays shattered: a way down into the Frozen Well - and so do its platforms: see stepWell)
     const prevZone = this.zone; this.room = new Room({ ...def, tiles, ...(def.currents ? { currents: def.currents.map(c => ({ ...c })) } : {}) }); /* (the room gets its OWN copy of the currents: a boss may change their speed, and the castle's blueprint must not remember it) */ this.room.flags = S.flags; this.room.ignited = new Set(); this.room.fireOut = def.zone === 6 && !!S.flags.boss_vb; if (S.flags.boss_vb) S.flags.village_fire = true; S.visited[id] = true; this.zone = def.zone;          // (the room can see the save's flags: scenery such as the sigils over a locked door reads them)
     { const spk = []; for (let ty = 0; ty < def.h; ty++) for (let tx = 0; tx < def.w; tx++) if (tiles[ty * def.w + tx] === TILE.SPIKE) spk.push([tx, ty]); if (spk.length) this.room.decos = def.decos.filter(d => !decoCoversHazard(d, spk)); }          // nothing may stand in front of a hazard
+    this.hangings = this.room.decos.filter(isBanner);          // (a list of its own: room.decos is the blueprint's)
     this.room.setPlatOver(platesOver(this.room));          // (a platform a crate, cart or lamp stands across is drawn over it: see Room.drawPlatsOver)
     if (this.gaze) { this.gaze = null; this.playerFrozen = false; } this.gateAnims = []; this.grateAnim = null; for (const d of this.room.decos) if (d.t === 'grate') d.p = S.flags[d.lever] ? 1 : 0;          // (a grate whose lever has been thrown stays drawn back: p = how far it has slid, 0..1)
     this.blackout = null; this.well = null; this.enemies = []; this.projectiles = []; this.pickups = []; this.props = []; this.popups = []; this.boss = null; this.delayed = []; this.fx.reset(); this.fx.setWisps(def.wisps || 0); this.flames = roomFlames(this.room); this.smokeSpots = this.room.fireOut ? this.room.decos.filter(d => d.t === 'blaze' && !d.small).map(d => ({ x: d.x, y: d.y })) : []; this.falls = this.room.decos.filter(d => d.t === 'waterfall'); this.iceFalls = this.room.decos.filter(d => d.t === 'frozenfall'); this.fx.setWater(this.waterList()); this.mirrorView = def.mirror ? new MirrorView(def.mirror, !!S.flags['boss_' + id]) : null;          // (the Mirror Room: a great mirror - whole until you walk up to it)
@@ -435,7 +451,7 @@ export class Game {
     const box = p.attackBox(), dir = p.dir, down = !!p.seq.down; let hit = false, spring = false;          // (spring: the Alembic Strike has landed on something that throws the hero back up)
     for (const e of this.enemies) {
       if (e.dead || !e.hitBy(box)) continue;
-      if (e.hurt(p.swordDamage(), dir, { id: p.atkId, kb: p.seq.kb, flame: !!p.ench && p.ench.type === 'fire' })) {          // (flame: this blow burns - the Flame Blade)
+      if (e.hurt(p.swordDamage(), dir, { id: p.atkId, kb: p.seq.kb, flame: !!p.ench && p.ench.type === 'fire', frost: !!p.ench && p.ench.type === 'ice', sun: !!p.ench && p.ench.type === 'sun', alembic: down })) {          // (flame: this blow burns - the Flame Blade; the other marks are what some bosses are vulnerable to: vuln.js)
         hit = true; spring = true; p.gainMp(1.2); this.fx.sparks(e.x, e.cy, 4, COLORS.white, 3, { dir: dir > 0 ? 0 : Math.PI, spread: 0.6 });
         if (!e.dead) p.onSwordHit(e);                          // enchantment procs: freeze
       }
@@ -543,7 +559,7 @@ export class Game {
     const targets = this.enemies.filter(e => !e.dead && !e.invuln && e.x > cam.x - 20 && e.x < cam.x + W + 20 && e.cy > cam.y - 10 && e.cy < cam.y + H + 10).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x)).slice(0, 4);
     A.sfx('crack'); A.sfx('thunder', { power: 0.6 }); this.fx.flash([0.7, 0.85, 1], 0.55); this.shake(4, 14);
     const id = -(++this.attackCounter);
-    targets.forEach((e, i) => this.after(i * 5, () => { if (e.dead) return; this.fx.bolt(e.x + rand(-5, 5), cam.y - 20, e.x, e.cy, { width: 18, life: 24 }); e.hurt(dmg, p.dir, { id: id - i * 1000, color: '#9cf', kb: 1 }); }));
+    targets.forEach((e, i) => this.after(i * 5, () => { if (e.dead) return; this.fx.bolt(e.x + rand(-5, 5), cam.y - 20, e.x, e.cy, { width: 18, life: 24 }); e.hurt(dmg, p.dir, { id: id - i * 1000, color: '#9cf', kb: 1, vitriol: true }); }));
     if (!targets.length) this.fx.bolt(p.x + p.dir * 90, cam.y - 20, p.x + p.dir * 90, p.y - 2, { width: 18, life: 24 });
     // crystals within reach
     const r = this.room, px = Math.floor(p.x / T), py = Math.floor((p.y - 16) / T);
@@ -738,6 +754,7 @@ export class Game {
     if (this.cutscene) this.updateCutscene();
     if (this.gaze) this.stepGaze(); if (this.gateAnims.length) this.stepGates(); if (this.grateAnim) this.stepGrate(); if (this.room.levers && this.frame % 10 === 0) this.gateHint();
     p.update();
+    { const v = Math.abs(p.vx); if (v > 1.4) for (const d of this.hangings || []) if (Math.abs(d.x - p.x) < 20 && p.y - 40 - bannerHem(d) < 90) stirBanner(d, Math.sign(p.vx) * (v > 3 ? 1 : 0.35), this.frame); }          // (the air he moves stirs the cloth: much more when he dashes)
     const cam = this.camera, ccx = cam.x + W / 2, ccy = cam.y + H / 2;
     const still = !!(this.cutscene && this.cutscene.scene);          // (during a scripted scene the monsters neither move nor attack)
     if (!still) for (const e of this.enemies) { if (e.dead) continue; if (e.isBoss || (Math.abs(e.x - ccx) < 380 && Math.abs(e.cy - ccy) < 240)) e.update(); }
@@ -889,7 +906,7 @@ export class Game {
     for (const o of this.props) o.draw(ctx, cx, cy);
     for (const o of this.pickups) o.draw(ctx, cx, cy);
     for (const e of this.enemies) if (!e.isBoss) e.draw(ctx, cx, cy);
-    for (const e of this.enemies) if (e.isBoss) { e.drawWarn(ctx, cx, cy); e.draw(ctx, cx, cy); }     // danger zones go under the boss
+    for (const e of this.enemies) if (e.isBoss) { e.drawWarn(ctx, cx, cy); this.drawBossBody(ctx, e, cx, cy); }     // danger zones go under the boss
     for (const e of this.enemies) if (e.freezeT > 0) drawIce(ctx, e, cx, cy, t);                       // Frost enchant: frozen foes sit in ice
     this.ghost.draw(ctx, cx, cy);                                                                    // (she floats a little behind the hero - and is only seen in a blue light)
     if (this.cutscene && this.cutscene.scene) this.cutscene.scene.drawWorld(ctx, cx, cy);
@@ -915,9 +932,13 @@ export class Game {
       let sealed = false; for (let k = 0; k < 8 && !sealed; k++) for (let row = e.from; row <= e.to; row++) if (r.get(L ? k : r.w - 1 - k, row) === TILE.SEAL) { sealed = true; break; }
       if (!sealed && !(this.world.rooms[e.room] && this.world.rooms[e.room].hidden)) { drawExitArrow(top, sx, sy, t, L ? -1 : 1); if (Math.abs(p.x - wx) < 80) this.areaLabel(top, this.areaName(e.room), clamp(sx + (L ? 12 : -12), 0, W), sy - 4, L ? 'left' : 'right'); }
     }
-    fx.setCamera(cx, cy);
+    fx.setCamera(cx, cy); fx.setShafts(moonWindows(r, cx, cy));
     if (r.spikes && r.spikes.length) { top.globalAlpha = 0.95; for (const [tx, ty] of r.spikes) { const sx = tx * T - cx, sy = ty * T - cy; if (sx < -16 || sx > W || sy < -16 || sy > H) continue; drawSheet(top, 'spikes', 0, sx, sy, { ax: 0, ay: 0 }); } top.globalAlpha = 1; }          // hazards are drawn again above the fog and the dark: they must always be seen
     // everything the player READS - messages, the HUD, banners, dialogue, the pause and game-over screens - is drawn on the clear layer above the effects (fog, darkness), never under them
+    for (const e of this.enemies) if (e.isBoss && !e.dead && !e.dying) {          // a staggered boss: the sign of what felled it goes round above its head, over a bar that runs down
+      const wyrm = e.state === 'stunned' && !!(VULN[e.constructor.name] || {}).own;          // (the Rimewyrm, down with its shell melted, by its own clock)
+      if (e.stagger > 0 || wyrm) drawStagger(top, clamp(e.x - cx, 36, W - 36), Math.max(34, e.y - cy - e.h - 12), wyrm ? 'fire' : e.staggerKind, wyrm ? Math.max(0, 1 - e.st / 190) : e.stagger / STAGGER_T, this.frame, e.w);
+    }
     drawPopups(top, this.popups, cx, cy);
     if (this.cutscene && this.cutscene.scene) this.cutscene.scene.drawTop(top); else if (!this.clean) HUD.draw(top, this);
     if (!(this.cutscene && this.cutscene.scene)) drawBanner(top, this.bannerObj);
@@ -944,7 +965,7 @@ export class Game {
   finishFrame() {
     const cl = this.fx.cloak, pl = this.player; if (cl) cl.setVisible(A.settings.cloak && !!pl && !!this.room && (this.state === 'play' || this.state === 'dialog' || this.state === 'file' || this.state === 'dead' || this.state === 'gameover'));
     for (const c of [this.ctx, this.top]) if (this.fade > 0) { c.fillStyle = `rgba(0,0,0,${this.fade})`; c.fillRect(0, 0, W, H); }          // the fade to black covers the interface too
-    if (this.state === 'title' || this.state === 'intro' || this.state === 'ending') this.fx.setShake(0, 0);
+    if (this.state === 'title' || this.state === 'intro' || this.state === 'ending') { this.fx.setShake(0, 0); this.fx.shafts.reset(); }
     this.fx.canvas.style.opacity = this.topCanvas.style.opacity = this.state === 'map' ? '0' : '1';       // the map is a full-screen sheet: hide the effects layer (it sits above the 2D canvas)
     this.fx.render();
   }

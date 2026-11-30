@@ -24,6 +24,7 @@ import { turnBack } from './items.js';
 import { TILE } from './world.js';
 import { ClockHands, Pendulum, CogBelt } from './clockwork.js';
 import { drawDeco } from './decor.js';
+import { VULN, VULN_K, VULN_WINDOW, STAGGER_T, STAGGER_REST, KINDS, css, vulnerableKind } from './vuln.js';
 
 // name shown over the boss + colour + pictogram for each attack
 const ATTACKS = {
@@ -235,27 +236,59 @@ export class Boss extends Enemy {
   }
   cry(die) { A.sfx('boss_' + (this.voice || 'beast') + (die ? '_die' : '')); }          // (each boss has its own voice and its own death cry: see assets/sfx/SFX-LIST.txt)
   start() { this.active = true; this.state = 'intro'; this.st = 0; this.g.startBoss(this); }
-  hurt(dmg, dir, opts = {}) { opts.noKb = true; return super.hurt(dmg, dir, opts); }
+  hurt(dmg, dir, opts = {}) {
+    opts.noKb = true;
+    const kind = this.active && !this.dying ? vulnerableKind(this.constructor.name, opts) : null;          // (what each boss is vulnerable to: vuln.js)
+    const hit = super.hurt(kind ? Math.round(dmg * VULN_K) : dmg, dir, opts);
+    if (hit && kind && !this.dying) this.felt(kind);
+    return hit;
+  }
+  // a blow it is vulnerable to has landed: say so, remember it for the Bestiary, and (for those that can be) count it toward a stagger
+  felt(kind) {
+    const g = this.g, V = VULN[this.constructor.name], K = KINDS[kind];
+    g.save.flags['vuln_' + this.constructor.name] = true;
+    if (this.t - (this.vulnT ?? -99) > 36) { this.vulnT = this.t; g.popup(this.x, this.y - this.h - 15, 'VULNERABLE', css(K.rgb)); g.fx.sparks(this.x, this.cy, 8, [[1, 1, 1], K.rgb.map(v => v / 255)], 2.8); }
+    if (!V.needs || this.stagger > 0 || this.staggerRest > 0 || this.invuln) return;          // (not while it is already down, resting from the last time, or untouchable - a phase just turned)
+    this.meter = this.t - (this.meterT ?? -9999) < VULN_WINDOW ? (this.meter || 0) + 1 : 1; this.meterT = this.t;
+    if (this.meter >= V.needs) this.startStagger(kind);
+  }
+  startStagger(kind) {
+    const g = this.g;
+    this.onStagger();          // (drop whatever it was doing)
+    this.stagger = STAGGER_T; this.staggerKind = kind; this.staggerRest = STAGGER_T + STAGGER_REST; this.meter = 0;
+    this.state = 'idle'; this.st = -20; this.plan = null; this.warns = null; this.intent = null; this._tellKind = null; this.vx = 0; this.vy = 0; this.harmless = true;
+    g.blow(this.x, this.cy, 0.9); g.shake(4, 14); g.fx.flash(KINDS[kind].rgb.map(v => v / 255), 0.28); A.sfx('shatter');
+  }
+  onStagger() {}
+  // helpless: it does nothing and cannot hurt; one that flies sinks to where the sword can reach it
+  staggerTick() {
+    this.stagger--; this.vx = 0; this.warns = null; this.intent = null; this.harmless = true;
+    if (!this.gravity) this.vy = clamp((this.g.groundBelow(this.x, this.y - 8) - this.y) * 0.12, -3, 3.4);
+    if (this.stagger <= 0) { this.harmless = false; this.st = -20; }
+  }
   onHurt() { if (this.phase === 1 && this.hp < this.maxHp * 0.5) { this.phase = 2; this.onPhase2(); } }
   onPhase2() {
+    this.stagger = 0;          // (the turn of the fight shakes a stagger off)
     const g = this.g; for (const j of g.jets || []) j.quicken(); g.fx.flash([1, 0.4, 0.3], 0.5); g.shake(5, 24); this.cry(); g.fx.ring(this.x, this.cy, 90, [1, 0.4, 0.3], 34, 0.14);
     dropItem(g, 'heart', this.x - 36, this.cy - 20); dropItem(g, 'heart', this.x + 36, this.cy - 20); dropItem(g, 'mana', this.x, this.cy - 30);     // a breather when the fight escalates
     this.state = this.state === 'dormant' ? this.state : 'idle'; this.st = -40; this.plan = null;
   }
   die() {
-    if (this.dying) return; this.dying = 1; this.invuln = true; this.harmless = true; this.hp = 0; this.g.bossDying(this); this.cry(true);
+    if (this.dying) return; this.dying = 1; this.invuln = true; this.harmless = true; this.hp = 0; this.stagger = 0; this.g.bossDying(this); this.cry(true);
   }
   dyingSeq() {
     const g = this.g; this.dying++; this.vx = 0; this.flashT = this.dying % 6 < 3 ? 4 : 0;
     if (this.dying % 5 === 0) { const px = this.x + rand(-this.w, this.w), py = this.cy + rand(-this.h / 2, this.h / 2); g.fx.burst(px, py, 10, COLORS.fire, { speed: 3, s0: 18 }); g.fx.sparks(px, py, 8, COLORS.gold, 4); g.fx.ring(px, py, 24, [1, 0.8, 0.4], 14); A.sfx('boom'); g.shake(4, 8); }
-    if (this.dying === 150) { g.fx.flash([1, 1, 1], 1.0); g.fx.ring(this.x, this.cy, 160, [1, 0.9, 0.7], 44, 0.1); g.fx.burst(this.x, this.cy, 60, COLORS.gold, { speed: 5, s0: 22 }); g.fx.souls(this.x, this.cy, 30, COLORS.blue); A.sfx('thunder'); this.dead = true; g.player.gainXp(this.xp); if (!this.noDrop) rollEnchantDrop(g, this, true); g.bossDefeated(this); }
+    if (this.dying === 150) { g.blow(this.x, this.cy, 1.5); g.fx.flash([1, 1, 1], 1.0); g.fx.ring(this.x, this.cy, 160, [1, 0.9, 0.7], 44, 0.1); g.fx.burst(this.x, this.cy, 60, COLORS.gold, { speed: 5, s0: 22 }); g.fx.souls(this.x, this.cy, 30, COLORS.blue); A.sfx('thunder'); this.dead = true; g.player.gainXp(this.xp); if (!this.noDrop) rollEnchantDrop(g, this, true); g.bossDefeated(this); }
   }
   update() {
     if (this.freezeT > 0 && this.active && !this.dying) { this.freezeTick(); return; }     // frozen mid-move: everything pauses, then resumes
     if (this.freezeImmune > 0) this.freezeImmune--;
+    if (this.staggerRest > 0) this.staggerRest--;
     this.t++; const g = this.g, p = g.player; if (this.active && !this.dying) this.tickStatus();
     if (!this.active) { if (!g.save.flags['boss_' + g.room.id] && Math.abs(p.x - this.x) < this.triggerDist && p.onGround) this.start(); this.physics(); return; }
     if (this.dying) { this.dyingSeq(); this.physics(); return; }
+    if (this.stagger > 0) { this.staggerTick(); this.physics(); return; }
     this.st++; if (this.state === 'intro') { this.intro(g); if (this.st > 100) { this.state = 'idle'; this.st = -20; this.invuln = false; this.harmless = false; } this.physics(); return; }
     this.warns = null; this.intent = null;
     this.ai(g); if (!this.intent) this._tellKind = null;
@@ -399,7 +432,7 @@ export class BossBeast extends Boss {
           if (this.st === 2) this.cry(); if (this.st % 5 === 0) { g.fx.fire(this.x + this.dir * 15, this.y - 60, { scale: 0.6, n: 1 }); g.fx.burst(this.x - this.dir * 17, this.y - 2, 2, [[0.6, 0.55, 0.5], [0.2, 0.2, 0.25]], { speed: 1, s0: 8, up: 0.5 }); }
         } else {
           this.vx = this.dir * 3.1 * spd; if (this.st % 3 === 0) g.fx.fire(this.x - this.dir * 17, this.y - 4, { scale: 0.95, n: 1 }); if (this.st % 12 === 0) A.sfx('step');
-          if (this.hitX) { this.vx = 0; this.state = 'stun'; this.st = 0; this.stunDur = 110; g.shake(5, 20); A.sfx('boom'); g.fx.burst(this.x + this.dir * 20, this.y - 34, 16, [[0.7, 0.65, 0.6], [0.3, 0.3, 0.35]], { speed: 3, s0: 14, up: 1 }); g.fx.ring(this.x + this.dir * 20, this.y - 34, 50, [1, 0.8, 0.5], 18); }
+          if (this.hitX) { this.vx = 0; this.state = 'stun'; this.st = 0; this.stunDur = 110; g.shake(5, 20); g.blow(this.x + this.dir * 20, this.y - 34, 0.8); A.sfx('boom'); g.fx.burst(this.x + this.dir * 20, this.y - 34, 16, [[0.7, 0.65, 0.6], [0.3, 0.3, 0.35]], { speed: 3, s0: 14, up: 1 }); g.fx.ring(this.x + this.dir * 20, this.y - 34, 50, [1, 0.8, 0.5], 18); }
           else if (this.st > T0 + 110) { this.vx = 0; this.state = 'stun'; this.st = 0; this.stunDur = 50; }
         } break; }
       case 'stun':      // OPEN: free hits while it's dizzy
@@ -428,7 +461,7 @@ export class BossBeast extends Boss {
         if (this.st < T0) { this.vx = 0; this.dir = this.tx >= this.x ? 1 : -1; this.tell('leap', this.st / T0, [{ type: 'ring', x: this.tx, y: this.y, r: 38 }]); }
         else if (this.st === T0) { this.vy = -6.6; this.vx = clamp((this.tx - this.x) / 62.9, -3.8, 3.8); this.onGround = false; A.sfx('jump'); }
         else if (this.st > T0 + 8 && this.onGround) {
-          this.vx = 0; g.shake(6, 20); A.sfx('boom'); g.fx.ring(this.x, this.y - 4, 90, [1, 0.6, 0.2], 26, 0.15);
+          this.vx = 0; g.shake(6, 20); g.blow(this.x, this.y - 4, 1); A.sfx('boom'); g.fx.ring(this.x, this.y - 4, 90, [1, 0.6, 0.2], 26, 0.15);
           g.addProjectile(new Shockwave(this.x - 17, this.y, -1, { dmg: 9, speed: 2.0, life: 70, big: true })); g.addProjectile(new Shockwave(this.x + 17, this.y, 1, { dmg: 9, speed: 2.0, life: 70, big: true }));
           this.state = 'idle'; this.st = -24;
         } else this.warns = [{ type: 'ring', x: this.tx, y: this.y, r: 38 }]; break; }
@@ -467,7 +500,14 @@ export class BossRisen extends BossBeast {
   get spd() { return this.phase === 2 ? 1.45 : 1.25; }
   tele(k) { return Math.max(40, Math.round({ charge: 60, pyre: 52, leap: 52 }[k] / this.spd)); }
   dangerous() { return (this.state === 'charge' && this.st >= this.tele('charge')) || (this.state === 'leap' && this.st >= this.tele('leap')) || (this.state === 'blink' && this.st >= RISEN_OUT && this.st < RISEN_OUT + RISEN_LUNGE); }
-  hurt(dmg, dir, opts = {}) { return this.ghosting ? false : super.hurt(dmg, dir, opts); }          // (nothing to cut while he is only flame)
+  hurt(dmg, dir, opts = {}) {          // (nothing can cut him while he is only flame - but salt drags him back into his flesh)
+    if (this.ghosting) { if (!opts.salt || !this.active || this.dying) return false; this.solidify(); }
+    return super.hurt(dmg, dir, opts);
+  }
+  solidify() {
+    const g = this.g; this.ghosting = false; this.alpha = 1; this.state = 'idle'; this.st = -45; this.plan = null; this.vx = 0;
+    g.fx.ring(this.x, this.cy, 70, [1, 1, 1], 22, 0.16); g.fx.sparks(this.x, this.cy, 18, [[1, 1, 1], [0.8, 0.75, 0.9]], 3); A.sfx('shatter');
+  }
   touch() { if (!this.ghosting) super.touch(); }
   intro(g) { if (this.st === 8) { this.cry(); g.shake(4, 40); g.fx.flash([0.7, 0.4, 1], 0.35); g.fx.ring(this.x, this.cy, 120, [0.7, 0.4, 1], 40, 0.1); } if (this.st % 3 === 0) g.fx.fire(this.x + rand(-17, 17), this.y - 17, { scale: 1.0, n: 1, color: 'purple' }); this.faceP(); }
   update() { super.update(); if (!this.dead && !this.dying && !(this.freezeT > 0)) this.swell(); }
@@ -499,7 +539,7 @@ export class BossRisen extends BossBeast {
           if (this.st === 2) this.cry(); if (this.st % 4 === 0) g.fx.fire(this.x + this.dir * this.w * 0.4, this.y - this.h * 0.8, { scale: 0.7, n: 1, color: 'purple' });
         } else {
           this.vx = this.dir * 3.2 * spd; if (this.st % 2 === 0) g.fx.fire(this.x - this.dir * this.w * 0.4, this.y - 4, { scale: 1.0, n: 1, color: 'purple' }); if (this.st % 10 === 0) A.sfx('step');
-          if (this.hitX) { this.state = 'stun'; this.st = 0; this.stunDur = 80; this.vx = 0; g.shake(5, 20); A.sfx('boom'); g.fx.ring(this.x + this.dir * this.w / 2, this.y - 34, 50, [0.8, 0.6, 1], 18); g.fx.burst(this.x + this.dir * this.w / 2, this.y - 34, 16, [[0.7, 0.6, 0.8], [0.3, 0.2, 0.4]], { speed: 3, s0: 14, up: 1 }); }
+          if (this.hitX) { this.state = 'stun'; this.st = 0; this.stunDur = 80; this.vx = 0; g.shake(5, 20); g.blow(this.x + this.dir * this.w / 2, this.y - 34, 0.8); A.sfx('boom'); g.fx.ring(this.x + this.dir * this.w / 2, this.y - 34, 50, [0.8, 0.6, 1], 18); g.fx.burst(this.x + this.dir * this.w / 2, this.y - 34, 16, [[0.7, 0.6, 0.8], [0.3, 0.2, 0.4]], { speed: 3, s0: 14, up: 1 }); }
           else if (this.st > T0 + 100) { this.state = 'stun'; this.st = 0; this.stunDur = 36; this.vx = 0; }
         } break; }
       case 'stun':          // OPEN
@@ -525,7 +565,7 @@ export class BossRisen extends BossBeast {
         if (this.st < T0) { this.vx = 0; this.dir = this.tx >= this.x ? 1 : -1; this.tell('leap', this.st / T0, [{ type: 'ring', x: this.tx, y: this.y, r: 20 + this.w / 2 }]); }
         else if (this.st === T0) { this.vy = -6.4; this.vx = clamp((this.tx - this.x) / 61, -4.4, 4.4); this.onGround = false; A.sfx('jump'); }
         else if (this.st > T0 + 8 && this.onGround) {
-          g.shake(7, 22); A.sfx('boom'); g.fx.ring(this.x, this.y - 4, 100, [0.7, 0.4, 1], 28, 0.15);
+          g.shake(7, 22); g.blow(this.x, this.y - 4, 1.15); A.sfx('boom'); g.fx.ring(this.x, this.y - 4, 100, [0.7, 0.4, 1], 28, 0.15);
           for (const s of [-1, 1]) g.addProjectile(new Shockwave(this.x + s * this.w / 2, this.y, s, { dmg: Math.round(5 * dk), speed: 2.5, life: 80, big: true, color: COLORS.purple, fire: 'purple' }));
           idle(-22);
         } else this.warns = [{ type: 'ring', x: this.tx, y: this.y, r: 20 + this.w / 2 }]; break; }
@@ -598,7 +638,7 @@ export class BossNightmare extends Boss {
         if (this.st === 1) { this.tx = clamp(p.x, 70, g.room.pw - 70); this.cry(); }
         if (this.st < 50) { this.vx = 0; this.dir = this.tx >= this.x ? 1 : -1; this.tell('stomp', this.st / 50, [{ type: 'ring', x: this.tx, y: this.y, r: 44 }]); break; }
         if (this.st === 50) { this.vy = -7; this.onGround = false; this.vx = clamp((this.tx - this.x) / 66.7, -3.4, 3.4); A.sfx('jump'); }
-        if (this.st > 56 && this.onGround) { this.vx = 0; g.shake(7, 22); A.sfx('boom'); g.fx.ring(this.x, this.y - 4, 100, [0.4, 0.8, 1], 28, 0.15); for (const s of [-1, 1]) g.addProjectile(new Shockwave(this.x + s * 30, this.y, s, { dmg: 10, speed: 2.2, life: 80, big: true, color: COLORS.blue })); this.state = 'idle'; this.st = -30; }
+        if (this.st > 56 && this.onGround) { this.vx = 0; g.shake(7, 22); g.blow(this.x, this.y - 4, 1.15); A.sfx('boom'); g.fx.ring(this.x, this.y - 4, 100, [0.4, 0.8, 1], 28, 0.15); for (const s of [-1, 1]) g.addProjectile(new Shockwave(this.x + s * 30, this.y, s, { dmg: 10, speed: 2.2, life: 80, big: true, color: COLORS.blue })); this.state = 'idle'; this.st = -30; }
         else this.warns = [{ type: 'ring', x: this.tx, y: this.y, r: 44 }]; break;
     }
   }
@@ -744,15 +784,14 @@ export class BossRimewyrm extends Boss {
       if (!this.blockT || this.t - this.blockT > 14) { this.blockT = this.t; A.sfx('block'); g.popup(this.x, this.y - 54, 'ICE', '#cfe8ff'); g.fx.sparks(this.x, this.cy, 5, COLORS.white, 2.4); }
       return false;
     }
-    if (opts.fire || opts.flame) dmg = Math.round(dmg * 1.5);
     if (this.state === 'stunned') dmg = Math.round(dmg * 1.6);
     return super.hurt(dmg, dir, opts);
   }
   melt(g) {                        // the shell cracks and falls away: the wyrm drops, stunned
     this.rime = 0; this.state = 'stunned'; this.st = 0; this.plan = null; this.harmless = true;
-    A.sfx('shatter'); A.sfx('boom'); g.shake(6, 22); g.fx.flash([1, 0.85, 0.6], 0.3); g.fx.ring(this.x, this.cy, 80, [1, 0.8, 0.5], 24, 0.14);
+    A.sfx('shatter'); A.sfx('boom'); g.shake(6, 22); g.blow(this.x, this.cy, 1); g.fx.flash([1, 0.85, 0.6], 0.3); g.fx.ring(this.x, this.cy, 80, [1, 0.8, 0.5], 24, 0.14);
     for (const q of [{ x: this.x, y: this.cy }, ...this.parts]) { g.fx.burst(q.x, q.y, 9, COLORS.ice, { speed: 2.6, s0: 12 }); g.fx.sparks(q.x, q.y, 6, COLORS.white, 3.4, { gy: 0.2 }); g.fx.smoke(q.x, q.y, 1, { c0: [0.9, 0.95, 1], c1: [0.6, 0.7, 0.85], s0: 6, s1: 22, l: 0.6 }); }
-    g.popup(this.x, this.y - 54, 'MELTED!', '#ffd49a');
+    g.popup(this.x, this.y - 54, 'MELTED!', '#ffd49a'); this.felt('fire');
   }
   thaw(g) {                        // the shell thaws by itself: the wyrm heals a little and flings shards all round
     this.rime = 0; this.hp = Math.min(this.maxHp, this.hp + Math.round(this.maxHp * 0.08)); this.cry(); A.sfx('shatter'); g.shake(4, 16); g.fx.ring(this.x, this.cy, 90, [0.6, 0.85, 1], 28, 0.14);
@@ -939,7 +978,7 @@ export class BossColossus extends Boss {
           else { this.vx = 0; this.vy = (floor - this.y) / (T0 - this.st); }
         } else if (this.st === T0) {
           this.vx = this.vy = 0; this.y = floor; hb.x = this.dir > 0 ? this.x : this.x - 110;
-          A.sfx('boom'); g.shake(8, 22); g.fx.ring(this.x + this.dir * 54, floor - 4, 70, [1, 0.85, 0.5], 22, 0.15); g.fx.sparks(this.x + this.dir * 54, floor - 10, 24, COLORS.gold, 5, { gy: 0.2 });
+          A.sfx('boom'); g.shake(8, 22); g.blow(this.x + this.dir * 54, floor - 4, 1.2); g.fx.ring(this.x + this.dir * 54, floor - 4, 70, [1, 0.85, 0.5], 22, 0.15); g.fx.sparks(this.x + this.dir * 54, floor - 10, 24, COLORS.gold, 5, { gy: 0.2 });
           if (overlap(hb, p.hurtbox)) p.hurt(this.dmg, this.x); for (const s of [-1, 1]) g.addProjectile(new Shockwave(this.x + s * 40, floor, s, { dmg: 9, speed: 2.0, life: 60, color: COLORS.gold }));
         } else { this.vx = this.vy = 0; if (this.st > T0 + 50) { this.state = 'idle'; this.st = -10; this.way = null; } }          // (50 frames stuck in the floor = your opening)
         break; }
@@ -1060,7 +1099,7 @@ export class BossShadow extends Boss {
         else if (this.st < 60) { this.alphaT = Math.min(1, (this.st - 28) / 14); if (this.st < 52) this.x += (p.x - this.x) * 0.03;      // tracks you, then commits for the last 8 frames
           this.tell('slam', this.st / 60, [{ type: 'ring', x: this.x, y: gy + 2, r: 44 }]); if (this.st % 4 === 0) g.fx.ring(this.x, gy, 8 + (60 - this.st), [0.7, 0.4, 1], 10, 0.3, 4); }
         else if (this.st < 78) { this.vy = 7; this.vx = 0; this.warns = [{ type: 'ring', x: this.x, y: gy + 2, r: 44 }]; if (this.y >= g.room.ph - 32 - 3) { this.vy = 0; this.st = 78; } }
-        else if (this.st === 78) { A.sfx('boom'); g.shake(8, 24); g.fx.ring(this.x, gy, 110, [0.7, 0.4, 1], 28, 0.15); for (const s of [-1, 1]) { g.addProjectile(new Shockwave(this.x + s * 20, g.room.ph - 32, s, { dmg: 11, speed: 2.4, life: 90, big: true, color: COLORS.purple })); g.addProjectile(new Column(this.x + s * 80, g.room.ph - 32, 'shadow', { warn: 30, active: 26, dmg: 12, w: 28, h: 100 })); } }
+        else if (this.st === 78) { A.sfx('boom'); g.shake(8, 24); g.blow(this.x, gy, 1.2); g.fx.ring(this.x, gy, 110, [0.7, 0.4, 1], 28, 0.15); for (const s of [-1, 1]) { g.addProjectile(new Shockwave(this.x + s * 20, g.room.ph - 32, s, { dmg: 11, speed: 2.4, life: 90, big: true, color: COLORS.purple })); g.addProjectile(new Column(this.x + s * 80, g.room.ph - 32, 'shadow', { warn: 30, active: 26, dmg: 12, w: 28, h: 100 })); } }
         else if (this.st > 126) { this.state = 'idle'; this.st = -20; } this.alphaT = this.st > 60 ? 1 : this.alphaT; break;
       case 'summon':
         this.moveTo(g.room.pw / 2, 100, 0.04); this.faceP(); if (this.st < 40) this.tell('summon', this.st / 40);
@@ -1106,7 +1145,7 @@ export class BossCinder extends Boss {
         const hb = { x: this.dir > 0 ? this.x : this.x - 96, y: this.y - 72, w: 96, h: 72 };
         if (this.st < T0) this.tell('slam', this.st / T0, [{ type: 'rect', ...hb }]);
         else if (this.st === T0) {
-          A.sfx('boom'); g.shake(6, 18); g.fx.ring(this.x + this.dir * 56, this.y - 4, 60, [1, 0.6, 0.2], 20, 0.15); g.fx.sparks(this.x + this.dir * 56, this.y - 8, 18, COLORS.fire, 4, { gy: 0.2 });
+          A.sfx('boom'); g.shake(6, 18); g.blow(this.x + this.dir * 56, this.y - 4, 0.8); g.fx.ring(this.x + this.dir * 56, this.y - 4, 60, [1, 0.6, 0.2], 20, 0.15); g.fx.sparks(this.x + this.dir * 56, this.y - 8, 18, COLORS.fire, 4, { gy: 0.2 });
           if (overlap(hb, p.hurtbox)) p.hurt(this.dmg + 2, this.x); for (const sd of [-1, 1]) g.addProjectile(new Shockwave(this.x + sd * 36, this.y, sd, { dmg: 8, speed: 2.0, life: 50, big: true }));
         } else if (this.st > T0 + 44) { this.state = 'idle'; this.st = -10; } break; }
       case 'leap': {
@@ -1114,7 +1153,7 @@ export class BossCinder extends Boss {
         if (this.st === 1) { this.tx = clamp(p.x, 70, g.room.pw - 70); this.cry(); }
         if (this.st < T0) { this.vx = 0; this.dir = this.tx >= this.x ? 1 : -1; this.tell('leap', this.st / T0, [{ type: 'ring', x: this.tx, y: this.y, r: 38 }]); }
         else if (this.st === T0) { this.vy = -6.4; this.vx = clamp((this.tx - this.x) / 61, -3.8, 3.8); this.onGround = false; A.sfx('jump'); }
-        else if (this.st > T0 + 8 && this.onGround) { this.vx = 0; g.shake(6, 20); A.sfx('boom'); g.fx.ring(this.x, this.y - 4, 90, [1, 0.6, 0.2], 26, 0.15); for (const sd of [-1, 1]) g.addProjectile(new Shockwave(this.x + sd * 20, this.y, sd, { dmg: 8, speed: 2.0, life: 66, big: true })); this.state = 'idle'; this.st = -26; }
+        else if (this.st > T0 + 8 && this.onGround) { this.vx = 0; g.shake(6, 20); g.blow(this.x, this.y - 4, 1); A.sfx('boom'); g.fx.ring(this.x, this.y - 4, 90, [1, 0.6, 0.2], 26, 0.15); for (const sd of [-1, 1]) g.addProjectile(new Shockwave(this.x + sd * 20, this.y, sd, { dmg: 8, speed: 2.0, life: 66, big: true })); this.state = 'idle'; this.st = -26; }
         else this.warns = [{ type: 'ring', x: this.tx, y: this.y, r: 38 }];
         break; }
       case 'pillars':
@@ -1360,7 +1399,7 @@ export class BossVampire extends Boss {
         if (this.st === 1) { this.tx = clamp(p.x, 60, g.room.pw - 60); this.hitDone = false; }
         if (this.st < T0) { this.vx = 0; this.dir = this.tx >= this.x ? 1 : -1; this.tell('leap', this.st / T0, [{ type: 'ring', x: this.tx, y: this.y, r: 38 }]); }
         else if (this.st === T0) { this.vy = -6.2; this.vx = clamp((this.tx - this.x) / 58, -3.8, 3.8); this.onGround = false; A.sfx('jump'); }
-        else if (this.st > T0 + 8 && this.onGround) { this.vx = 0; g.shake(5, 16); A.sfx('boom'); g.fx.ring(this.x, this.y - 4, 70, [1, 0.2, 0.3], 22, 0.15); g.fx.burst(this.x, this.y - 4, 16, [[0.6, 0.05, 0.12], [0.15, 0, 0.06]], { speed: 2.4, s0: 14, up: 0.6 }); if (Math.abs(g.player.x - this.x) < 42 && Math.abs(g.player.y - this.y) < 30) g.player.hurt(this.dmg + 2, this.x); this.state = 'idle'; this.st = -24; }
+        else if (this.st > T0 + 8 && this.onGround) { this.vx = 0; g.shake(5, 16); g.blow(this.x, this.y - 4, 0.9); A.sfx('boom'); g.fx.ring(this.x, this.y - 4, 70, [1, 0.2, 0.3], 22, 0.15); g.fx.burst(this.x, this.y - 4, 16, [[0.6, 0.05, 0.12], [0.15, 0, 0.06]], { speed: 2.4, s0: 14, up: 0.6 }); if (Math.abs(g.player.x - this.x) < 42 && Math.abs(g.player.y - this.y) < 30) g.player.hurt(this.dmg + 2, this.x); this.state = 'idle'; this.st = -24; }
         else { this.live = true; this.warns = [{ type: 'ring', x: this.tx, y: this.y, r: 38 }]; }
         break; }
     }
@@ -1437,7 +1476,7 @@ export class BossGolem extends Boss {
         const hb = k === 'punch' ? { x: this.dir > 0 ? this.x + 4 : this.x - 4 - 84, y: this.y - 56, w: 84, h: 32 } : { x: this.dir > 0 ? this.x + 4 : this.x - 4 - 84, y: this.y - 34, w: 84, h: 34 };
         if (this.st < T0) { this.tell(k, this.st / T0, [{ type: 'rect', ...hb }]); if (this.st % 5 === 0) { const v = this.vent(1); this.steam(v.x, v.y, 2, 1.6); } }          // (the boiler blows off steam as the arm draws back)
         else if (this.st === T0 + 1) {
-          A.sfx(k === 'punch' ? 'slash' : 'boom'); g.shake(k === 'punch' ? 4 : 6, 14); g.fx.sparks(this.x + this.dir * 56, this.y - (k === 'punch' ? 40 : 14), 12, COLORS.gold, 4, { gy: 0.15 });
+          A.sfx(k === 'punch' ? 'slash' : 'boom'); g.shake(k === 'punch' ? 4 : 6, 14); if (k !== 'punch') g.blow(this.x + this.dir * 56, this.y - 14, 0.85); g.fx.sparks(this.x + this.dir * 56, this.y - (k === 'punch' ? 40 : 14), 12, COLORS.gold, 4, { gy: 0.15 });
           if (!this.hitDone && overlap(hb, p.hurtbox)) { this.hitDone = true; p.hurt(this.dmg + (k === 'scoop' ? 2 : 0), this.x, k === 'scoop' ? { kb: 5.8, lift: 5.4, stun: 48, inv: 96, fling: true } : { kb: 7.4, lift: 3.5, stun: 38, inv: 90, fling: true }); }          // (the fist sends him flat across the loft; the uppercut, high)
           if (k === 'scoop' && this.phase === 2) for (const sd of [-1, 1]) g.addProjectile(new Shockwave(this.x + sd * 36, this.y, sd, { dmg: 8, speed: 2.0, life: 56, big: true }));
         } else if (this.st > T0 + 40) { this.state = 'idle'; this.st = -10; } break; }
@@ -1453,7 +1492,7 @@ export class BossGolem extends Boss {
         const hb = { x: this.dir > 0 ? this.x + 4 : this.x - 4 - 84, y: this.y - 34, w: 84, h: 34 };
         if (this.st < T0) { this.tell('gearslam', this.st / T0, [{ type: 'rect', ...hb }]); if (this.st % 5 === 0) { const v = this.vent(1); this.steam(v.x, v.y, 2, 1.6); } }
         else if (this.st === T0 + 1) {
-          A.sfx('boom'); g.shake(9, 30); g.fx.flash([1, 0.85, 0.6], 0.2); g.fx.ring(this.x + this.dir * 56, this.y, 120, [1, 0.8, 0.45], 26, 0.14); g.fx.sparks(this.x + this.dir * 56, this.y - 10, 14, COLORS.gold, 4.4, { gy: 0.15 });
+          A.sfx('boom'); g.shake(9, 30); g.blow(this.x + this.dir * 56, this.y, 1.5); g.fx.flash([1, 0.85, 0.6], 0.2); g.fx.ring(this.x + this.dir * 56, this.y, 120, [1, 0.8, 0.45], 26, 0.14); g.fx.sparks(this.x + this.dir * 56, this.y - 10, 14, COLORS.gold, 4.4, { gy: 0.15 });
           for (const sd of [-1, 1]) g.fx.burst(this.x + this.dir * 56, this.y - 2, 6, [[0.6, 0.55, 0.5], [0.25, 0.23, 0.25]], { speed: 1.6 * sd, s0: 9, s1: 2, up: 0.5 });
           if (!this.hitDone && overlap(hb, p.hurtbox)) { this.hitDone = true; p.hurt(this.dmg + 2, this.x, { kb: 6.6, lift: 4.5, stun: 44, inv: 94, fling: true }); }
           const n = this.phase === 2 ? 6 : 4, pw = g.room.pw, xs = []; for (let tries = 0; xs.length < n && tries < 80; tries++) { const x = rand(46, pw - 46); if (xs.every(q => Math.abs(q - x) > 70)) xs.push(x); }
@@ -1475,7 +1514,7 @@ export class BossGolem extends Boss {
       if (d === 1 || d === 30) A.sfx('steam'); if (d % 9 === 0) g.shake(2, 6);
       if (d >= 40) { const k = (d - 40) / 30; g.fx.glow(cx, cy, 14 + 26 * k, [1, 0.45 + 0.4 * k, 0.15 + 0.5 * k], 0.4 + 0.5 * k); if (d % 3 === 0) g.fx.fire(cx, cy + 6, { scale: 0.5 + k * 0.6, n: 1 }); g.fx.sparks(cx, cy, 2, COLORS.fire, 3); }
     } else if (d === 70) {
-      A.sfx('boom'); A.sfx('thunder'); g.shake(11, 46); g.fx.flash([1, 0.9, 0.7], 1.0); g.fx.ring(cx, cy, 170, [1, 0.8, 0.5], 40, 0.12); g.fx.ring(cx, cy, 100, [1, 0.5, 0.2], 28, 0.2);
+      A.sfx('boom'); A.sfx('thunder'); g.shake(11, 46); g.blow(cx, cy, 1.7); g.fx.flash([1, 0.9, 0.7], 1.0); g.fx.ring(cx, cy, 170, [1, 0.8, 0.5], 40, 0.12); g.fx.ring(cx, cy, 100, [1, 0.5, 0.2], 28, 0.2);
       g.fx.burst(cx, cy, 46, COLORS.fire, { speed: 5.5, s0: 26, l0: 20, l1: 44 }); g.fx.burst(cx, cy, 24, [[1, 0.95, 0.7], [1, 0.5, 0.15]], { speed: 3, s0: 20 }); g.fx.sparks(cx, cy, 44, COLORS.gold, 7, { gy: 0.12 });
       for (let i = 0; i < 7; i++) g.fx.fire(cx + rand(-26, 26), cy + rand(-20, 24), { scale: 1.7, n: 3 });
       g.fx.smoke(cx, cy, 24, { s0: 16, s1: 52, c0: [0.34, 0.32, 0.33], c1: [0.09, 0.08, 0.09], a: 0.62, l: 1.8 });
@@ -1709,7 +1748,7 @@ export class BossDrowned extends Boss {
         if (this.st < T0) { this.moveTo(this.x, 76, 0.06); this.faceP(); this.tell('slam', this.st / T0, [{ type: 'ring', x: this.x, y: gy, r: 46 }]); this.vx *= 0.5; }
         else if (this.cy < gy - 44 && this.st < T0 + 40) { this.vx = 0; this.vy = 7.5; }
         else {
-          if (!this.hit0) { this.hit0 = true; this.vy = 0; A.sfx('boom'); g.shake(6, 20); g.fx.ring(this.x, gy - 4, 90, [0.4, 0.8, 1], 24, 0.15); g.fx.burst(this.x, gy - 6, 18, [[0.7, 0.9, 1], [0.3, 0.55, 0.9]], { speed: 3, s0: 14, up: 1 });
+          if (!this.hit0) { this.hit0 = true; this.vy = 0; A.sfx('boom'); g.shake(6, 20); g.blow(this.x, gy - 4, 1.1); g.fx.ring(this.x, gy - 4, 90, [0.4, 0.8, 1], 24, 0.15); g.fx.burst(this.x, gy - 6, 18, [[0.7, 0.9, 1], [0.3, 0.55, 0.9]], { speed: 3, s0: 14, up: 1 });
             for (const sd of [-1, 1]) g.addProjectile(new Shockwave(this.x + sd * 30, gy, sd, { dmg: 10, speed: 2.1, life: 80, big: true, fire: 'blue' })); if (this.phase === 2) g.addProjectile(new Column(clamp(p.x, 40, g.room.pw - 40), gy, 'steam', { warn: 40, active: 30, dmg: 11, w: 24, h: 100 })); }
           this.moveTo(this.x, 92, 0.05); if (this.st > T0 + 70) { this.hit0 = false; this.state = 'idle'; this.st = -14; }
         }
@@ -1802,6 +1841,8 @@ export class BossBlackKnight extends Boss {
     if (!b) return null; return { x: this.dir > 0 ? this.x + b[0] * KS : this.x - (b[0] + b[2]) * KS, y: this.y + b[1] * KS, w: b[2] * KS, h: b[3] * KS };
   }
   hurt(dmg, dir, opts = {}) { const hit = super.hurt(dmg, dir, opts); if (hit && opts.color === undefined && !this.dying) { this.struck++; this.struckT = 90; } return hit; }          // (sword blows are counted: after several he rolls out from under them)
+  onStagger() { this.hidden = false; this.live = false; this.part = 0; this.landed = 0; this.trail = []; this.struck = 0; this.struckT = 0; }
+  staggerTick() { super.staggerTick(); this.fr = ['hurt', Math.min(4, Math.floor((STAGGER_T - this.stagger) / 6))]; }
   // ---- NOTHING THROWN REACHES HIM: it is turned on whoever threw it.  (true: he took it.)
   parry(shot, g) {
     if (!this.active || this.dying || this.invuln || this.freezeT > 0 || shot.reflected || shot.dead) return false;
@@ -1904,7 +1945,7 @@ export class BossBlackKnight extends Boss {
         else if (this.st === T0) { this.vy = -5.4; this.vx = clamp((this.tx - this.x) / 50, -5, 5); this.onGround = false; A.sfx('jump'); this.smoke(g, this.x, this.y - 4, 5); this.fr = ['jump', 1]; }
         else if (!this.landed && !(this.st > T0 + 10 && this.onGround)) { this.fr = ['jump', this.vy < -3.5 ? 2 : this.vy < -2 ? 4 : this.vy < -0.5 ? 6 : this.vy < 1 ? 8 : this.vy < 2.5 ? 11 : this.vy < 4 ? 14 : 17]; if (this.st % 3 === 0) this.ghost(8); if (this.vy > 1) { this.live = true; this.cut(g, 2); } }
         else {
-          if (!this.landed) { this.landed = this.st; this.vx = 0; this.hitDone = false; A.sfx('boom'); g.shake(5, 16); g.fx.ring(this.x, this.y - 4, 74, FIRE, 20, 0.15); g.fx.burst(this.x, this.y - 6, 16, COLORS.fire, { speed: 2.8, s0: 14, up: 0.8 }); for (const sd of [-1, 1]) g.addProjectile(new Shockwave(this.x + sd * 20, this.y, sd, { dmg: 9, speed: 2.4, life: 44, big: true, fire: 'fire' })); }
+          if (!this.landed) { this.landed = this.st; this.vx = 0; this.hitDone = false; A.sfx('boom'); g.shake(5, 16); g.blow(this.x, this.y - 4, 0.9); g.fx.ring(this.x, this.y - 4, 74, FIRE, 20, 0.15); g.fx.burst(this.x, this.y - 6, 16, COLORS.fire, { speed: 2.8, s0: 14, up: 0.8 }); for (const sd of [-1, 1]) g.addProjectile(new Shockwave(this.x + sd * 20, this.y, sd, { dmg: 9, speed: 2.4, life: 44, big: true, fire: 'fire' })); }
           const k = this.st - this.landed; this.fr = ['jump', Math.min(24, 19 + Math.floor(k / 3))]; if (k < 8) { this.live = true; if (!this.hitDone && Math.abs(p.x - this.x) < 42 && Math.abs(p.y - this.y) < 32) { this.hitDone = true; p.hurt(this.dmg, this.x); } }
           if (k > 24) { this.landed = 0; this.after(-4); }
         }
@@ -1921,14 +1962,14 @@ export class BossBlackKnight extends Boss {
           if (f > q.to) { if (this.part < parts.length - 1) { this.part++; this.st = 0; this.lastRange = -1; this.hitDone = false; } else this.after(this.state === 'art' || this.state === 'burst' ? -20 : -4); break; }
           const ri = q.live.findIndex(([a, z]) => f >= a && f <= z); this.fr = [q.sheet, f]; if (q.turn && k % per === 0 && q.turn.includes(f)) this.faceP();
           if (ri >= 0) {
-            if (ri !== this.lastRange) { this.lastRange = ri; this.hitDone = false; A.sfx('slash'); A.sfx('fire'); if (q.burst) { g.shake(6, 22); g.fx.flash([1, 0.55, 0.2], 0.35); g.fx.ring(this.x, this.y - 22, q.burst + 10, FIRE, 26, 0.12); g.fx.burst(this.x, this.y - 20, 34, COLORS.fire, { speed: 4, s0: 18 }); A.sfx('boom'); } }
+            if (ri !== this.lastRange) { this.lastRange = ri; this.hitDone = false; A.sfx('slash'); A.sfx('fire'); if (q.burst) { g.shake(6, 22); g.blow(this.x, this.y - 22, 1.1); g.fx.flash([1, 0.55, 0.2], 0.35); g.fx.ring(this.x, this.y - 22, q.burst + 10, FIRE, 26, 0.12); g.fx.burst(this.x, this.y - 20, 34, COLORS.fire, { speed: 4, s0: 18 }); A.sfx('boom'); } }
             this.live = true; this.vx = this.dir * q.step;
             if (q.burst) { if (!this.hitDone && Math.hypot(p.x - this.x, (p.y - 20) - (this.y - 22)) < q.burst) { this.hitDone = true; p.hurt(this.dmg + 4, this.x); } }
             else this.cut(g, q.waves !== undefined ? 6 : 0);
             if (q.stream) { const b = this.blade(); if (b) for (let i = 0; i < 2; i++) g.fx.emit({ x: this.x + this.dir * rand(18, b.w * 0.9 + 18), y: b.y + rand(4, Math.max(6, b.h - 4)), vx: this.dir * rand(1, 2.6), vy: rand(-0.5, 0.3), life: rand(14, 30), s0: rand(8, 15), s1: 2, c0: [1, 0.75, 0.25], c1: [0.8, 0.12, 0.03], a0: 0.85, a1: 0, kind: 2 }); }
           } else this.vx = approach(this.vx, 0, 0.6);
           if (q.shoot !== undefined && f === q.shoot && k % per === 0) this.shoot(g, q.spread);
-          if (q.waves !== undefined && f === q.waves && k % per === 0) { g.shake(6, 18); A.sfx('boom'); const wx = this.x + this.dir * 38; g.fx.burst(wx, this.y - 6, 18, COLORS.fire, { speed: 3, s0: 15, up: 1 }); g.fx.ring(wx, this.y - 4, 56, FIRE, 18, 0.18); for (const sd of [-1, 1]) g.addProjectile(new Shockwave(wx + sd * 12, this.y, sd, { dmg: 11, speed: this.phase === 2 ? 3 : 2.5, life: 80, big: true, fire: 'fire' })); }
+          if (q.waves !== undefined && f === q.waves && k % per === 0) { g.shake(6, 18); A.sfx('boom'); const wx = this.x + this.dir * 38; g.blow(wx, this.y - 6, 1); g.fx.burst(wx, this.y - 6, 18, COLORS.fire, { speed: 3, s0: 15, up: 1 }); g.fx.ring(wx, this.y - 4, 56, FIRE, 18, 0.18); for (const sd of [-1, 1]) g.addProjectile(new Shockwave(wx + sd * 12, this.y, sd, { dmg: 11, speed: this.phase === 2 ? 3 : 2.5, life: 80, big: true, fire: 'fire' })); }
         }
         break; }
       case 'shadow': {          // down into his own shadow, and up out of another - behind you with a cut ready, or well away to throw fire
