@@ -1,5 +1,6 @@
-// THE CITY GATE on the Hill Above Prague (room v0; rooms.js): the gate in the town wall that the road goes down through, its way choked with loose stones that only the sword will clear.  Painted in code, once, in two layers:
-// the BACK one (behind the tiles) is the town wall running off to either side, and the passage with its raised portcullis and the burning city beyond - seen when the stones are gone; the FRONT one (over the tiles, behind
+// THE CITY GATE on the Hill Above Prague (room v0; rooms.js B.cityGate), and again, from the road's side, at the near end of the Cart Road (vt): the gate in the town wall that the road goes down through.  On the Hill its way is
+// choked with loose stones that only the sword will clear; behind them (and open on the Cart Road) are the gate's doors, which are the way between the two rooms (UP).  Painted in code, once, in two layers:
+// the BACK one (behind the tiles) is the town wall running off to either side, and the passage with its raised portcullis and the shut doors under it; the FRONT one (over the tiles, behind
 // the hero) is the dressed face of the gatehouse over the solid stones, the pointed arch above the passage and over it the city's arms (praguearms.js), the jambs, and a tower with a steep slate roof on each side, a
 // stone knight in a niche and a torch on it.  Both canvases are CG_W x CG_H; their foot is the ground and their middle the middle of the passage.  The collision is the room's own tiles: nothing here changes it.
 import { IMG } from './assets.js';
@@ -38,6 +39,31 @@ function sheet() {
 
 let back = null, front = null;
 
+// the two leaves of the gate, filling the passage under the raised portcullis (x from the middle of the passage, heights from the ground)
+function gateLeaves({ c, X, Y, rect, poly }) {
+  const OAK = ['#6b4630', '#5c3b29', '#774f35', '#503224'];
+  for (const dir of [-1, 1]) {
+    const bx = (a, w) => (dir > 0 ? a : -a - w);          // (a: how far out from the seam in the middle)
+    for (let a = 1, k = 0; a < 22; k++) {          // upright planks, none quite as wide or as brown as the next, each with its grain
+      const w = Math.min(22 - a, 4 + Math.floor(hs(k, 31 + dir) * 3)), x = bx(a, w);
+      rect(x, 3, w, 60, OAK[Math.floor(hs(k * 3, 47 + dir) * OAK.length)]); rect(x, 3, 1, 60, 'rgba(255,214,170,0.13)'); rect(x + w - 1, 3, 1, 60, '#241512');
+      for (let i = 0; i < 7; i++) { const gx = x + 1 + Math.floor(hs(k + i, 5) * Math.max(1, w - 2)), h = 4 + Math.floor(hs(i, k * 7 + dir) * 48); rect(gx, h, 1, h + 3 + Math.floor(hs(h, k) * 7), i % 2 ? 'rgba(20,8,6,0.42)' : 'rgba(210,150,100,0.16)'); }
+      a += w;
+    }
+    for (const h of [9, 28, 45]) {          // iron straps, hung from the outer edge and ending in a point, studded
+      rect(bx(5, 17), h, 17, h + 4, P.IRON); rect(bx(5, 17), h + 3, 17, h + 4, P.IRONL); rect(bx(5, 17), h - 1, 17, h, 'rgba(0,0,0,0.45)');
+      poly([[dir * 5, h], [dir * 2, h + 2], [dir * 5, h + 4]], P.IRON);
+      for (let a = 7; a < 21; a += 5) rect(bx(a, 1), h + 1, 1, h + 2, '#a49cb2');
+    }
+    { const x = bx(3, 5); rect(x + 1, 24, 3, 25, P.IRONL); rect(x, 20, 1, 24, P.IRONL); rect(x + 4, 20, 1, 24, P.IRON); rect(x + 1, 19, 3, 20, P.IRON); rect(x + 2, 24, 1, 26, '#a49cb2'); }          // (a ring to pull it by)
+    for (let a = 9; a < 21; a += 6) for (const h of [18, 37]) rect(bx(a, 1), h, 1, h + 1, '#2a1a14');          // (and nail heads in the boards)
+  }
+  const dark = c.createLinearGradient(0, Y(60), 0, Y(30)); dark.addColorStop(0, 'rgba(4,2,8,0.72)'); dark.addColorStop(1, 'rgba(4,2,8,0)'); c.fillStyle = dark; c.fillRect(X(-22), Y(60), 44, 30);          // (in the shadow of the arch)
+  rect(-1, 0, 2, 60, '#0c0608'); rect(0, 3, 1, 34, 'rgba(255,170,84,0.8)'); rect(0, 37, 1, 46, 'rgba(255,150,70,0.4)');          // (they do not quite meet: light shows between them ...)
+  rect(-24, 0, 48, 3, '#241a22'); for (let x = -23; x < 22; x += 6) rect(x, 1, 4, 2, '#4a3338');          // (the threshold)
+  rect(-19, 2, 38, 3, 'rgba(255,160,76,0.34)'); const spill = c.createRadialGradient(X(0), Y(0), 0, X(0), Y(0), 18); spill.addColorStop(0, 'rgba(255,170,84,0.45)'); spill.addColorStop(1, 'rgba(255,140,60,0)'); c.fillStyle = spill; c.fillRect(X(-18), Y(16), 36, 16);          // (... and under them)
+}
+
 function paintBack() {
   const S = sheet(), { c, rect, poly, wall, band, merlon } = S;
   // ---- the town wall, running off to either side: highest against the towers, broken and lower the further it goes
@@ -52,12 +78,9 @@ function paintBack() {
   }
   c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(16,10,30,0.42)'; c.fillRect(0, 0, CG_W, CG_H); c.globalCompositeOperation = 'source-over';          // (it stands further off: darker)
   grain(c, CG_W, CG_H, 5, 1.1); chipEdges(c, CG_W, CG_H, 6, 0.16);          // (and is the worse kept)
-  // ---- the passage, and the city beyond it, red with its fires
+  // ---- the passage, shut by the city's gate: two leaves of oak bound in iron (the door: UP), with the lamplight of the road beyond showing between them and under them
   rect(-24, 0, 48, 64, P.N);
-  const gr = c.createLinearGradient(0, S.Y(0), 0, S.Y(52)); gr.addColorStop(0, 'rgba(255,150,60,0.72)'); gr.addColorStop(0.45, 'rgba(180,66,36,0.46)'); gr.addColorStop(1, 'rgba(60,20,40,0)'); c.fillStyle = gr; c.fillRect(S.X(-24), S.Y(52), 48, 52);
-  for (const [x0, x1, h, peak] of [[-24, -12, 15, 28], [-13, 1, 9, 19], [0, 9, 20, 36], [8, 24, 12, 23]]) poly([[x0, 0], [x0, h], [(x0 + x1) / 2, peak], [x1, h], [x1, 0]], '#140b14');          // (the roofs)
-  for (const [x, h] of [[-19, 8], [-17, 8], [-7, 4], [4, 13], [4, 7], [15, 6], [19, 6]]) rect(x, h, 1, h + 2, P.WIN);          // (lit windows)
-  rect(-24, 0, 48, 3, '#241a22'); for (let x = -23; x < 22; x += 6) rect(x, 1, 4, 2, '#4a3338');          // (the cobbles, catching the glow)
+  gateLeaves(S);
   rect(-24, 0, 5, 64, 'rgba(0,0,0,0.5)'); rect(19, 0, 5, 64, 'rgba(0,0,0,0.5)');          // (the depth of the wall)
   for (let x = -21; x <= 21; x += 6) { rect(x, 52, 2, 64, P.IRON); rect(x, 52, 1, 64, P.IRONL); poly([[x - 1, 52], [x + 3, 52], [x + 1, 47]], P.IRONL); }          // (the portcullis, drawn up: its teeth hang in the head of the passage)
   rect(-24, 57, 48, 59, P.IRON);

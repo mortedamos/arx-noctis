@@ -20,8 +20,8 @@ import { packMap, mapCells } from './maplayout.js';
 export const GEN_VERSION = 22;          // (22: the Lower Road is an OPEN descent - wider, made of caverns, a split way and stepped terraces; see cavern.js)
 //                                        // (21: past the Mire Mother, the Weeping Falls lead down to a shrine and a waystone (her return door is gone); the mire's upper floors are rebuilt.  20: floor caches under cracked floors; the Cooper's House floor breaks (no lever); a taller Stone Bridge Tower; the Belfry's top leads left to a waystone; the Bellfounder's Cache under the Bell Tower Descent.  19: the Lower Road leads down to the Mire; the Restless Tower is now the Ossuary, going DOWN to the Moonlit Chapel; the Freezing Deep and Black Ice Falls lead down to the Frozen Caverns; the Index and Black Stairs climb to the Library and the Throne; the Pier Falls and Bell Tower Descent are serpentines.  18: the Moonlit Chapel is entered from the Great Hall, by a door at the top of a new tall stair between the Entrance Hall and the Portrait Gallery; the Gate of Arx Noctis has one door.  17: the Cistern is entered from under Karluv Bridge, and the Frozen Caverns lie beyond it)
 // A change to SOME rooms that leaves every other stone where it was does not call for a new GEN_VERSION (which sends every saved hero back to the start): count it here and name the rooms, and only a hero saved inside one of
-// them is moved, to that room's way in.  rooms: the change each one last had.  (1: the Ossuary got its second door, to the Drowned Vault.  2: Letosnik Abyss got its way into the Hoarfrost Plunge.  3: the Frozen Gallery, the Drowned Aqueduct and the Sluice were cut to fit the map.  4: the Broken Wall was shortened to make room for the Knight's Post.  5: the Bell Tower Descent was opened up.  6: the Portrait Gallery was shortened and ends in the Ballroom's door.  7: the city gate went up across the road on the Hill.)
-export const PATCH = { n: 7, rooms: { h5: 1, ls: 2, i1: 3, q3: 3, q1: 3, p1: 4, vd: 5, h2: 6, v0: 7 } };
+// them is moved, to that room's way in.  rooms: the change each one last had.  (1: the Ossuary got its second door, to the Drowned Vault.  2: Letosnik Abyss got its way into the Hoarfrost Plunge.  3: the Frozen Gallery, the Drowned Aqueduct and the Sluice were cut to fit the map.  4: the Broken Wall was shortened to make room for the Knight's Post.  5: the Bell Tower Descent was opened up.  6: the Portrait Gallery was shortened and ends in the Ballroom's door.  7: the city gate went up across the road on the Hill.  8: the city gate's passage became a door to the Cart Road; the Hill ends just past it, and the gate stands at the near end of the Cart Road.)
+export const PATCH = { n: 8, rooms: { h5: 1, ls: 2, i1: 3, q3: 3, q1: 3, p1: 4, vd: 5, h2: 6, v0: 8, vt: 8 } };
 const MAX_TRY = 60;
 
 // ------------------------------------------------------------------------------------------------ seeded random helpers
@@ -364,7 +364,7 @@ const CHAINS = [
 const SPURS = [{ of: 'h3', id: 'tbf' }, { of: 'h5', id: 'ob' }, { of: 'wf', id: 'tm', need: true }, { of: 'ls', id: 'hp' }];          // (and off the Ossuary, half way down; and off the foot of the Weeping Falls.  need: the map must find room for it there)
 const BESIDE = [{ of: 'k2', id: 'kp' }, { of: 'fb', id: 'lz' }];          // (side rooms drawn to the RIGHT of their parent on the map, level with their door)
 const UNDER = [{ of: 'wc', id: 'h5' }, { of: 'h5', id: 'dv', dx: 0 }];          // (a room reached by falling into it sits right under its room on the map; and the Drowned Vault under the Ossuary, running on to the right)
-const WALLED = new Set(['h2>an']);          // (neighbours on the map with stone between them)
+const WALLED = new Set(['h2>an', 'v0>vt']);          // (neighbours on the map with no open edge between them: stone, or - the Hill and the Cart Road - the city gate, whose door joins them)
 const LINKS = CHAINS.flatMap(c => c.slice(1).map((id, i) => [c[i], 'R', id, 'L'])).filter(l => !WALLED.has(l[0] + '>' + l[2])).concat([['vq', 'R', 'v0', 'L']]);          // (the secret hollow joins the hill's left edge)
 // the crossroads' doors (two-way): hub a, its door tag ta, the first room of the branch b, the tag of that room's door tb; mod = how the door is built (see genCorridor), lock = boss flags it needs
 const PAIRS = [
@@ -480,6 +480,14 @@ function populate(b, W, H, spec, r, S, seen, g, hasCeiling, pads, avoid = []) {
 // statues (the Graveyard pack: 1 hooded mourner, 3 knight, 4 kneeling mourner, 5 gargoyle, 6 robed woman, 7 seated mourner, 8 owl; the angel, 2, stands at the Orloj Tower): which stand in which places, and about one flat column in N gets one.
 // They are scenery behind the hero, set from a hash of the column so the random stream (and so every castle) stays as it was.
 const STATUES = { graveyard: [['gy_st1', 'gy_st3', 'gy_st4', 'gy_st6', 'gy_st7', 'gy_st8'], 14], hall: [['gy_st3', 'gy_st6', 'gy_st1', 'gy_st7'], 20], chapel: [['gy_st1', 'gy_st4', 'gy_st6', 'gy_st7', 'gy_st8'], 20], throne: [['gy_st3', 'gy_st5', 'gy_st1'], 22], underworks: [['gy_st5', 'gy_st1', 'gy_st4', 'gy_st8'], 24], cistern: [['gy_st5', 'gy_st8'], 40], swamp: [['gy_st4', 'gy_st7'], 40], village: [['gy_st1', 'gy_st6'], 42], bridge: [['gy_st1', 'gy_st3', 'gy_st6', 'gy_st7', 'gy_st4', 'gy_st8'], 8] };
+// The Great Hall's banners (cloth ones and pictures) are strewn along its rooms at random (decorate), and could bunch three and four together.  Once a room is finished, from the left, any strewn one that would
+// hang within BANNER_GAP tiles of another banner already up is taken down.  No random numbers are drawn and no stone moves: every castle is otherwise as it was.  (Banners hung by hand stay where they are.)
+const BANNER_GAP = 20;          // (tiles: the screen is 24 wide)
+function thinBanners(def, gap = BANNER_GAP) {
+  const up = def.decos.filter(d => !d.strewn && (d.t === 'banner' || (d.t === 'hang' && /^dg_banner/.test(d.img)))).map(d => d.x), down = new Set();
+  for (const d of def.decos.filter(d => d.strewn).sort((a, z) => a.x - z.x)) if (up.some(x => Math.abs(x - d.x) < gap * 16)) down.add(d); else up.push(d.x);
+  if (down.size) def.decos = def.decos.filter(d => !down.has(d));
+}
 function decorate(b, W, spec, r, g, ceilRows, flatCols) {
   const th = spec.bridge ? 'bridge' : spec.theme || ZONES[spec.zone].theme;
   const stat = STATUES[th]; if (stat) { const set = stat[0], last = []; for (const x of flatCols) if (((x * 83492791 + 17) >>> 0) % stat[1] === 0) {          // (never the same statue as either of the last two in the room)
@@ -532,7 +540,7 @@ function decorate(b, W, spec, r, g, ceilRows, flatCols) {
   if (spec.deck) { const lo = xs.map(x => x + 5).filter(x => x < W - 4); if (th === 'hall') for (const x of lo) b.d('dgtorch', x, 20); else b.torches(lo, 19); }          // a second row of torches for the lower floor          // the Hall's torches are the Sidescroller's Dungeon ones (the flame is in the sprite)
   const spread = (n, gap, fn) => { const used = []; for (let i = 0; i < n * 4 && used.length < n && flatCols.length; i++) { const x = r.pick(flatCols); if (used.some(u => Math.abs(u - x) < gap)) continue; used.push(x); fn(x); } };
   const banner = th === 'hall' ? '#7a1e2a' : th === 'throne' ? '#6a1020' : th === 'chapel' ? '#5a2a6a' : null;
-  if (banner) for (let i = 0; i < Math.round(W / 20); i++) b.d('banner', r.i(8, W - 9), 2, { len: r.i(4, 7), color: banner });
+  if (banner) for (let i = 0; i < Math.round(W / 20); i++) b.d('banner', r.i(8, W - 9), 2, { len: r.i(4, 7), color: banner, ...(th === 'hall' ? { strewn: true } : {}) });          // (strewn: the Hall's are thinned afterwards, see thinBanners)
   const place = (t, n) => { for (let i = 0; i < n && flatCols.length; i++) { const x = r.pick(flatCols); b.d(t, x, g[x]); } };
   if (th === 'hall' || th === 'chapel' || th === 'throne') place('cdl', r.i(2, 4));
   if (th === 'chapel' || th === 'throne') place('column', r.i(2, 4));
@@ -542,7 +550,7 @@ function decorate(b, W, spec, r, g, ceilRows, flatCols) {
   if (th === 'hall' || th === 'chapel' || th === 'throne' || th === 'underworks') spread(b.def.id === 'h2' ? r.i(3, 4) : r.i(1, 3), b.def.id === 'h2' ? 11 : 15, x => { if (wallRoom(b, x, g[x] - 3)) b.d('portrait', x, g[x] - 3, { ci: r.i(0, PORTRAIT_PEOPLE - 1), emo: r.pick([0, 0, 1, 1, 4, 2, 3]), frame: r.i(0, 4) }); });          // framed portraits on the walls (some are not just pictures: see portraits.js)
   if (th === 'hall') {
     spread(r.i(1, 2), 16, x => b.d('bookcase', x, g[x], { back: true })); spread(r.i(1, 2), 14, x => b.d('img', x, g[x], { img: 'dg_pillar_' + r.i(1, 4), back: true }));
-    spread(r.i(1, 2), 12, x => b.d('img', x, g[x], { img: 'dg_urn_' + r.i(1, 3) })); spread(1, 12, x => b.d('hang', x, 2, { img: 'dg_banner_' + r.i(1, 6) }));
+    spread(r.i(1, 2), 12, x => b.d('img', x, g[x], { img: 'dg_urn_' + r.i(1, 3) })); spread(1, 12, x => b.d('hang', x, 2, { img: 'dg_banner_' + r.i(1, 6), strewn: true }));
   } else if (th === 'throne') spread(1, 12, x => b.d('hang', x, 2, { img: 'dg_banner_' + r.pick([1, 4]) }));
   else if (th === 'cistern') {
     spread(r.i(1, 2), 14, x => b.d('img', x, g[x], { img: 'dg_pillar_' + r.i(1, 4), back: true })); spread(r.i(1, 2), 12, x => b.d('img', x, g[x], { img: 'dg_urn_' + r.i(1, 3) })); spread(1, 14, x => b.d('img', x, g[x], { img: 'dg_crates' }));
@@ -2248,7 +2256,7 @@ function* buildSteps(seed, opts = {}) {
   report.doorLinks = [...linked];
   const cut = fitCistern(rooms, specs, seed, report); yield stepNo / ORDER.length;
   link(rooms, linked); layoutMap(rooms); const joins = [...cut, ...joinUnder(rooms), ...joinParapets(rooms), ...joinVault(rooms, seed), ...joinPlunge(rooms)]; report.linkErrors = [...joins, ...checkLinks(rooms)];
-  for (const id of ORDER) if (rooms[id]) waterAndFlame(rooms[id]);
+  for (const id of ORDER) if (rooms[id]) { thinBanners(rooms[id]); waterAndFlame(rooms[id]); }
   const world = { seed, rooms, start: { room: 'v0', x: 12, gy: 12 }, order: ORDER.filter(id => rooms[id]), stones: ORDER.filter(id => rooms[id] && rooms[id].spawns.some(s => s.type === 'waystone')), report };
   report.ms = Math.round(now() - t0); cache.set(seed, world); if (cache.size > 6) cache.delete(cache.keys().next().value);
   return world;

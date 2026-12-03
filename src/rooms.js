@@ -93,7 +93,10 @@ export class B {
   tablet(x, gy, text, id, sign) { return this.e('tablet', x, gy, { text, id, ...(sign ? { sign } : {}) }); }
   // transitions  (side, first row, last row, target room, target tile x, target ground row)
   exit(side, from, to, room, tx, gy) { this.def.exits.push({ side, from, to, room, tx, gy }); return this; }
-  door(x, gy, room, tx, tgy, kind = 'wood') { this.def.doors.push({ x, gy, room, tx, tgy, house: kind === 'house' }); if (kind !== 'house') this.d('door', x, gy, { kind }); return this; }      // (kind 'house': no sprite - the house's own painted door is the door)
+  door(x, gy, room, tx, tgy, kind = 'wood') { this.def.doors.push({ x, gy, room, tx, tgy, house: kind === 'house' }); if (kind !== 'house' && kind !== 'painted') this.d('door', x, gy, { kind }); return this; }      // (kind 'house' or 'painted': no sprite - the door painted into the house or the city gate is the door)
+  // THE CITY GATE, centred on tile cx, on ground row 12 (citygate.js paints it): a mass too high to leap over a passage three tiles wide, with the gate's door in it (UP) to `to`.  `shut` is the far side of the passage
+  // (+1 right, -1 left), walled off: the door is the only way on.
+  cityGate(cx, shut, to, tx) { this.block(cx - 2, 3, 5, 5).block(cx - 2, 2, 1, 1).block(cx, 2, 1, 1).block(cx + 2, 2, 1, 1).block(cx + 2 * shut, 8, 1, 4); this.d('citygate', cx, 12).d('citygatefront', cx, 12); return this.door(cx, 12, to, tx, 12, 'painted'); }
   bossSeals(...cols) { this.def.seals = cols; return this; }                           // [{x, y0, y1}]
   build() { return this.def; }
 }
@@ -247,21 +250,21 @@ export function arrangeCandelabras(def) {
 // =====================================================================================================================
 {
   // THE HILL ABOVE PRAGUE - where the story begins (story.js; scenes.js OpeningScene): a rain-soaked hill, a grave with a candle burning blue on it, and the city beyond.  (keepLook: it keeps its own dim light and rain.)
-  const b = new B('v0', 'The Hill Above Prague', 6, 64, 14, { theme: 'village', weather: 'rain', ambient: 0.3, horizon: 12, tint: [0.05, 0.03, 0.14], vig: 0.6, music: 'intro', map: { x: 0, y: 4 } });
-  b.def.keepLook = true; b.floor(0, 64, 12);
+  const b = new B('v0', 'The Hill Above Prague', 6, 55, 14, { theme: 'village', weather: 'rain', ambient: 0.3, horizon: 12, tint: [0.05, 0.03, 0.14], vig: 0.6, music: 'intro', map: { x: 0, y: 4 } });
+  b.def.keepLook = true; b.floor(0, 55, 12);
   b.block(22, 11, 1, 1).block(23, 10, 4, 2).block(27, 11, 1, 1);          // a rise in the ground to jump up and over (two tiles high: the first thing to learn to do once the scene is over)
-  for (const [from, to] of [[13, 20], [30, 39], [56, 62]]) for (let x = from, i = 0; x <= to; x += 2.3, i++) b.d('img', x, 12, { img: ['gy_fence_a', 'gy_fence_b', 'gy_fence_a', 'gy_fence_c'][i % 4], fore: true, sink: 3 });          // iron fences in the foreground: he walks behind them
-  // THE CITY GATE across the road before the way down: the wall over it stands too high to leap, and its passage is choked with loose stones - nothing gets past until the sword has cleared them.  (The Lady says so as
-  // he comes to it: Game.ladyNotes.)  The road up to it is flat.  The stones are tiles; the gatehouse, its towers and the town wall are painted over and behind them (citygate.js).
-  b.block(46, 3, 5, 5).block(46, 2, 1, 1).block(48, 2, 1, 1).block(50, 2, 1, 1).crack(47, 8, 3, 4);
-  b.d('citygate', 48, 12).d('citygatefront', 48, 12);
-  b.d('img', 3, 12, { img: 'forest_tree_2', back: true }).d('img', 21, 12, { img: 'forest_tree_4', back: true }).d('img', 33, 12, { img: 'forest_tree_1', back: true }).d('img', 58, 12, { img: 'forest_tree_3', back: true });
-  b.d('img', 6, 12, { img: 'cemetery_stone-1' }).d('img', 17, 12, { img: 'cemetery_stone-3' }).d('img', 29, 12, { img: 'cemetery_stone-2' }).d('img', 30, 12, { img: 'cemetery_bush-small' }).d('img', 38, 12, { img: 'cemetery_stone-4' }).d('img', 41, 12, { img: 'cemetery_stone-1' }).d('img', 61, 12, { img: 'cemetery_bush-small' });
+  for (const [from, to] of [[13, 20], [30, 39]]) for (let x = from, i = 0; x <= to; x += 2.3, i++) b.d('img', x, 12, { img: ['gy_fence_a', 'gy_fence_b', 'gy_fence_a', 'gy_fence_c'][i % 4], fore: true, sink: 3 });          // iron fences in the foreground: he walks behind them
+  // THE CITY GATE across the road where the hill ends: the wall over it stands too high to leap, and its passage is choked with loose stones - nothing gets past until the sword has cleared them.  (The Lady says so as
+  // he comes to it: Game.ladyNotes.)  Behind the stones is the gate's door, the way down to the Cart Road (UP).  The road up to it is flat.  The stones are tiles; the gatehouse, its towers and the town wall are painted
+  // over and behind them (citygate.js).  The room ends just past the gate, so the town wall runs on off the screen.
+  b.cityGate(48, 1, 'vt', 6).crack(47, 8, 3, 4);
+  b.d('img', 3, 12, { img: 'forest_tree_2', back: true }).d('img', 21, 12, { img: 'forest_tree_4', back: true }).d('img', 33, 12, { img: 'forest_tree_1', back: true });
+  b.d('img', 6, 12, { img: 'cemetery_stone-1' }).d('img', 17, 12, { img: 'cemetery_stone-3' }).d('img', 29, 12, { img: 'cemetery_stone-2' }).d('img', 30, 12, { img: 'cemetery_bush-small' }).d('img', 38, 12, { img: 'cemetery_stone-4' }).d('img', 42, 12, { img: 'cemetery_stone-1' });
   b.d('grave', 10, 12); b.e('tablet', 9, 12, { id: 'tabgrave', narr: true, text: 'You cannot read this because of the tears in your eyes. You miss her terribly.' });          // (the headstone he kneels at: you can read it, after a fashion)
-  b.d('img', 7, 12, { img: 'gy_st4', back: true }).d('img', 19, 12, { img: 'gy_st1', back: true }).d('img', 25, 10, { img: 'gy_st5' }).d('img', 36, 12, { img: 'gy_st3', back: true }).d('img', 32, 12, { img: 'gy_st7', back: true }).d('img', 27, 11, { img: 'gy_st8' }).d('img', 58, 12, { img: 'gy_st6', back: true });          // statues on the hill (Graveyard pack): a kneeling mourner beside her grave, the others among the stones and behind the fences, a gargoyle on the rise and an owl at the end of it
-  b.tablet(54, 12, '', 'tabv0');
+  b.d('img', 7, 12, { img: 'gy_st4', back: true }).d('img', 19, 12, { img: 'gy_st1', back: true }).d('img', 25, 10, { img: 'gy_st5' }).d('img', 36, 12, { img: 'gy_st3', back: true }).d('img', 32, 12, { img: 'gy_st7', back: true }).d('img', 27, 11, { img: 'gy_st8' });          // statues on the hill (Graveyard pack): a kneeling mourner beside her grave, the others among the stones and behind the fences, a gargoyle on the rise and an owl at the end of it
+  b.tablet(40, 12, '', 'tabv0');          // (her word before the gate: go down to the city)
   b.e('upgrade', 25, 10, { kind: 'silberzahn', id: 'got_silberzahn' });          // the hero's sword, on top of the rise (a new game only: see game.js; the Player cannot swing until it is taken)
-  b.exit('R', 9, 11, 'vt', 1, 12).exit('L', 9, 11, 'vq', 24, 12);          // (the way down to the Cart Road, and so to Prague; and, far to the left, past the stones: the way into the hollow under the yew - a secret: no arrow, no label, not on the map)
+  b.exit('L', 9, 11, 'vq', 24, 12);          // (far to the left, past the stones: the way into the hollow under the yew - a secret: no arrow, no label, not on the map.  The way down to the Cart Road is the door in the city gate)
   add(b);
 }
 {
@@ -279,16 +282,17 @@ export function arrangeCandelabras(def) {
 {
   // THE CART ROAD - the way down from the hill to the city, and the first thing the hero walks that is not a scene: a gentle road where the pace is slower than in Prague, with a little of everything to learn by doing and no signs to say how.
   // (Everything here is something the hill has already shown him once - the rise he jumped to reach the sword - or something he finds out by trying: a low wall you cannot walk through, a barrel and a stranger who are struck, a dead man who
-  // rises and must be fought, a platform to jump up on, a stack of crates, and a carter beside his broken wagon who presses a gift on him.)  The hill's iron fences and graves thin out on the left; the lamps, crates and houses of the city come in on the right.
+  // rises and must be fought, a platform to jump up on, a stack of crates, and a carter beside his broken wagon who presses a gift on him.)  He comes out of the door of the city gate on the left; the last of the hill's
+  // bushes thin out along the road, and the lamps, crates and houses of the city come in on the right.
   const b = new B('vt', 'The Cart Road', 6, 72, 14, { theme: 'village', weather: 'embers', ambient: 0.34, horizon: 12, tint: [0.1, 0.04, 0.08], vig: 0.55, music: 'intro', map: { x: 0, y: 4 } });
   b.floor(0, 72, 12);
+  b.cityGate(6, -1, 'v0', 48);                                               // the gate he came through, from the road's side: its door goes back up to the hill
   b.block(13, 11, 2, 1);                                                     // a low wall of fallen stones across the road: the first jump (one tile)
   b.plat(33, 5, 9);                                                          // a plank platform, three tiles up, with something to hit on it
   b.block(52, 10, 3, 2);                                                     // a stack of crates: the second jump (two tiles)...
   b.plat(57, 4, 8);                                                          // ...and a platform beyond it, to jump on from the top of the stack
-  for (const [from, to] of [[2, 9]]) for (let x = from, i = 0; x <= to; x += 2.3, i++) b.d('img', x, 12, { img: ['gy_fence_a', 'gy_fence_b', 'gy_fence_a', 'gy_fence_c'][i % 4], fore: true, sink: 3 });          // the last of the hill's iron fences
-  b.d('img', 3, 12, { img: 'forest_tree_4', back: true }).d('img', 10, 12, { img: 'forest_tree_2', back: true }).d('img', 22, 12, { img: 'forest_tree_3', back: true }).d('img', 29, 12, { img: 'forest_tree_1', back: true });
-  b.d('img', 6, 12, { img: 'cemetery_stone-2' }).d('img', 11, 12, { img: 'cemetery_bush-small' }).d('img', 17, 12, { img: 'cemetery_bush-small' }).d('img', 24, 12, { img: 'cemetery_bush-large', back: true });          // (a last stone, and bushes by the road)
+  b.d('img', 22, 12, { img: 'forest_tree_3', back: true }).d('img', 29, 12, { img: 'forest_tree_1', back: true });
+  b.d('img', 11, 12, { img: 'cemetery_bush-small' }).d('img', 17, 12, { img: 'cemetery_bush-small' }).d('img', 24, 12, { img: 'cemetery_bush-large', back: true });          // (bushes by the road)
   b.d('img', 31, 12, { img: 'town_lamp' }).d('img', 48, 12, { img: 'town_lamp' }).d('img', 62, 12, { img: 'town_lamp' });          // the first street lamps
   b.d('img', 45, 12, { img: 'town_cart' }).d('img', 39, 12, { img: 'town_crates', back: true });          // the carter's wagon (a wheel off), and crates stacked behind him
   b.house(67, 12, 'town_house_3', [], false);          // the first house of the city, not yet burning (its small fires are lit only when Prague burns)
@@ -296,7 +300,7 @@ export function arrangeCandelabras(def) {
   b.e('statue', 35, 9, { drop: 'heart' }).e('statue', 59, 8, { drop: 'coin' });          // (a breakable one on each platform)
   b.e('zombie', 27, 12).e('zombie', 64, 12);          // the two easy ones: slow, they rise from the ground when you come near and walk straight at you
   b.e('villager', 41, 12, { kind: 'oldman', calm: true, stand: true, title: 'CARTER', text: 'MY CART SPLIT AN AXLE LEAVING THE CITY, AND NOW I SIT HERE AND LISTEN TO IT. IT HAS SOUNDED WRONG ALL NIGHT. I AM NOT GOING BACK. YOU ARE GOING DOWN, I THINK. TAKE THIS - IT HAS CLOSED WORSE WOUNDS THAN YOURS.', again: 'GO ON, THEN. I WILL STAY WITH THE WAGON. MIND THE ROAD BELOW.', gifts: ['it_bandage'] });
-  b.exit('L', 9, 11, 'v0', 62, 12).exit('R', 9, 11, 'v1', 1, 12);
+  b.exit('R', 9, 11, 'v1', 1, 12);
   add(b);
 }
 {

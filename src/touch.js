@@ -3,6 +3,7 @@
 //   * the D-PAD is one round pad: slide a thumb round it to run, duck or go through a door (UP is also USE, like the arrow key);
 //   * JUMP and HIT are the two big buttons (and double as OK / BACK in the menus, as Z and X do);  DASH, ITEM (use what is selected) and the two small arrows that change it are on the right;
 //   * the buttons along the top: MAP, MENU (pause), full screen.  In menus only the D-pad, OK and BACK show; tapping a menu item picks it, and tapping the item box in the corner changes the item.
+//     On the title screen the two big buttons are lettered OK and BACK, and there is no MENU.
 // Every button holds the same named actions a key would (Input.touchHold / touchRelease), so the game does not know the difference.
 import { Input, ownKeys } from './input.js';
 import { isNative } from './native.js';
@@ -17,6 +18,7 @@ const CSS = `
 #touch .tb.on { transform: scale(0.92); opacity: 1; background: radial-gradient(circle at 40% 35%, rgba(205,142,60,0.8), rgba(96,42,20,0.85)); }
 #touch .hide { display: none; }
 #touch .tb.small { font-size: calc(var(--u) * 0.42); border-radius: 30%; }
+#touch.ontitle .tb.fs { left: calc(50% - var(--u) * 0.4) !important; }   /* (with no MENU beside it on the title screen, the full-screen square stands in the middle) */
 #touch .dpad { left: calc(env(safe-area-inset-left, 0px) + var(--u) * 0.45); bottom: calc(env(safe-area-inset-bottom, 0px) + var(--u) * 0.45); width: calc(var(--u) * 3.3); height: calc(var(--u) * 3.3); }
 #touch .dpad i { position: absolute; font-style: normal; font-size: calc(var(--u) * 0.55); line-height: 1; color: rgba(240,220,174,0.75); width: 33%; height: 33%; display: flex; align-items: center; justify-content: center; border-radius: 50%; }
 #touch .dpad i.on { color: #fff; background: rgba(205,142,60,0.7); }
@@ -91,11 +93,14 @@ export const Touch = {
   },
   blip(a) { Input.touchHold(a); setTimeout(() => Input.touchRelease(a), 70); },
 
-  // called every step: which buttons make sense right now (the whole set while playing; just pad, OK and BACK in menus)
+  // called every step: which buttons make sense right now (the whole set while playing; just pad, OK and BACK in menus), and what they are lettered
   sync(g) {
-    if (!this.on) return; const s = g.state, base = s === 'play' ? 'play' : (s === 'pause' || s === 'map') ? 'pause' : 'menu', dash = !!(g.save && g.save.abilities && g.save.abilities.dash), mode = base + (dash ? '+dash' : '');
-    if (mode === this.mode) return; this.mode = mode;
-    for (const b of this.btns) b.el.classList.toggle('hide', !b.modes.includes(base) || (b.needs === 'dash' && !dash));       // (the DASH button waits until the dash power is won)
+    if (!this.on) return; const s = g.state, base = s === 'play' ? 'play' : (s === 'pause' || s === 'map') ? 'pause' : 'menu', title = s === 'title', dash = !!(g.save && g.save.abilities && g.save.abilities.dash), mode = base + (title ? '+title' : '') + (dash ? '+dash' : '');
+    if (mode === this.mode) return; this.mode = mode; this.root.classList.toggle('ontitle', title);
+    for (const b of this.btns) {
+      b.el.classList.toggle('hide', !b.modes.includes(base) || (b.needs === 'dash' && !dash) || (title && !!b.notOnTitle));       // (the DASH button waits until the dash power is won; the title screen has nothing for MENU to pause)
+      if (b.onTitle) b.el.textContent = title ? b.onTitle : b.label;
+    }
   },
 
   build() {
@@ -114,8 +119,9 @@ export const Touch = {
       e.addEventListener('pointerdown', down); e.addEventListener('pointerup', up); e.addEventListener('pointercancel', up); e.addEventListener('lostpointercapture', up); addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true); this.rels.push(() => up(null));
       root.appendChild(e); this.btns.push({ el: e, modes }); return e;
     };
-    button('JUMP', ['jump', 'confirm'], { right: 0.3, bottom: 1.5 }, 1.35, ALL);
-    button('HIT', ['attack', 'back'], { right: 1.95, bottom: 0.4 }, 1.35, ALL);
+    const big = (label, onTitle, acts, pos) => { button(label, acts, pos, 1.35, ALL); Object.assign(this.btns[this.btns.length - 1], { label, onTitle }); };          // (on the title screen they say what they do there)
+    big('JUMP', 'OK', ['jump', 'confirm'], { right: 0.3, bottom: 1.5 });
+    big('HIT', 'BACK', ['attack', 'back'], { right: 1.95, bottom: 0.4 });
     button('DASH', ['dash'], { right: 3.65, bottom: 1.55 }, 1.05, ['play']); this.btns[this.btns.length - 1].needs = 'dash';
     button('ITEM', ['spell'], { right: 1.95, bottom: 2.95 }, 1.05, ['play']);
     button('‹', ['itemPrev'], { right: 3.2, bottom: 3.15 }, 0.62, ['play'], 'small');
@@ -124,9 +130,10 @@ export const Touch = {
     const top = (at, w, label, acts, modes) => button(label, acts, { top: 'calc(env(safe-area-inset-top, 0px) + 6px)', left: `calc(50% + var(--u) * ${at})` }, 0.74, modes, 'small', w);          // (centred as a row: MAP 1.15 wide, MENU 1.45, the full-screen square 0.8, 0.15 between)
     top(-1.875, 1.15, 'MAP', ['map'], ['play']);
     top(-0.575, 1.45, 'MENU', ['pause', 'back', 'esc'], ALL).style.fontSize = 'calc(var(--u) * 0.34)';          // (four letters, so a smaller size than MAP's: the word has to fit inside the button)
+    this.btns[this.btns.length - 1].notOnTitle = true;
     const de = document.documentElement, reqFs = de.requestFullscreen || de.webkitRequestFullscreen, exitFs = document.exitFullscreen || document.webkitExitFullscreen;
     if (reqFs && !isNative()) {                                                                                                        // (phones that have no full screen, such as the iPhone's Safari, get no button; nor does the Android app, which is full screen already)
-      const fs = top(1.025, 0.8, '⛶', [], ALL); fs.addEventListener('pointerup', () => {
+      const fs = top(1.025, 0.8, '⛶', [], ALL); fs.classList.add('fs'); fs.addEventListener('pointerup', () => {
         try { if (document.fullscreenElement || document.webkitFullscreenElement) exitFs.call(document); else { const p = reqFs.call(de); if (p && p.then) p.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {}); } } catch {}
       });
     }
