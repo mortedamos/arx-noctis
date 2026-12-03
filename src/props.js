@@ -56,8 +56,7 @@ export class Pickup extends Entity {
   update(g) {
     this.t++; const p = g.player, room = g.room;
     const pc = { x: p.x, y: p.y - 16 }, d = dist(this.x, this.y - 5, pc.x, pc.y);
-    const reach = g.save && g.save.flags.got_lantern ? 96 : 44;          // (the Marshlight Lantern's wisp draws loot from much further)
-    const lamp = !!(g.save && g.save.flags.got_lantern);
+    const lamp = g.hasWisp(), reach = lamp ? 96 : 44;          // (the Marshlight Lantern's wisp draws loot from much further)
     if (this.item && g.save && itemFull(g.save, this.item)) { this.magnet = false; this.touched = false; }          // (an item you are already full of is not drawn to you, by the wisp or otherwise: it waits until you have room)
     if (this.blocked && d > 64) { this.blocked = false; this.touched = false; }          // (a pickup you are already full of is left alone until you walk away from it and come back)
     if (this.t > 24 && !p.dead && !this.blocked && !(this.item && g.save && itemFull(g.save, this.item)) && (lamp ? (this.touched || d < 20) : d < reach)) this.magnet = true;          // (with the lantern, the wisp must first fly out and TOUCH the loot - see Player.stepLantern; then it comes)
@@ -162,6 +161,7 @@ export class Statue {
 // Anything breakable gives off little drifting sparks in the colour of what is inside (real particles in the effects layer - no painted glow): big enough to be seen, and a few every second
 function breakSparkle(g, t, b, rgb) {
   if (!g || t % 7 || Math.random() > 0.34 || b.x + b.w < g.camera.x - 20 || b.x > g.camera.x + 400) return;
+  if (g.room && g.room.id === 'vt' && !g.save.flags.sword_light) return;          // (in the Cart Road nothing sparkles until the light from his sword has shown him what it means: scenes.js SwordLightScene)
   const k = rgb.map(v => v / 255);
   g.fx.emit({ x: b.x + rand(0, b.w), y: b.y + rand(b.h * 0.1, b.h * 0.95), vx: rand(-0.1, 0.1), vy: -rand(0.15, 0.42), life: rand(60, 110), s0: rand(7, 10.5), s1: 2, c0: k, c1: [1, 1, 0.92], a0: 1, a1: 0, kind: 6 });
   if (Math.random() < 0.5) g.fx.emit({ x: b.x + rand(0, b.w), y: b.y + rand(b.h * 0.3, b.h), vx: rand(-0.06, 0.06), vy: -rand(0.08, 0.25), life: rand(40, 80), s0: rand(4, 6), s1: 1.5, c0: [1, 1, 0.95], c1: k, a0: 1, a1: 0, kind: 6 });

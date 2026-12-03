@@ -23,7 +23,8 @@
 ;  Wherever a speaker is named (a [convo], a [boss ...] talk, these scenes) THE LADY and HER VOICE, in any capitals, are her: her handwriting, and the name tag over the box says what you wrote.  Anyone else is drawn as a person speaking.
 ;  So do not put a colon in the first words of a line that is meant to be plain speech: she has no colons anyway (in her handwriting they turn into dashes).
 ;
-;  What people SAY (talks, villagers, the Keeper, the Lady, the tablets) is written in ordinary sentence case.  The intro, the opening and ending cards, the signs and the door messages are in capitals (the game's font).  Keep the lines for boxes short enough to read.
+;  What people SAY (talks, villagers, the Keeper, the Lady, the tablets), the signs and the door messages are all lettered in her handwriting, so write them in ordinary sentence case, with capitals on names.  The intro and the opening and
+;  ending cards are in capitals (the game's font).  Keep the lines for boxes short enough to read.
 ; =====================================================================================================================
 
 [opening]
@@ -451,53 +452,53 @@ The Lady: The cold came up from the foundations the day the sun was taken, clawi
 ; ---------------------------------------------------------------------------------------------------------------------
 
 [sign orloj]
-THE ORLOJ TOWER - THE DOOR IS HIGH, AND LOCKED. IT NEEDS THE KEY OF TIN.
+The Orloj Tower - the door is high, and locked. It needs the Key of Tin.
 
 [sign mire]
-THE LOWER ROAD - THE DOOR IS HIGH. ONLY A WINGED LEAP WILL REACH IT. THE ROAD GOES DOWN TO THE WEEPING MIRE, WHICH ENDS WHERE ITS MOTHER WAITS.
+The Lower Road - the door is high. Only a winged leap will reach it. The road goes down to the Weeping Mire, which ends where its Mother waits.
 
 [sign hall]
-THE GREAT HALL OF ARX NOCTIS - THE GATE OF THE KEEP. THE DOMAIN OF THE LORD OF SHADOWS.
+The Great Hall of Arx Noctis - the gate of the keep. The domain of the Lord of Shadows.
 
 [sign chapel]
-THE MOONLIT CHAPEL OF ARX NOCTIS - THE DOOR AT THE FOOT OF THE OSSUARY. IT OPENS WHEN THE MASTERS OF THE GREAT HALL AND OF THE FROZEN CAVERNS ARE DEAD.
+The Moonlit Chapel of Arx Noctis - the door at the foot of the Ossuary. It opens when the masters of the Great Hall and of the Frozen Caverns are dead.
 
 ; (the signpost in the middle of the floor at the foot of the Weeping Falls, past the Mire Mother)
 [sign falls]
-THE WEEPING FALLS - TO THE LEFT, THE WAYSTONE. TO THE RIGHT, THE SHRINE.
+The Weeping Falls - to the left, the waystone. To the right, the shrine.
 
 ; (the sign before the Keeper's door)
 [sign shc]
-SOMETHING IN THE DARK SELLS WHAT THE DEAD NO LONGER NEED.
+Something in the dark sells what the dead no longer need.
 
 [sign library]
-THE LIBRARY OF AGES - LOCKED. THE KEY LIES IN THE FROZEN CAVERNS, BEYOND THE CISTERN.
+The Library of Ages - locked. The key lies in the Frozen Caverns, beyond the Cistern.
 
 [sign crypts]
-THE CRYPTS - THE WAY OPENS TO THE FIRE OF YOUR WILL.
+The Crypts - the way opens to the fire of your will.
 
 [sign throne]
-THE SHADOW THRONE - A LIBRARIAN LOCKED DOOR BEYOND A CRYSTAL SEAL WHERE TWO SIGILS ALIGHT UPON THE DEATHS OF THE COUNT OF THE CRYPTS AND THE CLOCKWORK LORD.
+The Shadow Throne - a Librarian locked door beyond a crystal seal where two sigils alight upon the deaths of the Count of the Crypts and the Clockwork Lord.
 
 ; (the sign before the Keeper's door)
 [sign shu]
-SOMETHING IN THE DARK SELLS WHAT THE DEAD NO LONGER NEED.
+Something in the dark sells what the dead no longer need.
 
 ; (the sign before the Keeper's door)
 [sign shl]
-SOMETHING IN THE DARK SELLS WHAT THE DEAD NO LONGER NEED.
+Something in the dark sells what the dead no longer need.
 
 ; (the sign before the Keeper's door)
 [sign sht]
-SOMETHING IN THE DARK SELLS WHAT THE DEAD NO LONGER NEED.
+Something in the dark sells what the dead no longer need.
 
 ; (the sign before the Keeper's door in the Cooper's cellar, under the house in Smouldering Lane)
 [sign shk]
-SOMETHING IN THE DARK SELLS WHAT THE DEAD NO LONGER NEED.
+Something in the dark sells what the dead no longer need.
 
 ; (the sign by the way out of the Cooper's cellar)
 [sign cellarexit]
-EXIT
+Exit
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ;  PEOPLE INDOORS  (by room id)
@@ -647,31 +648,67 @@ Come back with more. I am patient.
 I take gold. Only gold. Not promises.
 
 ; ---------------------------------------------------------------------------------------------------------------------
+;  THINGS SHE POINTS OUT  (she appears and says these the first time; one box a line, the same rule as [bell])
+; ---------------------------------------------------------------------------------------------------------------------
+
+; on the Hill, at the wall of loose stones across the road
+[lady hill wall]
+The Lady: You need to break these to go forward...
+
+; in the Cart Road, at the first thing that can be broken: first while the light gathers on his sword...
+[lady cart road]
+The Lady: Oh my. Look - your sword...
+
+; ...and then, when the light has passed to the thing
+[lady cart road light]
+The Lady: Silverfang is casting a light upon that object. Strike it with your blade! See what fate has in store...
+
+; the first time he stands on cracked floor, before he has the Alembic Strike
+[lady cracked floor]
+The Lady: There is a draft coming up from that floor. I wonder what is below? I think you can break that, but not with your current abilities.
+
+; the first time he comes to a crystal barrier, before he has Vitriol
+[lady crystal]
+The Lady: That crystal barrier is magical, but perhaps it could be broken with a thunderous noise...
+
+; the first time he comes into the Ballroom, before the music takes her...
+[lady ballroom]
+The Lady: What is that? That music... it's drawing me in...
+
+; ...and when he has shattered the shape that held her
+[lady ballroom free]
+The Lady: Thank you. I was trapped! The music had a hold of me...
+
+; ---------------------------------------------------------------------------------------------------------------------
 ;  DOORS
 ; ---------------------------------------------------------------------------------------------------------------------
 
 [door locked]
-THE DOOR IS LOCKED. IT NEEDS THE {KEY}.
+The door is locked. It needs the {KEY}.
 
 [door sigils]
-THE DOOR WILL NOT OPEN. {LIT} OF {TOTAL} SIGILS BURN. {HINTS}
+The door will not open. {LIT} of {TOTAL} sigils burn. {HINTS}
+
+; the way out of the Ballroom, sealed until he has shattered the shape that holds her
+[door ballroom]
+The way is sealed. It will not open until the shape that holds her is broken.
 
 [sigil unlocked]
 ; shown under the sigil, in the middle of the screen, the moment a boss falls whose death lights a sigil on a sealed door
 A SIGIL HAS BEEN UNLOCKED UPON A SEALED DOOR.
 
 [lockhint boss_h4]
-THE PHANTOM STEED YET RIDES THE GREAT HALL, THROUGH THE GATE OF ARX NOCTIS.
+The Phantom Steed yet rides the Great Hall, through the gate of Arx Noctis.
 
 [lockhint boss_ib]
-THE RIMEWYRM KEEPS THE END OF THE FROZEN CAVERNS, BEYOND THE CISTERN UNDER KARLUV BRIDGE.
+The Rimewyrm keeps the end of the Frozen Caverns, beyond the Cistern under Karluv Bridge.
 
 [lockhint boss_u3]
-THE CRIMSON COUNT WAITS IN THE CRYPTS: BURN THE BARRICADE IN THE GALLERY.
+The Crimson Count waits in the Crypts: burn the barricade in the gallery.
 
 [lockhint boss_og]
-THE BOILER GOLEM KEEPS THE FIRES AT THE TOP OF ORLOJ TOWER.
+The Boiler Golem keeps the fires at the top of Orloj Tower.
 
 [lockhint boss_kb]
-THE HIEROPHANT WORKS THE CLOCKWORK DUNGEON IN PRAGUE: THE HIGH DOOR LEADS UP ORLOJ TOWER WHERE YOU NEED THE KEY OF TIN.
+The Hierophant works the Clockwork Dungeon in Prague: the high door leads up Orloj Tower where you need the Key of Tin.
 

@@ -2,10 +2,10 @@
 // healing and mana, throwing weapons, and a few things that make the hero lastingly stronger (each of those only once per stall).
 // Shopkeeper  - the prop you speak to (UP);  ShopScreen - the menu that opens (game.state 'shop').
 import { chatter, typeStep } from './voices.js';
-import { drawText, wrapText, hasFace } from './font.js';
+import { drawText, wrapText, hasFace, handText } from './font.js';
 import { Input } from './input.js';
 import { Audio_ as A } from './audio.js';
-import { W, H, clamp, rand } from './util.js';
+import { W, H, clamp, rand, sentenceCase } from './util.js';
 import { ITEMS, ITEM_ORDER, addItem } from './itemdata.js';
 import { ENCH } from './enchant.js';
 import { drawSheet } from './assets.js';
@@ -104,7 +104,7 @@ export class ShopScreen {
     // the Keeper, large, at the left, with what it says beneath
     const kx = 54, ky = 142; const gl = ctx.createRadialGradient(kx, ky - 40, 4, kx, ky - 40, 70); gl.addColorStop(0, 'rgba(150,80,220,0.35)'); gl.addColorStop(1, 'rgba(60,20,110,0)'); ctx.fillStyle = gl; ctx.fillRect(0, 40, 112, 130);
     const [ksheet, kfr] = this.pose.cell; drawSheet(ctx, ksheet, kfr, kx, ky, { ay: 1, scale: 2, dir: 1 });
-    const words = this.say.slice(0, Math.floor(this.shown)), sf = hasFace('npc') ? 'npc' : 'mixed'; wrapText(words, 100, 1, sf).forEach((ln, i) => drawText(ctx, ln, 8, 148 + i * 10, { color: VIOLET, font: sf }));
+    const sf = hasFace('hand') ? 'hand' : 'mixed', whole = sentenceCase(this.say), words = (sf === 'hand' ? handText(whole) : whole).slice(0, Math.floor(this.shown)); wrapText(words, 100, 1, sf).forEach((ln, i) => drawText(ctx, ln, 8, 148 + i * 10, { color: VIOLET, font: sf }));
     drawText(ctx, 'THE KEEPER', 8, 12, { color: VIOLET, scale: 1.3, outline: '#000' });
     // the wares
     panel(ctx, 112, 8, W - 118, H - 16, 0.92); drawText(ctx, 'WARES', 122, 14, { color: GOLD, scale: 1.2 }); drawText(ctx, 'GOLD ' + S.gold, W - 12, 14, { align: 'right', color: GOLD, scale: 1.2 });

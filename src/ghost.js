@@ -9,10 +9,11 @@ const isBlue = c => !!c && c[2] >= 0.7 && c[2] > c[0] + 0.22;                   
 
 export class Ghost {
   constructor(g) { this.g = g; this.x = 0; this.y = 0; this.a = 0; this.t = 0; this.force = 0; this.scene = 0; this.snapped = false; }          // (scene: frames left of the moment she steps out of the lantern - the one time she can be seen once he carries it)
-  snap() { this.snapped = false; }                                            // (on entering a room: she is simply beside him again)
+  snap() { this.snapped = false; this.at = null; this.face = 0; }                                            // (on entering a room: she is simply beside him again)
   reveal(frames = 240) { this.force = Math.max(this.force, frames); }          // a gravestone speaks: for a while she can be seen
   update() {
     const g = this.g, p = g.player; this.t++; if (this.force > 0) this.force--; if (this.scene > 0) this.scene--;
+    if (this.at) { this.x = this.at.x + Math.sin(this.t * 0.031) * 2; this.y = this.at.y + Math.sin(this.t * 0.047) * 2; this.snapped = true; return; }          // (a scene has stood her somewhere: at, and face = the way she looks)
     const tx = p.x - p.dir * 22 + Math.sin(this.t * 0.031) * 5, ty = p.y - 5 + Math.sin(this.t * 0.047) * 3;
     if (!this.snapped || Math.hypot(this.x - tx, this.y - ty) > 160) { this.x = tx; this.y = ty; this.snapped = true; }
     this.x += (tx - this.x) * 0.045; this.y += (ty - this.y) * 0.06;
@@ -25,12 +26,14 @@ export class Ghost {
     return Math.min(1, v);
   }
   draw(ctx, cx, cy) {
-    const g = this.g, p = g.player; if (!g.room || !g.save || p.dead || (g.save.flags.got_lantern && !(this.scene > 0))) return;          // (once he carries the wisp - which is her - the ghost is gone)
+    const g = this.g, p = g.player; if (!g.room || !g.save || p.dead || (g.ball && g.ball.holds) || (g.hasWisp() && !(this.scene > 0))) return;          // (once he carries the wisp - which is her - the ghost is gone; and in the Ballroom the music may hold her: ballroom.js)
     const v = this.sense(); this.a += (v - this.a) * (v > this.a ? 0.07 : 0.045); if (this.a < 0.02) return;
     const x = this.x - cx, y = this.y - cy, flick = 0.9 + 0.1 * Math.sin(this.t * 0.21) + 0.05 * Math.sin(this.t * 0.53);
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     const gr = ctx.createRadialGradient(x, y - 22, 2, x, y - 22, 34); gr.addColorStop(0, 'rgba(150,190,255,' + (0.20 * this.a).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(150,190,255,0)'); ctx.fillStyle = gr; ctx.fillRect(x - 34, y - 56, 68, 68);          // a faint halo
     ctx.restore();
-    drawSheet(ctx, 'ghost_lady', Math.floor(this.t / 10) % 7, x, y, { dir: p.dir, alpha: this.a * 0.82 * flick });
+    const f = Math.floor(this.t / 10) % 7, dir = this.face || p.dir;
+    drawSheet(ctx, 'ghost_lady', f, x, y, { dir, alpha: this.a * (this.at ? 1 : 0.82) * flick });
+    if (this.at) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; drawSheet(ctx, 'ghost_lady', f, x, y, { dir, alpha: this.a * 0.12 * flick }); ctx.restore(); }          // (stood forward by a scene of her own, she shines - a little: more and she burns out to a white shape)
   }
 }

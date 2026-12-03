@@ -5,13 +5,15 @@
 // with its battlements, and a dark slate roof; slender turrets with slits stand at the corners.  The statues are the Graveyard pack's (the knight, the robed saints), recoloured to sandstone.  Drawn once on an off-screen
 // canvas whose bottom edge is the ground.  Everything here is as it stood before 1541.
 import { IMG } from './assets.js';
+import { pragueArms } from './praguearms.js';
+import { masonry, grain, chipEdges } from './masonry.js';
 
 export const BT_W = 168, BT_H = 498;
 let cache = null;
 const hs = (a, b) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };
 
 // a sprite with its colours taken out: its light and dark mapped on to a ramp of sandstone (the Graveyard statues are mossy grey-green), optionally mirrored
-function stoneOf(im, lo, hi, flip) {
+export function stoneOf(im, lo, hi, flip) {
   const cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height; const x = cv.getContext('2d');
   if (flip) { x.translate(im.width, 0); x.scale(-1, 1); } x.drawImage(im, 0, 0);
   try {
@@ -30,14 +32,8 @@ export function bridgeTower() {
   const P = { L: '#8a7a66', S: '#6b5d4c', D: '#4a3f34', DD: '#221c17', N: '#0d0b0a', W: '#9c8c74', IRON: '#2a2520', LIT: 'rgba(255,240,210,0.16)',
     RF: '#46464e', RL: '#6a6a74', RD: '#26262c' };
   const rect = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
-  // masonry: courses of stone, a little different from one another, laid in the gaps of a dark mortar
-  const wall = (x0, x1, h0, h1, seed) => {
-    rect(x0, Y(h1), x1 - x0, h1 - h0, P.DD);
-    for (let y = Y(h1), r = 0; y < Y(h0); y += 8, r++) for (let x = x0 - (r % 2 ? 8 : 0); x < x1; x += 16) {
-      const bx = Math.max(x, x0), bw = Math.min(x + 16, x1) - bx, k = hs(x * 3.1 + seed, r), tone = k > 0.62 ? P.L : k > 0.2 ? P.S : P.D;
-      if (bw > 1) { rect(bx, y, bw - 1, 7, tone); rect(bx, y, bw - 1, 1, P.LIT); rect(bx, y + 6, bw - 1, 1, 'rgba(0,0,0,0.2)'); }
-    }
-  };
+  // uneven courses of sandstone in dark mortar (masonry.js)
+  const wall = (x0, x1, h0, h1, seed, o) => masonry(c, x0, Y(h1), x1 - x0, h1 - h0, { tones: [[P.L, 32], [P.S, 40], [P.D, 18], ['#7c6350', 6], ['#5f5c4b', 5], ['#44382f', 4]], mortar: P.DD, seed, course: 8, block: 15, ...o });
   // a pointed arch: straight up to the spring height, then two curves meeting at the apex.  (cx, the foot h0, half-width hw, spring height hsp, apex height ha)
   const pointed = (cx, h0, hw, hsp, ha, col) => { c.fillStyle = col; c.beginPath(); c.moveTo(cx - hw, Y(h0)); c.lineTo(cx - hw, Y(hsp)); c.quadraticCurveTo(cx - hw, Y(ha - 6), cx, Y(ha)); c.quadraticCurveTo(cx + hw, Y(ha - 6), cx + hw, Y(hsp)); c.lineTo(cx + hw, Y(h0)); c.closePath(); c.fill(); };
   const outline = (cx, h0, hw, hsp, ha, col, w = 1) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(cx - hw, Y(hsp)); c.quadraticCurveTo(cx - hw, Y(ha - 6), cx, Y(ha)); c.quadraticCurveTo(cx + hw, Y(ha - 6), cx + hw, Y(hsp)); c.stroke(); };
@@ -59,11 +55,11 @@ export function bridgeTower() {
 
   // ---------------------------------------------------------------- the body: the walls, quoins and plinth
   wall(8, 160, 14, 426, 3);
-  for (const x0 of [8, 152]) for (let y = Y(426), r = 0; y < Y(14); y += 12, r++) { rect(x0, y, 8, 11, P.L); rect(x0, y, 8, 1, P.LIT); rect(x0 + (x0 < 80 ? 7 : 0), y, 1, 11, P.D); }
-  rect(0, Y(14), 168, 14, P.D); rect(0, Y(14), 168, 3, P.L); for (let x = 0; x < 168; x += 14) rect(x, Y(11), 1, 11, P.DD);
+  for (const x0 of [8, 152]) for (let y = Y(426), r = 0; y < Y(14); r++) { const h = 9 + Math.floor(hs(r, x0) * 6), w = 6 + Math.floor(hs(x0, r + 4) * 5), x = x0 < 80 ? x0 : x0 + 8 - w; wall(x, x + w, BT_H - y - h, BT_H - y, 500 + x0 + r, { tones: [[P.L, 3], [P.W, 1], [P.S, 1]], course: h + 2, block: 16 }); y += h; }          // (the corner stones, long and short, thick and thin)
+  wall(0, 168, 0, 12, 41, { tones: [[P.D, 3], [P.S, 2]], course: 13, block: 15, wear: 1.5 }); wall(0, 168, 11, 14, 42, { tones: [[P.L, 3], [P.S, 1]], course: 5, block: 13, wear: 1.5 });
   // ---------------------------------------------------------------- the slender corner turrets, with their slits and slate caps
   for (const [bx, dir] of [[0, 1], [150, -1]]) {
-    rect(bx, Y(452), 18, 438, P.S); rect(bx + (dir > 0 ? 0 : 17), Y(452), 1, 438, P.DD); rect(bx + (dir > 0 ? 1 : 0), Y(452), 3, 438, P.L); rect(bx + (dir > 0 ? 13 : 4), Y(452), 4, 438, P.D);
+    wall(bx, bx + 18, 14, 452, 600 + bx, { tones: [[P.S, 6], [P.L, 2], [P.D, 2], ['#7c6350', 1]], course: 10, block: 11 }); rect(bx + (dir > 0 ? 0 : 17), Y(452), 1, 438, P.DD); rect(bx + (dir > 0 ? 1 : 0), Y(452), 3, 438, 'rgba(235,215,180,0.17)'); rect(bx + (dir > 0 ? 13 : 4), Y(452), 4, 438, 'rgba(0,0,0,0.26)');
     for (let h = 40; h < 452; h += 38) { rect(bx - 1, Y(h + 2), 20, 3, P.W); rect(bx - 1, Y(h - 1), 20, 1, P.DD); }
     for (const h0 of [250, 330, 390]) { rect(bx + 7, Y(h0 + 22), 4, 22, P.N); rect(bx + 6, Y(h0 + 24), 6, 2, P.W); }
     rect(bx - 2, Y(458), 22, 8, P.D); rect(bx - 2, Y(458), 22, 2, P.L);
@@ -74,7 +70,8 @@ export function bridgeTower() {
   for (let k = 0; k < 15; k++) { const a = Math.PI * (1 + k / 14), vx = 84 + Math.cos(a) * 38, vy = Y(76) + Math.sin(a) * 74 * 0.98; rect(vx - 2, vy - 2, 4, 4, k % 2 ? P.S : P.W); }          // (the voussoirs)
   // ---------------------------------------------------------------- a string-course, then the band of plain stone shields
   rect(8, Y(160), 152, 7, P.D); rect(8, Y(160), 152, 2, P.W); rect(8, Y(154), 152, 1, P.DD);
-  for (let i = 0; i < 7; i++) shield(30 + i * 18, 164, i);
+  for (let i = 0; i < 7; i++) if (i !== 3) shield(30 + i * 18, 164, i);
+  { const arms = pragueArms('small', 'stone'); c.drawImage(arms, Math.round(84 - arms.width / 2), Y(181)); }          // (the middle one bears the arms of the city, carved)
   rect(8, Y(186), 152, 6, P.D); rect(8, Y(186), 152, 2, P.W);
   // ---------------------------------------------------------------- the great tier: one tall pointed arch over five statues (the two kings at the ends, the patron saints, and Saint Vitus in the middle)
   pointed(84, 190, 77, 244, 322, P.W); pointed(84, 190, 73, 244, 317, P.D); pointed(84, 190, 70, 244, 313, '#241b14');
@@ -112,6 +109,7 @@ export function bridgeTower() {
   const gv = c.createLinearGradient(0, 0, 0, BT_H); gv.addColorStop(0, 'rgba(10,6,16,0.26)'); gv.addColorStop(0.55, 'rgba(0,0,0,0)'); gv.addColorStop(1, 'rgba(8,4,0,0.34)'); c.fillStyle = gv; c.fillRect(0, 0, BT_W, BT_H);
   for (let i = 0; i < 40; i++) { const sx = 10 + Math.round(hs(i, 3) * 148), sh = 14 + Math.round(hs(i, 7) * 60), sy = Y(60 + Math.round(hs(i, 5) * 360)); rect(sx, sy, 1, sh, 'rgba(0,0,0,0.11)'); }          // (rain-streaks of soot under the ledges)
   c.globalCompositeOperation = 'source-over';
+  grain(c, BT_W, BT_H, 11, 1); chipEdges(c, BT_W, BT_H, 12, 0.1);
   for (const [im, x, y] of late) c.drawImage(im, x, y);          // (the statues, pale, in front of all of it)
   return (cache = cv);
 }

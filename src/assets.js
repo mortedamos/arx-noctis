@@ -3,6 +3,8 @@
 // default is bottom-center (feet).  `face` = direction the original art faces (1 = right, -1 = left).
 import { drawProcedural, ICON } from './procart.js';
 import { ENCH } from './enchant.js';
+import { addFace } from './talkface.js';
+import { restyleHair } from './herohair.js';
 
 export const SHEET = {};   // id -> { img, n, w, h, face, ax, ay }
 export const IMG = {};     // environment images by name
@@ -20,7 +22,7 @@ const ENV = [
   // Anokolisa 'Final' (moonlit graveyard), The Sidescroller's Dungeon tiles (32px art)
   'moon_sky', 'moon_tombs', 'moon_foliage1', 'moon_foliage2', 'dg_pillar_1', 'dg_pillar_2', 'dg_pillar_3', 'dg_pillar_4', 'dg_arch', 'dg_door', 'dg_crates', 'dg_urn_1', 'dg_urn_2', 'dg_urn_3', 'dg_banner_1', 'dg_banner_2', 'dg_banner_3', 'dg_banner_4', 'dg_banner_5', 'dg_banner_6',
   'town_sky', 'town_mid', 'town_house_1', 'town_house_2', 'town_house_3', 'town_barrel', 'town_crates', 'town_crate', 'town_lamp', 'town_cart', 'town_well', 'town_sign', 'crypt_tilemap',
-  'gy_stone', 'gy_stone_old', 'gy_lily', 'gy_daisy', 'gy_rose', 'gy_posy', 'gy_wreath', 'gy_fence_a', 'gy_fence_b', 'gy_fence_c', 'gy_angel', 'cdl_a', 'cdl_b', 'signpost', 'gy_st1', 'gy_st3', 'gy_st4', 'gy_st5', 'gy_st6', 'gy_st7', 'gy_st8', 'orloj', 'orloj_small', 'orloj_calendar', 'gear_a', 'gear_b', 'gear_c', 'gear_d', 'gear_e',          // gear_*: strips of the Animated Gears pack (heosphorus, itch.io), packed by tools/pack-gears.ps1
+  'gy_stone', 'gy_stone_old', 'gy_lily', 'gy_daisy', 'gy_rose', 'gy_posy', 'gy_wreath', 'gy_willow', 'gy_cypress', 'gy_bush', 'gy_hedge', 'gy_bush_fl', 'gy_tuft', 'gy_wf_purple', 'gy_wf_tall', 'gy_wf_blue', 'gy_wf_poppy', 'gy_wf_white', 'gy_rock', 'gy_of_white', 'gy_of_red', 'gy_of_lav', 'gy_fence_a', 'gy_fence_b', 'gy_fence_c', 'gy_angel', 'cdl_a', 'cdl_b', 'signpost', 'gy_st1', 'gy_st3', 'gy_st4', 'gy_st5', 'gy_st6', 'gy_st7', 'gy_st8', 'orloj', 'orloj_small', 'orloj_calendar', 'gear_a', 'gear_b', 'gear_c', 'gear_d', 'gear_e',          // gear_*: strips of the Animated Gears pack (heosphorus, itch.io), packed by tools/pack-gears.ps1
            // orloj: the Prague astronomical clock, pixelated by tools/pixelate-orloj.ps1
            // Graveyard 400 Assets (worldswithoutend): her gravestones and the flowers at their feet (trimmed and shrunk to game size by buildGraveyard)
   'ba_castle',          // Gothicvania Bridge Expansion Pack 1 (ansimuz, CC0): the castle prop the gate of Arx Noctis is built from (src/keepgate.js)
@@ -85,11 +87,13 @@ export async function loadAll(progress = () => {}) {
     ...ENV.map(async name => { IMG[name] = await loadImg(`assets/env/${name}.png`); progress(++done / total); }),
     loadImg('assets/portraits/pixel/portraits.png').then(img => { PORTRAIT.img = img; }).catch(() => {}),                                  // (without the atlas the portraits are just empty frames)
     fetch('assets/portraits/pixel/portraits.json').then(r => r.json()).then(j => { PORTRAIT.w = j.w; PORTRAIT.h = j.h; PORTRAIT.chars = j.chars.map(c => c.id); }).catch(() => {}),
+    ...['stranger', 'lady'].map(id => loadImg(`assets/portraits/talk/${id}.png`).then(img => addFace(id, img)).catch(() => {})),          // (the faces beside their words: talkface.js; without them the boxes are plain)
   ]);
   buildCyberTooth(cyberImg);              // the skull-headed serpent: one big grid sliced into strips
   buildRecolors();
   liftFire();                             // the Black Knight's painted fire is taken out of his pictures (three.js burns it: see flameblade.js)
   liftSwipes();                           // the painted sword swipes are taken out of the hero's pictures (three.js draws them: see slash.js).  Before the twin, the white cloak and the enchantments, so none of them has one
+  newHair();                              // the Stranger's hair, longer and shaggy, as in his portrait (herohair.js).  After the swipes are gone (they are the same creams), before the twin, the white cloak and the enchantments, so all of them have it
   buildEvil();                            // the mirror twin: the hero in silver and violet (hero_*_evil)
   buildWhiteCape();                       // the hero's baked red cape -> white (used while the White Cloak option is on)
   buildLady();                            // the ghost who walks behind him
@@ -201,7 +205,7 @@ function crownSwampTrees() {
 }
 
 // The Graveyard pack's pieces come on 128x128 canvases with the object small in the middle: cut each to its own outline and shrink it (smoothly) to its height in game pixels.
-const GY_HEIGHT = { gy_stone: 32, gy_stone_old: 28, gy_lily: 14, gy_daisy: 9, gy_rose: 13, gy_posy: 8, gy_wreath: 14, gy_fence_a: 27, gy_fence_b: 27, gy_fence_c: 27, gy_angel: 46, gy_st1: 42, gy_st3: 54, gy_st4: 32, gy_st5: 28, gy_st6: 50, gy_st7: 38, gy_st8: 22 };          // (the statues: 1 hooded mourner, 2 angel [gy_angel, gilded], 3 knight, 4 kneeling mourner, 5 gargoyle, 6 robed woman, 7 seated mourner, 8 owl)
+const GY_HEIGHT = { gy_stone: 32, gy_stone_old: 28, gy_lily: 14, gy_daisy: 9, gy_rose: 13, gy_posy: 8, gy_wreath: 14, gy_willow: 112, gy_cypress: 72, gy_bush: 24, gy_hedge: 19, gy_bush_fl: 19, gy_tuft: 12, gy_wf_purple: 17, gy_wf_tall: 19, gy_wf_blue: 13, gy_wf_poppy: 17, gy_wf_white: 9, gy_rock: 16, gy_of_white: 13, gy_of_red: 13, gy_of_lav: 12, gy_fence_a: 27, gy_fence_b: 27, gy_fence_c: 27, gy_angel: 46, gy_st1: 42, gy_st3: 54, gy_st4: 32, gy_st5: 28, gy_st6: 50, gy_st7: 38, gy_st8: 22 };          // (the statues: 1 hooded mourner, 2 angel [gy_angel, gilded], 3 knight, 4 kneeling mourner, 5 gargoyle, 6 robed woman, 7 seated mourner, 8 owl)
 function buildGraveyard() {
   for (const [name, h] of Object.entries(GY_HEIGHT)) {
     const im = IMG[name]; if (!im) continue;
@@ -250,17 +254,27 @@ function buildRecolors() {
   recolor('ars_mage2_r0', 'libr_r0', (h, s, l) => [0.09, Math.min(1, s * 1.1), Math.min(0.9, l * 1.2 + 0.04)]); recolor('ars_mage2_r1', 'libr_r1', (h, s, l) => [0.09, Math.min(1, s * 1.1), Math.min(0.9, l * 1.2 + 0.04)]);
 }
 
+// ---------- the Stranger's hair ----------
+function newHair() {
+  for (const id of HERO_SHEETS) {
+    const s = SHEET[id]; if (!s) continue;
+    const c = canvasOf(s.img.width, s.img.height), g = c.getContext('2d'); g.drawImage(s.img, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height); restyleHair(d.data, c.width, s.w, s.h, s.n); g.putImageData(d, 0, 0); s.img = c;
+  }
+}
+
 // ---------- the mirror twin, as <sheet>_evil ----------
 // The same sheets as the hero (his baked cape and his new hair included) with every one of the 19 colours of his sprite swapped: the crimson cape goes deep violet, the gold armour cold steel,
 // the pale skin, hair and sword-arcs ghostly silver.  The twin is drawn with these; its eyes burn red in the effects layer.
 const EVIL = new Map([[0xed053e, [74, 20, 104]], [0x810936, [50, 12, 76]], [0x800735, [40, 10, 62]], [0x983e1d, [96, 48, 120]], [0x671915, [32, 16, 44]], [0x691a17, [32, 16, 44]], [0x130a1b, [8, 5, 14]],
   [0xbc6c17, [84, 92, 138]], [0xffcc61, [176, 184, 222]], [0xe1924d, [132, 126, 150]], [0xffd9b9, [226, 226, 244]], [0xffdbb9, [226, 226, 244]], [0xaf9785, [108, 106, 140]], [0xc69985, [128, 120, 156]],
   [0xffc98b, [196, 192, 214]], [0x573b60, [50, 28, 82]], [0x966495, [112, 76, 150]],
+  [0xf4e7c4, [230, 230, 248]], [0xd7c49a, [188, 186, 214]], [0xa8906a, [134, 128, 162]], [0x705a40, [86, 76, 110]],          // (the four tones of his hair)
   [0xfafaff, [246, 246, 255]], [0xe2e2f0, [208, 208, 236]], [0xc4c4da, [158, 154, 190]], [0x9696b8, [112, 108, 148]], [0x606086, [76, 68, 112]], [0x221c34, [14, 10, 26]]]);          // (the six tones of his hood)
 function buildEvil() {
   for (const id of HERO_SHEETS) {
     const s = SHEET[id]; if (!s) continue;
-    const c = canvasOf(s.img.width, s.img.height), g = c.getContext('2d'); g.drawImage(s.img, 0, 0); const hl = SHEET[id + '_hair']; if (hl) g.drawImage(hl.img, 0, 0);          // (his hair, as a still picture)
+    const c = canvasOf(s.img.width, s.img.height), g = c.getContext('2d'); g.drawImage(s.img, 0, 0);
     const d = g.getImageData(0, 0, c.width, c.height), p = d.data;
     for (let i = 0; i < p.length; i += 4) {
       if (p[i + 3] < 8) continue; const to = EVIL.get((p[i] << 16) | (p[i + 1] << 8) | p[i + 2]);

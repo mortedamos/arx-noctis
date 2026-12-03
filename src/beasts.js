@@ -9,6 +9,7 @@ import { COLORS } from './fx.js';
 import { groundAhead, wallAhead } from './entity.js';
 import { T, rand, dist, approach, overlap } from './util.js';
 import { HauntedPortrait } from './portraits.js';
+import { PhantomDancers } from './dancers.js';
 import * as D from './dialogue.js';
 
 // ------------------------------------------------------------------------------------------------ VILLAGER (harmless, terrified)
@@ -87,12 +88,12 @@ export class Villager extends Enemy {
     this.st++; if (this.calm) return this.calmAi(g);
     if (this.shout > 0) this.shout--;
     const th = this.threat(), p = g.player;
-    if (g.kills > this.kills && Math.abs(p.x - this.x) < 110 && Math.random() < 0.5) g.popup(this.x, this.y - 54, thanks()[Math.floor(rand(thanks().length))], '#ffe9a0');     // you just killed something nearby
+    if (g.kills > this.kills && Math.abs(p.x - this.x) < 110 && Math.random() < 0.5) g.popup(this.x, this.y - 54, thanks()[Math.floor(rand(thanks().length))], '#ffe9a0', 'hand');     // you just killed something nearby
     this.kills = g.kills;
     if (th) {                                                // flee from the monster, flat out
       this.dir = this.x >= th.x ? 1 : -1; if (wallAhead(this, g.room, 3) || !groundAhead(this, g.room, 6)) this.dir *= -1;
       this.vx = approach(this.vx, this.dir * this.speed * 1.7, 0.12); this.mode = 'run';
-      if (this.shout === 0) { this.shout = 140 + rand(160); g.popup(this.x, this.y - 54, shouts()[Math.floor(rand(shouts().length))], '#ff9a7a'); }
+      if (this.shout === 0) { this.shout = 140 + rand(160); g.popup(this.x, this.y - 54, shouts()[Math.floor(rand(shouts().length))], '#ff9a7a', 'hand'); }
       return;
     }
     if (this.mode === 'run') {                               // milling about in a panic: dash one way, stop, dash back
@@ -100,7 +101,7 @@ export class Villager extends Enemy {
       this.vx = approach(this.vx, this.dir * this.speed, 0.08);
       if (this.st > this.len) { this.mode = Math.random() < 0.4 ? 'cower' : 'run'; this.st = 0; this.len = this.mode === 'cower' ? 50 + rand(70) : 40 + rand(110); if (this.mode === 'run' && Math.random() < 0.6) this.dir *= -1; }
     } else { this.vx = approach(this.vx, 0, 0.2); if (this.st > this.len) { this.mode = 'run'; this.st = 0; this.len = 50 + rand(80); this.dir = Math.random() < 0.5 ? -1 : 1; } }
-    if (this.shout === 0 && Math.abs(p.x - this.x) < 150) { this.shout = 200 + rand(240); g.popup(this.x, this.y - 54, shouts()[Math.floor(rand(shouts().length))], '#ffd0a0'); }
+    if (this.shout === 0 && Math.abs(p.x - this.x) < 150) { this.shout = 200 + rand(240); g.popup(this.x, this.y - 54, shouts()[Math.floor(rand(shouts().length))], '#ffd0a0', 'hand'); }
   }
   draw(ctx, cx, cy) { const moving = Math.abs(this.vx) > 0.15, id = `npc_${this.kind}_${moving ? 'walk' : 'idle'}`, sh = SHEETS_N[id] || 4; this.spr(ctx, id, Math.floor(this.t / (moving ? 5 : 9)) % sh, cx, cy, { dir: moving ? Math.sign(this.vx) : this.dir }); }     // always face the way they are actually running (dir flips a beat before vx does)
 }
@@ -182,4 +183,4 @@ class Zealot extends Enemy {
   }
 }
 
-export const BEAST_TYPES = { portrait: HauntedPortrait, villager: Villager, swampspider: SwampSpider, swampthing: SwampThing, acolyte: Acolyte, archmage: Archmage, sorcerer: Sorcerer, zealot: Zealot };
+export const BEAST_TYPES = { dancers: PhantomDancers, portrait: HauntedPortrait, villager: Villager, swampspider: SwampSpider, swampthing: SwampThing, acolyte: Acolyte, archmage: Archmage, sorcerer: Sorcerer, zealot: Zealot };

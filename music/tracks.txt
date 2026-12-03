@@ -13,6 +13,7 @@ zone9 | zone9_cistern.mp3 | LOOP
 zone10 | zone10_library_of_ink.mp3 | LOOP
 zone11 | zone11_frozen_caverns.mp3 | LOOP
 zone12 | zone12_parapets.mp3 | LOOP
+ballroom | ballroom_waltz.mp3 | LOOP
 disco | disco_room.mp3 | LOOP
 save | save_sanctuary.mp3 | LOOP
 shop | shop_keeper.mp3 | LOOP

@@ -483,7 +483,7 @@ class Shade extends Enemy {
   }
 }
 // what each kind of creature sounds like when it dies (a recorded file named like this in assets/sfx replaces the built-in sound; `kill` is the plain one, for anything not listed)
-const KILL_SFX = { skeleton: 'kill_bone', wyrm: 'kill_bone', ghost: 'kill_ghost', wraith: 'kill_ghost', shade: 'kill_ghost', portrait: 'kill_ghost', zombie: 'kill_rot', ghoul: 'kill_rot', swampthing: 'kill_rot', hound: 'kill_beast', bat: 'kill_beast', swampspider: 'kill_beast',
+const KILL_SFX = { dancers: 'kill_ghost', skeleton: 'kill_bone', wyrm: 'kill_bone', ghost: 'kill_ghost', wraith: 'kill_ghost', shade: 'kill_ghost', portrait: 'kill_ghost', zombie: 'kill_rot', ghoul: 'kill_rot', swampthing: 'kill_rot', hound: 'kill_beast', bat: 'kill_beast', swampspider: 'kill_beast',
   fireskull: 'kill_fire', emberwyrm: 'kill_fire', frostwyrm: 'kill_ice', tome: 'kill_book', grimoire: 'kill_book', wizard: 'kill_mage', archmage: 'kill_mage', sorcerer: 'kill_mage', acolyte: 'kill_mage', zealot: 'kill_mage' };
 const killSfx = e => (e.o && e.o.frost && 'kill_ice') || KILL_SFX[e.typeKey] || 'kill';
 export const ENEMY_TYPES = { tome: Tome, grimoire: Grimoire, shade: Shade, bat: Bat, zombie: Zombie, skeleton: Skeleton, ghost: Ghost, wraith: Wraith, fireskull: FireSkull, hound: Hound, ghoul: Ghoul, wizard: Wizard, wyrm: Wyrm, frostwyrm: FrostWyrm, emberwyrm: EmberWyrm };

@@ -37,7 +37,7 @@ export function packMap({ ids, size, zone, chains, anchor, parent, sides, order,
     for (const [of, px, py] of lay) for (const side of ['above', 'below']) {
       let from = -1e9;          // (left to right in the order their doors stand, never overlapping)
       for (const s of slots.filter(q => q.of === of && q.side === side && has(q.id)).sort((p, q) => p.at - q.at)) {
-        const { cw, ch } = size[s.id], pw = size[of].cw, want = px + Math.max(0, Math.min(pw - cw, Math.round(s.at * pw - cw / 2))), y = side === 'above' ? py - ch : py + size[of].ch;
+        const { cw, ch } = size[s.id], pw = size[of].cw, want = s.over !== undefined ? px + pw - cw + s.over : px + Math.max(0, Math.min(pw - cw, Math.round(s.at * pw - cw / 2))), y = side === 'above' ? py - ch : py + size[of].ch;          // (over: its right end that many cells past its parent's)
         let got = null; for (const d of s.exact ? [0] : [0, 1, -1, 2, -2]) { const x = Math.max(from, want + d); if (x > px + pw - 1 || x + cw - 1 < px) continue; if (take(x, y, cw, ch)) { got = x; break; } }          // (exact: that cell or - where a brother's door shares it - the next; never merely near)
         if (got === null) return null; out.push([s.id, got, y]); from = got + cw;
       }

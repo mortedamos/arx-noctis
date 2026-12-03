@@ -18,9 +18,12 @@ import { BestiaryScreen } from './bestiary.js';
 import { LetterBook, savePages, PAGE_COUNT } from './letters.js';
 import { mapCells } from './maplayout.js';
 import { openSavePanel, openLoadPanel } from './savefile.js';
+import { isNative } from './native.js';
 import { farewell } from './farewell.js';
 import { voiceOf, chatter, typeStep } from './voices.js';
+import { faceOf, tickFace, drawFace, faceBacking } from './talkface.js';
 import { isIOS, isStandalone } from './pwa.js';
+import { drawHillBack, drawOfferings, drawHillFront } from './endhill.js';
 
 const GOLD = '#e8b84a', PALE = '#e8dcc0', DIM = '#8a7d9a', RED = '#c23b2a';
 const icon = (ctx, name, x, y, sc = 1, a) => drawSheet(ctx, 'icons', ICON.indexOf(name), x, y, { ay: 0.5, scale: sc, alpha: a });
@@ -91,7 +94,7 @@ export function drawBanner(ctx, b) {
   ctx.globalAlpha = 1;
 }
 export function drawPopups(ctx, list, cx, cy) {
-  for (const p of list) { const a = Math.min(1, p.life / 20); drawText(ctx, p.text, p.x - cx, p.y - cy - (60 - p.life) * 0.35, { align: 'center', color: p.color, outline: '#000', alpha: a }); }
+  for (const p of list) { const a = Math.min(1, p.life / 20), said = p.font && hasFace('hand'); drawText(ctx, said ? handText(sentenceCase(p.text)) : p.text, p.x - cx, p.y - cy - (60 - p.life) * 0.35, { align: 'center', color: p.color, outline: '#000', alpha: a, font: said ? 'hand' : undefined }); }          // (p.font: something somebody calls out - lettered like all speech)
 }
 // a small UP arrow on a plate that bobs over anything the player can use with UP (doors, altars, tablets, chests, waystones, people); a word under it for the ones worth naming
 function arrowPlate(ctx, X, Y) {
@@ -115,30 +118,50 @@ export function drawExitArrow(ctx, x, y, t, dir) {
   ctx.globalAlpha = 1;
 }
 
+// BESIDE A FACE (the Stranger's, the Lady's: talkface.js) the box is narrower and always three rows tall, so the picture is the same size every time; it stands from the top of the name to the foot of the box.
+// Words that need more than three rows go on to a second box, cut between sentences.
+const FACE_ROWS = 3, FACE_W = 49, FACE_X = 30, FACE_BOX_X = FACE_X + FACE_W + 3, FACE_WRAP = W - 30 - FACE_BOX_X - 20;
+function facePages(text, font) {
+  const rows = s => wrapText(s, FACE_WRAP, 1, font), all = rows(text); if (all.length <= FACE_ROWS) return [all];
+  const pages = []; let hold = '';
+  for (const sentence of text.split(/(?<=[.!?…])\s+/)) {
+    const more = hold ? hold + ' ' + sentence : sentence; if (rows(more).length <= FACE_ROWS) { hold = more; continue; }
+    if (hold) pages.push(rows(hold));
+    let l = rows(sentence); while (l.length > FACE_ROWS) { pages.push(l.slice(0, FACE_ROWS)); l = l.slice(FACE_ROWS); }          // (a single sentence too long for one box is cut between rows)
+    hold = l.length < rows(sentence).length ? l.join(' ') : sentence;
+  }
+  if (hold) pages.push(rows(hold)); return pages;
+}
 export class Dialog {
-  constructor(text, o = {}) { this.font = o.font || (o.name && /^the stranger$/i.test(o.name) && hasFace('stranger') ? 'stranger' : o.name ? (hasFace('npc') ? 'npc' : 'mixed') : undefined); if (this.font === 'hand') text = handText(text); else if (this.font === 'mixed' || this.font === 'stranger' || this.font === 'npc') text = sentenceCase(text);          // (the Stranger speaks in his own bookhand)          // (a named speaker - an NPC, a boss - talks in sentence case; the gravestones in their own face)
-    this.lines = wrapText(text, 300, 1, this.font); this.full = this.lines.join('\n'); this.t = 0; this.done = false; this.closed = false; this.name = o.name || null; this.onClose = o.onClose || null; this.choices = o.choices || null; this.sel = o.sel || 0; this.choice = -1; this.footer = o.footer || null; this.voice = o.voice || voiceOf(o.name); this.spoken = {}; this.type = {}; }          // (voice: their speaking notes, voices.js; nobody named, no sound)
+  constructor(text, o = {}) { if (o.font !== 'hand') text = sentenceCase(text); this.font = hasFace('hand') ? 'hand' : 'mixed'; if (this.font === 'hand') text = handText(text);          // (every box - talk, stones, signs, doors - is lettered as the Lady speaks, one face that is easy to read; capitals are lowered to sentence case, her own words are left as written)
+    this.name = o.name || null; this.face = faceOf(this.name); this.pages = this.face ? facePages(text, this.font) : [wrapText(text, 300, 1, this.font)];
+    this.closed = false; this.onClose = o.onClose || null; this.choices = o.choices || null; this.sel = o.sel || 0; this.choice = -1; this.footer = o.footer || null; this.voice = o.voice || voiceOf(o.name); this.high = !!o.high; this.turn(0); }          // (voice: their speaking notes, voices.js; nobody named, no sound)
+  turn(i) { this.page = i; this.lines = this.pages[i]; this.full = this.lines.join('\n'); this.t = 0; this.done = false; this.spoken = {}; this.type = {}; }
+  get boxH() { return (this.face ? FACE_ROWS : this.lines.length) * 11 + 16 + (this.choices || this.footer ? 13 : 0); }
+  get boxX() { return this.face ? FACE_BOX_X : 30; }
   update() {
-    const skip = Input.pressed.confirm || Input.pressed.back || Input.pressed.attack || Input.pressed.jump;
+    const skip = Input.pressed.confirm || Input.pressed.back || Input.pressed.attack || Input.pressed.jump, last = this.page >= this.pages.length - 1;
     if (skip) this.type.rest = 0; this.t = typeStep(this.type, this.full, this.t);          // (the words appear, resting at commas and full stops: voices.js)
     if (skip) this.spoken.mute = true; else chatter(this.spoken, this.voice, this.full, this.t);          // (they talk while the words fill the box, a note to a word; hurrying the words hushes them)
-    if (this.choices && this.t >= this.full.length) {                                       // a question: LEFT / RIGHT (or UP / DOWN) choose, ENTER / SPACE answers, ESC says no
+    if (this.face) tickFace(this.face);          // (the embers, the smoke: talkface.js)
+    if (this.choices && last && this.t >= this.full.length) {                                       // a question: LEFT / RIGHT (or UP / DOWN) choose, ENTER / SPACE answers, ESC says no
       this.done = true; const n = this.choices.length;
       if (Input.pressed.left || Input.pressed.up) { this.sel = (this.sel + n - 1) % n; A.sfx('click'); } if (Input.pressed.right || Input.pressed.down) { this.sel = (this.sel + 1) % n; A.sfx('click'); }
-      for (const t of Input.taps) { const i = Math.floor((t.x - 40) / 52); if (t.y > H - 60 && i >= 0 && i < n) { this.sel = i; this.choice = i; this.closed = true; } }          // (a tap on an answer)
+      for (const t of Input.taps) { const i = Math.floor((t.x - this.boxX - 10) / 52); if (t.y > H - 60 && i >= 0 && i < n) { this.sel = i; this.choice = i; this.closed = true; } }          // (a tap on an answer)
       if (this.closed) return;
       if (Input.pressed.confirm || Input.pressed.jump) { this.choice = this.sel; this.closed = true; } else if (Input.pressed.back) { this.choice = n - 1; this.closed = true; }
       return;
     }
-    if (skip) { if (this.t < this.full.length) this.t = this.full.length; else this.closed = true; } if (this.t > this.full.length) this.done = true;
+    if (skip) { if (this.t < this.full.length) this.t = this.full.length; else if (!last) { this.turn(this.page + 1); return; } else this.closed = true; } if (this.t > this.full.length) this.done = true;
   }
   draw(ctx) {
-    const bottom = this.choices || this.footer, h = this.lines.length * 11 + 16 + (bottom ? 13 : 0), y = H - h - 14; panel(ctx, 30, y, W - 60, h);
-    if (this.name) { const nw = textWidth(this.name, 1, { outline: true }) + 14; panel(ctx, 34, y - 12, nw, 14); drawText(ctx, this.name, 41, y - 9, { color: GOLD, outline: '#000' }); }       // who is speaking
+    const h = this.boxH, y = this.high ? 52 : H - h - 14, x = this.boxX; panel(ctx, x, y, W - 30 - x, h);          // (high: under the bars at the top instead)
+    if (this.name) { const nw = textWidth(this.name, 1, { outline: true }) + 14; panel(ctx, x + 4, y - 12, nw, 14); drawText(ctx, this.name, x + 11, y - 9, { color: GOLD, outline: '#000' }); }       // who is speaking
+    if (this.face) { const fh = FACE_ROWS * 11 + 16 + 12; panel(ctx, FACE_X, y - 12, FACE_W, fh, faceBacking(this.face)); drawFace(ctx, this.face, FACE_X + 2, y - 10, FACE_W - 4, fh - 4); }
     let n = Math.floor(this.t), yy = y + 8;
-    for (const l of this.lines) { const s = l.slice(0, Math.max(0, Math.min(l.length, n))); drawText(ctx, s, 40, yy, { color: PALE, font: this.font }); n -= l.length + 1; yy += 11; }
+    for (const l of this.lines) { const s = l.slice(0, Math.max(0, Math.min(l.length, n))); drawText(ctx, s, x + 10, yy, { color: PALE, font: this.font }); n -= l.length + 1; yy += 11; }
     if (this.footer) drawText(ctx, this.footer, W - 42, y + h - 12, { align: 'right', color: '#b5a47a' });
-    if (this.choices && this.done) this.choices.forEach((c, i) => { const sel = i === this.sel, x = 44 + i * 52; drawText(ctx, (sel ? '> ' : '  ') + c, x, y + h - 12, { color: sel ? GOLD : PALE, outline: '#000' }); });
+    if (this.choices && this.done) this.choices.forEach((c, i) => { const sel = i === this.sel, cx = x + 14 + i * 52; drawText(ctx, (sel ? '> ' : '  ') + c, cx, y + h - 12, { color: sel ? GOLD : PALE, outline: '#000' }); });
     else if (this.done && !this.footer && Math.floor(performance.now() / 350) % 2) drawText(ctx, '>', W - 44, y + h - 11, { color: GOLD });
   }
 }
@@ -246,16 +269,19 @@ function loadCredits(cr) {
     .catch(() => { cr.lines = layoutCredits('# CREDITS\ncredits.txt could not be loaded.'); });
 }
 
-const SEED_BEGIN = 11;          // (the BEGIN key of the seed keypad: where the cursor starts; see TitleScreen.seedPad)
+const PAD_TOP = 0, PAD_GO = 12;          // (keys of the New Game screen, in TitleScreen.seedPad: the cursor starts on BEGIN at the top; numbers typed take it to BEGIN WITH SEED)
+// leaving the game, where it is an app of its own (the Android app: native.js).  A web page cannot close itself, so only there is it offered
+const quitApp = () => { try { window.Capacitor.Plugins.App.exitApp(); } catch (e) { console.warn('could not quit:', e); } };
 export class TitleScreen {
   constructor(g) {
-    this.g = g; this.t = 0; this.mode = 'main'; this.padI = SEED_BEGIN; const has = g.hasSave();
+    this.g = g; this.t = 0; this.mode = 'main'; this.padI = PAD_TOP; const has = g.hasSave(), app = isNative();
     // NEW GAME and QUICK LOAD (the game saved in this browser) stand centred; the rest is a two-column table of smaller items (the rows below)
     this.main = new Menu([
-      { label: 'NEW GAME', action: () => { this.mode = 'seed'; this.seed = ''; this.padI = SEED_BEGIN; Input.typed.length = 0; } }, { label: 'QUICK LOAD', disabled: !has, action: () => g.loadSlot() },          // (NEW GAME opens the seed keypad: BEGIN with nothing typed builds a random castle; a keypad of numbers is drawn in the game itself, on a phone and on a desktop: the game never opens a pop-up window)
+      { label: 'NEW GAME', action: () => { this.mode = 'seed'; this.seed = ''; this.padI = PAD_TOP; Input.typed.length = 0; } }, { label: 'QUICK LOAD', disabled: !has, action: () => g.loadSlot() },          // (NEW GAME opens the seed keypad: BEGIN with nothing typed builds a random castle; a keypad of numbers is drawn in the game itself, on a phone and on a desktop: the game never opens a pop-up window)
       { label: 'LOAD GAME', small: true, action: () => { this.mode = 'file'; openLoadPanel(g, ok => { this.mode = 'main'; if (ok) g.loadSlot(); }); } },          // (a save file chosen and played: an HTML panel, see savefile.js)
       { label: 'CONTROLS', small: true, action: () => { this.mode = 'controls'; } }, { label: 'OPTIONS', small: true, action: () => { this.mode = 'options'; this.opts.i = 0; } }, { label: 'CREDITS', small: true, action: () => this.openCredits() },          // (SAVE GAME is only in the pause menu: there is nothing to save on the title screen)
-    ], [[0], [1], [2, 3], [4, 5]]); if (has) this.main.i = 1;
+      ...(app ? [{ label: 'QUIT GAME', small: true, action: quitApp }] : []),
+    ], app ? [[0], [1], [2, 3], [4, 5], [6]] : [[0], [1], [2, 3], [4, 5]]); if (has) this.main.i = 1;
     this.homeHint = isIOS() && !isStandalone();          // (an iPhone in Safari: the save is not safe there for long - see pwa.js)
     this.opts = optionsMenu(() => { this.mode = 'main'; });
   }
@@ -263,12 +289,12 @@ export class TitleScreen {
   openCredits() {
     this.mode = 'credits'; loadCredits(this.cr = { lines: null, scroll: 0, t: 0 });
   }
-  // the keypad of the seed screen (drawn in the game, never a pop-up window): ten numbers in two rows, then DEL, BEGIN and BACK.  Each is { k, x, y, w, h } in game pixels.
-  // It is pressed by a tap, by a mouse click, or by moving the cursor (this.padI) with the arrows / the controller's D-pad and pressing OK; typing numbers on a keyboard works as well
+  // the keys of the New Game screen (drawn in the game, never a pop-up window): BEGIN at the top (a castle by chance); below "or...", the seed keypad - ten numbers in two rows, then DEL, BEGIN WITH SEED and BACK.
+  // Each is { k, x, y, w, h } in game pixels.  It is pressed by a tap, by a mouse click, or by moving the cursor (this.padI) with the arrows / the controller's D-pad and pressing OK; typing numbers works as well
   seedPad() {
-    const B = [], num = (i, r, c) => B.push({ k: String(i), x: 90 + c * 42, y: 86 + r * 28, w: 36, h: 23 });
+    const B = [{ k: 'BEGIN', x: 58, y: 15, w: 78, h: 25 }], num = (i, r, c) => B.push({ k: String(i), x: 90 + c * 42, y: 117 + r * 22, w: 36, h: 19 });
     [1, 2, 3, 4, 5].forEach((n, c) => num(n, 0, c)); [6, 7, 8, 9, 0].forEach((n, c) => num(n, 1, c));
-    ['DEL', 'BEGIN', 'BACK'].forEach((k, c) => B.push({ k, x: 91 + c * 70, y: 146, w: 62, h: 23 }));
+    B.push({ k: 'DEL', x: 62, y: 166, w: 48, h: 21 }, { k: 'BEGIN WITH SEED', x: 118, y: 166, w: 148, h: 21 }, { k: 'BACK', x: 274, y: 166, w: 48, h: 21 });
     return B;
   }
   update() {
@@ -280,20 +306,20 @@ export class TitleScreen {
       if (Input.pressed.back || Input.pressed.confirm || Input.taps.length) { this.mode = 'main'; A.sfx('back'); }
     }
     else if (this.mode === 'seed') {
-      const B = this.seedPad(), hit = p => B.findIndex(b => p.x >= b.x && p.x < b.x + b.w && p.y >= b.y && p.y < b.y + b.h); let go = false, leave = false, backspace = false, typed = false;
-      const press = b => { if (b.k === 'BACK') { leave = true; return; } A.sfx('click'); if (b.k === 'DEL') this.seed = this.seed.slice(0, -1); else if (b.k === 'BEGIN') go = true; else if (this.seed.length < 9) this.seed += b.k; };
+      const B = this.seedPad(), hit = p => B.findIndex(b => p.x >= b.x && p.x < b.x + b.w && p.y >= b.y && p.y < b.y + b.h); let fresh = false, go = false, leave = false, backspace = false, typed = false;
+      const press = b => { if (b.k === 'BACK') { leave = true; return; } if (b.k === 'BEGIN WITH SEED' && this.seed === '') { A.sfx('back'); return; } A.sfx('click'); if (b.k === 'BEGIN') fresh = true; else if (b.k === 'BEGIN WITH SEED') go = true; else if (b.k === 'DEL') this.seed = this.seed.slice(0, -1); else if (this.seed.length < 9) this.seed += b.k; };
       for (const k of Input.typed.splice(0)) { if (k === '<') { backspace = true; this.seed = this.seed.slice(0, -1); } else { typed = true; if (this.seed.length < 9) this.seed += k; } }
-      if (typed) this.padI = SEED_BEGIN;          // (numbers typed on a keyboard, then ENTER: begins, as it always has)
+      if (typed) this.padI = PAD_GO;          // (numbers typed on a keyboard, then ENTER: begins with them)
       if (Input.hovered) { const i = hit(Input.hovered); if (i >= 0) this.padI = i; }          // (a mouse moving over a key takes the cursor with it)
       for (const tp of [...Input.taps, ...Input.clicks]) { const i = hit(tp); if (i < 0) continue; this.padI = i; press(B[i]); }          // (a finger or a mouse click)
       // the cursor: left / right along a row, up / down to the nearest key in the next row (the three bottom keys sit between the numbers)
-      const R = [[0, 1, 2, 3, 4], [5, 6, 7, 8, 9], [10, 11, 12]], r = R.findIndex(row => row.includes(this.padI)), row = R[r], k = row.indexOf(this.padI), mid = i => B[i].x + B[i].w / 2; let ni = this.padI;
+      const R = [[0], [1, 2, 3, 4, 5], [6, 7, 8, 9, 10], [11, 12, 13]], r = R.findIndex(row => row.includes(this.padI)), row = R[r], k = row.indexOf(this.padI), mid = i => B[i].x + B[i].w / 2; let ni = this.padI;
       if (Input.pressed.left) ni = row[(k + row.length - 1) % row.length]; else if (Input.pressed.right) ni = row[(k + 1) % row.length];
       else if (Input.pressed.up || Input.pressed.down) { const to = R[(r + (Input.pressed.up ? R.length - 1 : 1)) % R.length], cx = mid(this.padI); ni = to.reduce((best, i) => Math.abs(mid(i) - cx) < Math.abs(mid(best) - cx) ? i : best, to[0]); }
       if (ni !== this.padI) { this.padI = ni; A.sfx('click'); }
       if (Input.pressed.confirm) press(B[this.padI]);
       if (Input.pressed.esc || (Input.pressed.back && !backspace)) leave = true;          // (ESC, X, the controller's B, or the HIT button; BACKSPACE only deletes)
-      if (leave) { this.mode = 'main'; A.sfx('back'); } else if (go) { const code = g.codeFor(this.seed); if (code) g.newGame(undefined, code); else g.newGame(this.seed === '' ? undefined : +this.seed); }
+      if (leave) { this.mode = 'main'; A.sfx('back'); } else if (fresh) g.newGame(); else if (go) { const code = g.codeFor(this.seed); if (code) g.newGame(undefined, code); else g.newGame(+this.seed); }
     } else if (this.mode === 'options') { this.opts.update(g); if (Input.pressed.back) { this.mode = 'main'; A.sfx('back'); } }
     else if (this.mode === 'file') { /* the HTML panel has the keys and the taps until it is closed */ }
     else if (Input.pressed.back || Input.pressed.confirm || Input.taps.length) { this.mode = 'main'; A.sfx('back'); }
@@ -304,7 +330,7 @@ export class TitleScreen {
     const mx = -((t * 0.15) % 192); for (let x = mx; x < W; x += 192) ctx.drawImage(IMG.cemetery_mountains, Math.round(x), 52);
     const gx = -((t * 0.4) % 384); for (let x = gx; x < W; x += 384) ctx.drawImage(IMG.cemetery_graveyard, Math.round(x), H - 123 + 20);
     ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(0, 0, W, H);
-    const lg = logo(); const bob = Math.sin(t * 0.03) * 1.5; ctx.drawImage(lg, Math.round(W / 2 - lg.lw / 2), Math.round(14 + bob), lg.lw, lg.lh);
+    const lg = logo(); const bob = Math.sin(t * 0.03) * 1.5; if (this.mode !== 'seed') ctx.drawImage(lg, Math.round(W / 2 - lg.lw / 2), Math.round(14 + bob), lg.lw, lg.lh);          // (the New Game screen stands where the logo is)
     if (this.mode === 'main' && this.g.clean) { /* (the trailer's last card: the logo and the weather, no menu) */ }
     else if (this.mode === 'main' || this.mode === 'file') {
       this.main.draw(ctx, W / 2, 104);
@@ -318,16 +344,22 @@ export class TitleScreen {
     }
     else if (this.mode === 'options') { panel(ctx, 60, 66, W - 120, 148); drawText(ctx, 'OPTIONS', W / 2, 73, { align: 'center', scale: 1.5, color: GOLD, outline: '#000' }); this.opts.draw(ctx, 84, 92, 14, 'left'); }
     else if (this.mode === 'seed') {
-      panel(ctx, 40, 10, W - 80, 168); drawText(ctx, 'CHOOSE A SEED', W / 2, 17, { align: 'center', scale: 1.5, color: GOLD, outline: '#000' });
-      const tw = textWidth(this.seed, 2); drawText(ctx, this.seed || 'RANDOM', W / 2 - (this.seed ? 3 : 0), 40, { align: 'center', scale: 2, color: this.seed ? PALE : DIM });
-      if (this.seed && Math.floor(t / 24) % 2) { ctx.fillStyle = PALE; ctx.fillRect(Math.round(W / 2 - 3 + tw / 2 + 2), 40, 8, 12); }
-      drawText(ctx, 'THE SAME SEED ALWAYS BUILDS THE SAME CASTLE.', W / 2, 62, { align: 'center', color: '#b5a47a' });
-      drawText(ctx, Input.touchOn ? 'TAP NUMBERS.   NONE = A RANDOM CASTLE.' : 'PICK OR TYPE NUMBERS.   NONE = A RANDOM CASTLE.', W / 2, 73, { align: 'center', color: DIM });
+      panel(ctx, 40, 6, W - 80, 188);
+      drawText(ctx, 'BEGIN A NEW GAME', 148, 23, { color: GOLD, outline: '#000', scale: 1.35 });          // the first way: just begin (the key beside these words)
+      ctx.fillStyle = '#4a3a64'; ctx.fillRect(56, 51, 112, 1); ctx.fillRect(216, 51, 112, 1);
+      drawText(ctx, 'or...', W / 2, 47, { align: 'center', color: PALE, font: 'mixed' });          // the second: a castle of a chosen number
+      wrapText('A seed is a number that decides how the castle is built: its rooms, its monsters and where things lie. The same seed always builds the same castle, so you can play one again or share it with a friend.', 272, 0.9, 'mixed')
+        .forEach((ln, i) => drawText(ctx, ln, W / 2, 59 + i * 9.5, { align: 'center', color: '#c9bda0', font: 'mixed', scale: 0.9 }));
+      drawText(ctx, 'Your seed:', 144, 100, { align: 'right', color: PALE, font: 'mixed' });
+      ctx.fillStyle = 'rgba(8,6,18,0.95)'; ctx.fillRect(150, 96, 120, 15); ctx.strokeStyle = '#5d5772'; ctx.lineWidth = 1; ctx.strokeRect(150.5, 96.5, 119, 14);
+      drawText(ctx, this.seed || (Input.touchOn ? 'tap numbers below' : 'type a number'), 155, 100, { color: this.seed ? '#fff0b0' : DIM, font: 'mixed', scale: this.seed ? 1 : 0.9 });
+      if (this.seed && Math.floor(t / 24) % 2) { ctx.fillStyle = PALE; ctx.fillRect(Math.round(156 + textWidth(this.seed, 1, 'mixed')), 99, 1, 9); }
       this.seedPad().forEach((b, i) => {
-        const sel = i === this.padI, begin = b.k === 'BEGIN';          // (the cursor key: a lit fill and a heavy gold edge)
+        const sel = i === this.padI, top = b.k === 'BEGIN', main = top || b.k === 'BEGIN WITH SEED', off = b.k === 'BEGIN WITH SEED' && !this.seed;          // (the cursor key: a lit fill and a heavy gold edge)
         ctx.fillStyle = sel ? 'rgba(84,58,26,0.97)' : 'rgba(20,16,36,0.95)'; ctx.fillRect(b.x, b.y, b.w, b.h);
-        ctx.strokeStyle = sel ? GOLD : begin ? '#8a7035' : '#5d5772'; ctx.lineWidth = sel ? 2 : 1; ctx.strokeRect(b.x + (sel ? 1 : 0.5), b.y + (sel ? 1 : 0.5), b.w - (sel ? 2 : 1), b.h - (sel ? 2 : 1));
-        drawText(ctx, b.k, b.x + b.w / 2, b.y + b.h / 2 - 4, { align: 'center', scale: b.k.length > 1 ? 1 : 1.6, color: sel ? '#fff0b0' : begin ? GOLD : PALE });
+        ctx.strokeStyle = sel ? GOLD : main && !off ? '#8a7035' : '#5d5772'; ctx.lineWidth = sel ? 2 : 1; ctx.strokeRect(b.x + (sel ? 1 : 0.5), b.y + (sel ? 1 : 0.5), b.w - (sel ? 2 : 1), b.h - (sel ? 2 : 1));
+        const sc = top ? 1.35 : b.k.length > 1 ? 1 : 1.4;
+        drawText(ctx, b.k, b.x + b.w / 2, b.y + b.h / 2 - 3.5 * sc, { align: 'center', scale: sc, color: off ? DIM : sel ? '#fff0b0' : main ? GOLD : PALE });
       });
     }
     else controlsScreen(ctx);
@@ -659,7 +691,6 @@ export class GameOver {
 // hand - with all six Pages he goes down toward the city - the last words come, and in the quiet after them the blade HUMS once and glints.  Short of all six, a card says how many were found.  Then CONTINUE.
 // phases: dawn, speak, fade, rise, last, hum, card.  Holding a button hurries the wordless parts along.
 const DAWN_END = 720, FADE_END = 170;
-const FLOWERS = [['gy_lily', 30, 170], ['gy_rose', 39, 172], ['gy_posy', 47, 171], ['gy_daisy', 25, 173], ['gy_lily', 52, 173], ['gy_rose', 34, 175]];          // (one more on her grave for every Page found)
 export class Ending {
   constructor(g) { this.g = g; this.t = 0; this.menu = null; this.cr = null; this.F = farewell(g.save); this.phase = 'dawn'; this.p = 0; this.i = 0; this.dlg = null; this.hummed = false; }
   // after the ending, CONTINUE rolls the credits (credits.txt) over the dawn; the ending music goes on playing underneath.  UP / DOWN speed it up, ESC leaves.  At the end: back to the title.
@@ -704,8 +735,7 @@ export class Ending {
     const strip = (img, y, sc = 1) => { if (img) for (let x = 0; x < W; x += img.width * sc) ctx.drawImage(img, Math.round(x), Math.round(y), Math.round(img.width * sc), Math.round(img.height * sc)); };
     strip(IMG.dusk_far, hz - (IMG.dusk_far ? IMG.dusk_far.height : 0) + 36); strip(IMG.dusk_mountains, hz - (IMG.dusk_mountains ? IMG.dusk_mountains.height : 0) + 40); strip(IMG.town_mid, hz - (IMG.town_mid ? IMG.town_mid.height * 0.5 : 0) + 6, 0.5);          // (the city, far off and small, so the sun can climb above its roofs)
     ctx.fillStyle = `rgba(255,170,90,${0.3 * k})`; ctx.fillRect(0, 0, W, H); const gl = ctx.createLinearGradient(0, hz - 50, 0, hz + 10); gl.addColorStop(0, 'rgba(255,200,120,0)'); gl.addColorStop(1, `rgba(255,210,130,${0.45 * k})`); ctx.fillStyle = gl; ctx.fillRect(0, hz - 50, W, 60);          // (morning light on the roofs)
-    const hill = `rgb(${Math.round(10 + 70 * k)},${Math.round(6 + 56 * k)},${Math.round(18 + 22 * k)})`; ctx.fillStyle = hill; ctx.beginPath(); ctx.moveTo(0, H); ctx.lineTo(0, 150); ctx.quadraticCurveTo(70, 140, 150, 160); ctx.quadraticCurveTo(250, 182, W, 172); ctx.lineTo(W, H); ctx.fill();          // the hill, lit from the sun's side as the day comes
-    ctx.strokeStyle = `rgba(255,226,150,${0.7 * k})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, 150.5); ctx.quadraticCurveTo(70, 140.5, 150, 160.5); ctx.quadraticCurveTo(250, 182.5, W, 172.5); ctx.stroke();
+    drawHillBack(ctx, k, t);          // the hill, green and in flower as the day comes, with her grave on it (endhill.js)
     // the words: the first narration under the dawn, and again at the end, what became of him
     const title = al => { if (al > 0) drawText(ctx, STORY.ending.title, W / 2, 30, { align: 'center', scale: 2, color: '#fff0b0', outline: '#3a1008', alpha: al }); };
     const narrate = (list, y0, since, gap, fade) => list.forEach((txt, i) => { const al = clamp((since - i * gap) / 60, 0, 1) * fade; if (al > 0) drawText(ctx, txt, W / 2, y0 + i * 12, { align: 'center', scale: 1.15, color: '#3a1008', alpha: al }); });
@@ -714,8 +744,7 @@ export class Ending {
     // the hill above Prague, in the sunlight: her grave and its flowers, the Stranger, and her beside him - seen at last without any blue light
     if (t > 300) {
       const fa = clamp((t - 300) / 60, 0, 1), H0 = this.hero(), key = SHEET[H0.sheet + '_cw'] ? H0.sheet + '_cw' : H0.sheet;
-      ctx.fillStyle = '#0a0612'; ctx.beginPath(); ctx.moveTo(34, 169); ctx.lineTo(34, 150); ctx.quadraticCurveTo(41, 141, 48, 150); ctx.lineTo(48, 169); ctx.fill();
-      FLOWERS.slice(0, this.F.pages.size).forEach(([nm, x, y]) => { const im = IMG[nm]; if (!im) return; ctx.globalAlpha = fa; ctx.drawImage(im, Math.round(x - im.width * 0.6), Math.round(y - im.height * 1.2), Math.round(im.width * 1.2), Math.round(im.height * 1.2)); ctx.globalAlpha = 1; });
+      drawOfferings(ctx, this.F.pages.size, k, t, fa);          // (one more laid on her grave for every Page found)
       drawSheet(ctx, key, H0.f, H0.x, H0.y, { dir: H0.dir, alpha: fa, scale: H0.sc });
       const going = ph === 'fade' ? clamp(p / FADE_END, 0, 1) : 0, here = ph === 'dawn' ? clamp((t - 480) / 120, 0, 1) : ph === 'speak' ? 1 : ph === 'fade' ? 1 - going : 0;
       if (here > 0) drawSheet(ctx, 'ghost_lady', t / 10, 94, 169 - going * going * 30, { dir: -1, alpha: here * 0.92 });
@@ -725,7 +754,8 @@ export class Ending {
         ctx.save(); ctx.globalCompositeOperation = 'lighter'; const gr = ctx.createRadialGradient(bx, by, 0, bx, by, 22 * wob); gr.addColorStop(0, `rgba(150,200,255,${(0.85 * v).toFixed(3)})`); gr.addColorStop(1, 'rgba(90,140,255,0)'); ctx.fillStyle = gr; ctx.fillRect(bx - 26, by - 26, 52, 52);
         ctx.fillStyle = `rgba(235,245,255,${v.toFixed(3)})`; const s = Math.round(3 + 5 * v), X = Math.round(bx), Y = Math.round(by); ctx.fillRect(X - s, Y, s * 2 + 1, 1); ctx.fillRect(X, Y - s, 1, s * 2 + 1); ctx.fillRect(X - 1, Y - 1, 3, 3); ctx.restore(); } }
     }
-    if (ph === 'speak' && this.dlg && top) { const boxH = this.dlg.lines.length * 11 + 16; top.save(); top.translate(0, 28 - (H - boxH - 14)); this.dlg.draw(top); top.restore(); }          // (her words stand at the top, clear of the two of them)
+    drawHillFront(ctx, k, t);          // (the long grass and the flowers in front of them)
+    if (ph === 'speak' && this.dlg && top) { top.save(); top.translate(0, 28 - (H - this.dlg.boxH - 14)); this.dlg.draw(top); top.restore(); }          // (her words stand at the top, clear of the two of them)
     if (this.F.card && (ph === 'card') && !this.cr) { const al = clamp((p - 30) / 40, 0, 1); ctx.globalAlpha = al * 0.85; ctx.fillStyle = '#0a0612'; ctx.fillRect(0, 48, W, 48); ctx.globalAlpha = 1; this.F.card.forEach((txt, i) => drawText(ctx, txt, W / 2, 60 + i * 16, { align: 'center', scale: i ? 1.1 : 1.3, color: i ? '#cfe0ff' : GOLD, outline: '#000', alpha: al })); }
     if (this.cr) {
       const c = this.cr, head = 24, view = H - head - 14; ctx.fillStyle = 'rgba(6,4,14,0.97)'; ctx.fillRect(0, 0, W, H);

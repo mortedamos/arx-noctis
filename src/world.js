@@ -3,6 +3,7 @@ import { W, H, T, mulberry32, hash1 } from './util.js';
 import { IMG, SHEET, drawSheet } from './assets.js';
 import { drawClouds } from './clouds.js';
 import { LIBRARY_THEME, ICE_THEME, BLACK_ICE_THEME, bookTile, drawIceBlock, drawFloorBlock, drawLibrary, drawIceCave, drawForeground } from './newzones.js';
+import { masonryTile, grain } from './masonry.js';
 export { drawForeground };
 
 export const TILE = { EMPTY: 0, SOLID: 1, PLAT: 2, SPIKE: 3, CRACK: 4, BARRICADE: 5, CRYSTAL: 6, SEAL: 7, ICE: 8, GATE: 9, FLOOR: 10 };          // (FLOOR: a cracked floor block that only the Alembic Strike breaks; ICE: a barrier of ice that the Ember spell melts; GATE: a portcullis of iron bars that a LEVER, somewhere else in the room, raises - see props.js Lever)
@@ -297,11 +298,11 @@ const PANELS = {
 
 // The inside of a tower: a shaft of dark brickwork with wooden beams and narrow lit windows, in the colours of the zone (so a tower is never open sky).
 const INTERIOR_TINT = { village: ['#2c1d19', '#3c2820', '#150d0b', [255, 150, 70]], hall: ['#232a2c', '#323c3f', '#0e1214', [140, 170, 200]], chapel: ['#262234', '#34304a', '#100e18', [150, 140, 230]], underworks: ['#1e2628', '#2a3639', '#0b1112', [120, 190, 180]], throne: ['#2a1a28', '#3a2638', '#120a14', [220, 120, 200]], graveyard: ['#222a28', '#303b38', '#0e1211', [140, 190, 170]], swamp: ['#1b2a22', '#26382d', '#0a120e', [120, 200, 120]] };
-const INTERIOR_CACHE = {};
+const INTERIOR_CACHE = {}, IB_W = 256, IB_H = 196;
 function interiorBrick(th) {
-  if (INTERIOR_CACHE[th]) return INTERIOR_CACHE[th]; const P = INTERIOR_TINT[th] || INTERIOR_TINT.hall, c = canvasOf(64, 32), q = c.getContext('2d');
-  q.fillStyle = P[2]; q.fillRect(0, 0, 64, 32);
-  for (let row = 0; row < 2; row++) for (let i = 0; i < 4; i++) { const x = i * 16 + (row ? 8 : 0), y = row * 16, v = hash1(i * 3.7 + row * 11.3); q.fillStyle = v > 0.5 ? P[0] : P[1]; q.fillRect(x % 64 + 1, y + 1, 14, 14); if (x + 16 > 64) q.fillRect(1 - 8, y + 1, 7, 14); q.fillStyle = 'rgba(255,255,255,0.05)'; q.fillRect(x % 64 + 1, y + 1, 14, 1); }
+  if (INTERIOR_CACHE[th]) return INTERIOR_CACHE[th]; const P = INTERIOR_TINT[th] || INTERIOR_TINT.hall;
+  const c = masonryTile(IB_W, IB_H, { tones: [[P[0], 10], [P[1], 9], [P[2], 1]], mortar: P[2], seed: 40 + th.length, course: 14, block: 18, wear: 1.2, vary: 0.075, hi: 'rgba(255,255,255,0.065)', lo: 'rgba(0,0,0,0.26)', pit: 'rgba(0,0,0,0.22)', fleck: 'rgba(255,255,255,0.04)' }), q = c.getContext('2d');
+  for (let k = 0; k < 11; k++) { const rx = 10 + hash1(k * 5.3 + th.length) * 16, ry = 6 + hash1(k * 2.9) * 14, mx = rx + hash1(k * 7.7 + 1) * (IB_W - rx * 2), my = ry + hash1(k * 4.1 + 2) * (IB_H - ry * 2), lit = k % 4 === 0; for (let n = 0; n < rx * ry; n++) { const u = hash1(k * 91 + n * 1.37) * 2 - 1, v = hash1(k * 53 + n * 2.11) * 2 - 1; if (u * u + v * v > 1) continue; q.fillStyle = lit ? 'rgba(255,255,255,0.022)' : 'rgba(0,0,0,0.13)'; q.fillRect(Math.round(mx + u * rx), Math.round(my + v * ry), 2, 1); } }          // (damp patches and bare ones, all inside the tile so that it still joins itself)
   return INTERIOR_CACHE[th] = c;
 }
 // ---------------------------------------------------------------- the inside of a house: wooden walls
@@ -338,8 +339,8 @@ function drawHouse(g, room, camX, camY, t) {
 }
 
 function drawInterior(g, room, camX, camY, t) {
-  const th = room.theme, P = INTERIOR_TINT[th] || INTERIOR_TINT.hall, tile = interiorBrick(th), ox = -(Math.floor(camX) % 64), oy = -(Math.floor(camY) % 32);
-  for (let y = oy - 32; y < H + 32; y += 32) for (let x = ox - 64; x < W + 64; x += 64) g.drawImage(tile, x, y);
+  const th = room.theme, P = INTERIOR_TINT[th] || INTERIOR_TINT.hall, tile = interiorBrick(th), ox = -(((Math.floor(camX) % IB_W) + IB_W) % IB_W), oy = -(((Math.floor(camY) % IB_H) + IB_H) % IB_H);
+  for (let y = oy; y < H; y += IB_H) for (let x = ox; x < W; x += IB_W) g.drawImage(tile, x, y);
   const wx = Math.floor(camX), wy = Math.floor(camY);
   for (let bx = Math.floor((wx - 40) / 160) * 160 + 24; bx < wx + W + 40; bx += 160) { g.fillStyle = '#1d140f'; g.fillRect(bx - wx, 0, 10, H); g.fillStyle = '#2e2018'; g.fillRect(bx - wx + 1, 0, 3, H); g.fillStyle = '#120b08'; g.fillRect(bx - wx + 8, 0, 2, H); }          // upright beams
   for (let by = Math.floor((wy - 20) / 128) * 128 + 40; by < wy + H + 20; by += 128) {
@@ -633,10 +634,56 @@ function drawDisco(g, room, camX, camY, t) {
   g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, 0, W, H);
 }
 
+// THE BALLROOM (def.ballroom): a wall of plum-coloured stone in bays a pilaster apart, and storey above storey of tall arched windows with red velvet drawn back from them, gilded mouldings between the storeys, and dark
+// panelling along the dance floor.  One bay of one storey (BAY x TIER) is painted once and laid over the whole wall; it stands still in the world (no parallax): it is the room's own wall.
+const BAY = 160, TIER = 208, WIN = { x: 80, w: 44, top: 44, h: 118 };          // (the glass: its middle in the bay, width, top and height within a storey)
+let BALL = null;
+function ballTile() {
+  if (BALL) return BALL; const c = masonryTile(BAY, TIER, { tones: [['#2b1b31', 5], ['#33203a', 4], ['#241629', 3], ['#3a2438', 1]], mortar: '#170d1d', seed: 77, course: 11, block: 19, vary: 0.07, hi: 'rgba(255,220,255,0.06)', lo: 'rgba(0,0,0,0.28)', pit: 'rgba(0,0,0,0.22)', fleck: 'rgba(255,220,255,0.04)' }), g = c.getContext('2d');
+  const rect = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+  const arch = (cx, top, hw, bottom, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(cx - hw, bottom); g.lineTo(cx - hw, top + hw); g.quadraticCurveTo(cx - hw, top + 3, cx, top - 5); g.quadraticCurveTo(cx + hw, top + 3, cx + hw, top + hw); g.lineTo(cx + hw, bottom); g.closePath(); g.fill(); };
+  const X = WIN.x, T0 = WIN.top, B = T0 + WIN.h, hw = WIN.w / 2;
+  arch(X, T0 - 6, hw + 6, B + 3, '#6a5566'); arch(X, T0 - 3, hw + 3, B + 2, '#3a2a3c');
+  const sky = g.createLinearGradient(0, T0, 0, B); sky.addColorStop(0, '#16213f'); sky.addColorStop(0.6, '#2c3d68'); sky.addColorStop(1, '#46557f'); arch(X, T0, hw, B, sky);
+  for (const [x, y, a] of [[-14, 22, 0.8], [9, 38, 0.5], [-5, 60, 0.35], [15, 74, 0.6], [-17, 88, 0.4]]) rect(X + x, T0 + y, 1, 1, 'rgba(235,240,255,' + a + ')');
+  for (const x of [-8, 8]) rect(X + x, T0 + 12, 1, WIN.h - 12, '#1b1220'); rect(X - 1, T0 + 2, 2, WIN.h - 2, '#241829'); for (let y = T0 + 30; y < B; y += 26) rect(X - hw, y, WIN.w, 2, '#1b1220');          // (the leading)
+  rect(X - hw - 8, B + 3, WIN.w + 16, 4, '#7a6272'); rect(X - hw - 8, B + 3, WIN.w + 16, 1, '#b59aa6'); rect(X - hw - 6, B + 7, WIN.w + 12, 2, '#170d1d');          // (the sill)
+  for (const d of [-1, 1]) {          // the velvet, drawn back and tied
+    const out = X + d * (hw + 7), ys = T0 - 6;
+    g.fillStyle = '#5e1226'; g.beginPath(); g.moveTo(X + d * 3, ys - 2); g.quadraticCurveTo(X + d * (hw - 6), ys + 30, out - d * 5, ys + 74); g.quadraticCurveTo(out - d * 12, ys + 104, out - d * 8, B + 12); g.lineTo(out + d * 3, B + 12); g.lineTo(out + d * 3, ys - 2); g.closePath(); g.fill();
+    for (let k = 0; k < 3; k++) { g.strokeStyle = k === 1 ? '#8c2440' : '#3a0a18'; g.lineWidth = 1; g.beginPath(); g.moveTo(X + d * (8 + k * 8), ys); g.quadraticCurveTo(out - d * (10 - k * 4), ys + 34 + k * 6, out - d * (5 - k * 3), ys + 74); g.stroke(); rect(out - d * (6 - k * 3) - (d > 0 ? 0 : 1), ys + 80, 1, B + 10 - ys - 80, k === 1 ? '#8c2440' : '#3a0a18'); }
+    rect(out - (d > 0 ? 8 : 0), ys + 73, 8, 3, '#c9a14a'); rect(out - (d > 0 ? 8 : -6), ys + 76, 2, 7, '#a47c34');
+  }
+  rect(X - hw - 14, T0 - 12, WIN.w + 28, 3, '#a47c34'); rect(X - hw - 14, T0 - 12, WIN.w + 28, 1, '#e2bc66'); for (let x = X - hw - 10; x < X + hw + 12; x += 7) rect(x, T0 - 9, 3, 2 + ((x * 7) % 3), '#6a1830');          // (the pelmet and its fringe)
+  // a pilaster at the bay's edge (half on each side, so the tile joins itself)
+  for (const x0 of [-9, BAY - 9]) { rect(x0, 0, 18, TIER, '#4a3650'); rect(x0, 0, 3, TIER, '#6f5874'); rect(x0 + 15, 0, 3, TIER, '#241829'); for (const k of [6, 10]) rect(x0 + k, 22, 1, TIER - 44, '#2c1d33'); rect(x0 - 2, 14, 22, 5, '#b8913f'); rect(x0 - 2, 14, 22, 1, '#ecd08a'); rect(x0, 19, 18, 3, '#6c4c1c'); rect(x0 - 2, TIER - 20, 22, 6, '#7a6272'); rect(x0 - 2, TIER - 20, 22, 1, '#b59aa6'); }
+  // the moulding between this storey and the one above
+  rect(0, 0, BAY, 9, '#3a2740'); rect(0, 0, BAY, 2, '#9a8096'); rect(0, 7, BAY, 1, '#c9a14a'); rect(0, 9, BAY, 3, 'rgba(0,0,0,0.4)'); for (let x = 3; x < BAY; x += 9) { rect(x, 3, 5, 3, '#8c6a2a'); rect(x + 1, 3, 3, 1, '#e2bc66'); }
+  grain(g, BAY, TIER, 9, 0.5);
+  return (BALL = c);
+}
+function drawBallroom(g, room, camX, camY, t) {
+  const tile = ballTile(), wx = Math.floor(camX), wy = Math.floor(camY), fy = room.horizon;
+  for (let ty = fy - TIER * Math.ceil((fy - wy) / TIER); ty < wy + H; ty += TIER) for (let tx = Math.floor((wx - BAY) / BAY) * BAY; tx < wx + W + BAY; tx += BAY) g.drawImage(tile, tx - wx, ty - wy);
+  const f = fy - wy;          // the panelling along the floor
+  g.fillStyle = '#2a1712'; g.fillRect(0, f - 34, W, 34); g.fillStyle = '#c9a14a'; g.fillRect(0, f - 35, W, 1); g.fillStyle = '#6a4326'; g.fillRect(0, f - 34, W, 3);
+  for (let x = Math.floor(wx / 32) * 32; x < wx + W + 32; x += 32) { g.fillStyle = '#3c241a'; g.fillRect(x - wx + 4, f - 26, 24, 20); g.fillStyle = '#1a0d0a'; g.fillRect(x - wx + 4, f - 7, 24, 1); g.fillStyle = 'rgba(255,220,170,0.14)'; g.fillRect(x - wx + 4, f - 26, 24, 1); }
+  const vg = g.createLinearGradient(0, 0, 0, H); vg.addColorStop(0, 'rgba(0,0,0,0.3)'); vg.addColorStop(1, 'rgba(0,0,0,0.08)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
+}
+// (the moon through those windows: for the shafts of light)
+function ballWindows(room, camX, camY) {
+  const out = [], wx = Math.floor(camX), wy = Math.floor(camY), fy = room.horizon;
+  for (let ty = fy - TIER * Math.ceil((fy - wy) / TIER) - TIER; ty < wy + H; ty += TIER) for (let tx = Math.floor((wx - BAY * 2) / BAY) * BAY; tx < wx + W + BAY; tx += BAY) {
+    const x = tx + WIN.x - 14 - wx, y = ty + WIN.top + 18 - wy; if (x > -170 && x < W && y > -150 && y < H) out.push({ x, y, w: 28, h: 84, len: 118, floor: false, color: [140, 160, 255], a: 0.2 });
+  }
+  return out;
+}
+
 // THE WINDOWS THE MOON SHINES THROUGH that are in view, in screen px, for the shafts of light (shafts.js): the lancets in the chapel's and the throne's wall panels, and the narrow lights of a tower.
 // (The same arithmetic, and the same order of tests, as the drawing below and in drawInterior.)
 export function moonWindows(room, camX, camY) {
   const th = room.theme, out = [];
+  if (room.ballroom) return ballWindows(room, camX, camY);
   if (room.disco || room.dark || room.house || ['library', 'ice', 'clockwork', 'parapet', 'cave', 'cistern'].includes(th)) return out;
   if (room.interior) {
     if (th === 'village') return out;          // (the light outside those windows is the town burning)
@@ -665,6 +712,7 @@ export function moonWindows(room, camX, camY) {
 export function drawBackground(g, room, camX, camY, t) {
   const th = room.theme;
   if (room.disco) { drawDisco(g, room, camX, camY, t); return; }
+  if (room.ballroom) { drawBallroom(g, room, camX, camY, t); return; }
   if (th === 'library') { drawLibrary(g, room, camX, camY, t); return; }          // (towers too: the shelves run up the shaft)
   if (th === 'ice') { drawIceCave(g, room, camX, camY, t); if (room.blackIce) { g.fillStyle = 'rgba(1,2,8,0.72)'; g.fillRect(0, 0, W, H); } return; }          // (the same caverns, all but lost in the dark)
   if (th === 'clockwork') { drawGears(g, room, camX, camY, t); return; }

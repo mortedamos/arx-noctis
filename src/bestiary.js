@@ -1,6 +1,6 @@
 // The BESTIARY: a page of the pause menu that fills in as you meet the castle's creatures.  Seeing one writes its name, where it lives and a line about it; the first kill adds its health and the
 // harm it does; every kill is counted.  (Save: S.bestiary[type] = { seen, kills, zones: [zone ids] }.)  The pictures are the creatures themselves, drawn by their own draw() in a little window.
-import { W, H, clamp } from './util.js';
+import { W, H, clamp, nameCase } from './util.js';
 import { drawText, wrapText } from './font.js';
 import { Input } from './input.js';
 import { Audio_ as A } from './audio.js';
@@ -31,6 +31,7 @@ export const BEST = {
   tome: ['HAUNTED TOME', 'A book that learned to fly when the Lord stopped reading. It drifts among the shelves, and dives at anything that opens one.'],
   grimoire: ['GRIMOIRE', 'The great books of the archive, bound in something that was alive. It hangs in the air and throws its own pages.'],
   shade: ['RIME SHADE', 'A shadow the cold pressed flat against the ice. It lies still as a puddle until you are close, then climbs out to take you with it.'],
+  dancers: ['PHANTOM DANCERS', 'A lord and lady of the old court who will not leave the floor. They turn about each other in three-time, spring away from every wall, and never once look where they are going.'],
   portrait: ['HAUNTED PORTRAIT', 'The faces of those who came before, hung in the halls. Some of them still watch. A few still strike.'],
   swampspider: ['MIRE SPIDER', 'It spins between the boardwalk posts and waits for the planks to creak.'],
   swampthing: ['MIRE THING', 'The mire took what the grave refused. It walks heavily, and it does not stop.'],
@@ -69,9 +70,6 @@ export function noteKill(g, e) { const k = typeKey(e); if (!k || !BEST[k]) retur
 export const bestiaryCount = S => ORDER.filter(k => S.bestiary && S.bestiary[k] && S.bestiary[k].seen).length;
 
 const TXT = 0.84;          // the size of the page's small text (1 = the menus'): a little under it, so that the page is not crowded
-
-// the names are stored in capitals; the page writes them as names: "The Mire Mother" (a little word inside one stays small)
-const nameCase = s => s.toLowerCase().split(' ').map((w, i) => i && (w === 'of' || w === 'the' || w === 'and') ? w : w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 
 export class BestiaryScreen {
   constructor(g, onBack) { this.g = g; this.onBack = onBack; this.sel = 0; this.top = 0; this.t = 0; this.models = {}; }

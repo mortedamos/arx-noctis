@@ -3,6 +3,7 @@
 // great arched awning of green copper with its two blue windows and a golden figure, the belfry shaft above, and the steep copper roof with its golden finial.  Drawn once on an off-screen
 // canvas, 128 x 600 px, whose bottom edge is the ground; the dials are pictures made by tools/pixelate-orloj.ps1 and tools/pixelate-orloj-calendar.ps1.
 import { IMG } from './assets.js';
+import { masonry, grain, chipEdges } from './masonry.js';
 
 export const TOWER_W = 128, TOWER_H = 600;
 let cache = null;
@@ -15,15 +16,10 @@ export function orlojTower() {
   const Y = h => TOWER_H - h;                                                       // the y of a height (in px) above the ground
   const P = { L: '#a18a66', S: '#7d6a52', D: '#5a4a3c', DD: '#2f271f', R: '#8e5848', G: '#dcb65c', GD: '#8c6c2e', C: '#3f6e5e', CL: '#72a68e', CD: '#244a3f', N: '#1a2038', B: '#5078be' };
   const rect = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
-  // masonry: courses of brick, a little different from one another, laid in the gaps of a dark mortar
-  const wall = (x0, x1, h0, h1, seed) => {
-    rect(x0, Y(h1), x1 - x0, h1 - h0, P.DD);
-    for (let y = Y(h1), r = 0; y < Y(h0); y += 8, r++) for (let x = x0 - (r % 2 ? 8 : 0); x < x1; x += 16) {
-      const bx = Math.max(x, x0), bw = Math.min(x + 16, x1) - bx, k = hs(x * 3.1 + seed, r), tone = k > 0.94 ? P.R : k > 0.62 ? P.L : k > 0.22 ? P.S : P.D;
-      if (bw > 1) { rect(bx, y, bw - 1, 7, tone); rect(bx, y, bw - 1, 1, 'rgba(255,240,200,0.16)'); rect(bx, y + 6, bw - 1, 1, 'rgba(0,0,0,0.18)'); }
-    }
-  };
-  const quoins = (x0, x1, h0, h1) => { for (let y = Y(h1), r = 0; y < Y(h0); y += 12, r++) { const w = r % 2 ? 9 : 13; rect(x0, y, w, 11, P.L); rect(x0, y, w, 1, 'rgba(255,240,200,0.3)'); rect(x0 + w - 1, y, 1, 11, P.D); rect(x1 - w, y, w, 11, P.L); rect(x1 - w, y, w, 1, 'rgba(255,240,200,0.3)'); rect(x1 - w, y, 1, 11, P.D); } };
+  // uneven courses of sandstone, with a red brick among them here and there (masonry.js)
+  const wall = (x0, x1, h0, h1, seed, o) => masonry(c, x0, Y(h1), x1 - x0, h1 - h0, { tones: [[P.L, 30], [P.S, 40], [P.D, 20], [P.R, 6], ['#8d8266', 5], ['#6a5240', 5]], mortar: P.DD, seed, course: 8, block: 15, hi: 'rgba(255,240,200,0.18)', fleck: 'rgba(255,240,200,0.12)', ...o });
+  // the corner stones, long and short, thick and thin
+  const quoins = (x0, x1, h0, h1) => { for (let y = Y(h1), r = 0; y < Y(h0); r++) { const h = 9 + Math.floor(hs(r, h1) * 6), w = (r % 2 ? 8 : 12) + Math.floor(hs(h1, r) * 3), clip = Math.min(h, Y(h0) - y); for (const x of [x0, x1 - w]) wall(x, x + w, TOWER_H - y - clip, TOWER_H - y, 700 + x + r, { tones: [[P.L, 4], [P.S, 1], ['#b49c74', 1]], course: h + 2, block: 18 }); y += h; } };
   const figure = (x, h, body, cloak) => { rect(x - 3, Y(h), 7, 4, P.D); rect(x - 2, Y(h + 14), 5, 11, body); rect(x - 2, Y(h + 14), 2, 11, cloak); rect(x - 1, Y(h + 19), 3, 4, '#e6cba4'); rect(x - 1, Y(h + 20), 3, 1, P.DD); };
   const pilaster = (x, h0, h1) => { rect(x, Y(h1), 12, h1 - h0, P.D); rect(x, Y(h1), 2, h1 - h0, P.L); rect(x + 10, Y(h1), 2, h1 - h0, P.DD); rect(x - 2, Y(h1), 16, 5, P.S); rect(x - 2, Y(h0 + 5), 16, 5, P.S);
     for (let h = h0 + 14; h < h1 - 10; h += 13) { rect(x + 3, Y(h + 4), 6, 6, P.GD); rect(x + 5, Y(h + 2), 2, 2, P.G); } };
@@ -32,7 +28,7 @@ export function orlojTower() {
 
   // ---------------------------------------------------------------- the body
   wall(4, 124, 22, 436, 1); quoins(4, 124, 22, 436);
-  rect(0, Y(22), 128, 22, P.D); rect(0, Y(22), 128, 3, P.L); for (let x = 0; x < 128; x += 16) rect(x, Y(19), 1, 19, P.DD);             // the plinth
+  wall(0, 128, 0, 20, 31, { tones: [[P.D, 3], [P.S, 2]], course: 10, block: 17, wear: 1.5 }); wall(0, 128, 19, 22, 32, { tones: [[P.L, 3], [P.S, 1]], course: 5, block: 13, wear: 1.5 });             // the plinth
   // a pointed doorway at the foot, barred and dark
   c.fillStyle = P.L; c.beginPath(); c.moveTo(38, Y(22)); c.lineTo(38, Y(66)); c.quadraticCurveTo(38, Y(96), 64, Y(104)); c.quadraticCurveTo(90, Y(96), 90, Y(66)); c.lineTo(90, Y(22)); c.closePath(); c.fill();
   c.fillStyle = P.N; c.beginPath(); c.moveTo(43, Y(22)); c.lineTo(43, Y(66)); c.quadraticCurveTo(43, Y(90), 64, Y(97)); c.quadraticCurveTo(85, Y(90), 85, Y(66)); c.lineTo(85, Y(22)); c.closePath(); c.fill();
@@ -49,7 +45,7 @@ export function orlojTower() {
   // (the shaft behind first: the awning is drawn over its foot)
   wall(16, 112, 420, 540, 7); quoins(16, 112, 420, 540);
   rect(16, Y(470), 96, 1, P.DD);
-  for (let i = 0; i < 4; i++) { const k = hs(i, 9); rect(22 + Math.round(k * 56), Y(448 + i * 24), 16, 8, P.R); }          // the patches of red brick showing through the sandstone
+  for (let i = 0; i < 4; i++) { const k = hs(i, 9), x = 22 + Math.round(k * 56), h = 448 + i * 24; for (let q = 0; q < 3; q++) { const dx = Math.round((hs(i, q) - 0.5) * 12), w = 8 + Math.round(hs(q, i + 5) * 10); wall(x + dx, x + dx + w, h - 8 + q * 4, h - 4 + q * 4, 800 + i * 5 + q, { tones: [[P.R, 3], ['#7c4a3e', 2], ['#a0705a', 1]], mortar: '#4a362c', course: 5, block: 7 }); } }          // the patches of red brick showing through the sandstone, ragged
   const ab = Y(398);
   c.fillStyle = P.C; c.beginPath(); c.ellipse(64, ab, 60, 50, 0, Math.PI, 2 * Math.PI); c.fill();
   c.strokeStyle = P.CL; c.lineWidth = 2; c.beginPath(); c.ellipse(64, ab, 59, 49, 0, Math.PI * 1.02, Math.PI * 1.98); c.stroke();
@@ -71,5 +67,6 @@ export function orlojTower() {
   const gr = c.createLinearGradient(0, 0, TOWER_W, 0); gr.addColorStop(0, 'rgba(255,230,190,0.07)'); gr.addColorStop(1, 'rgba(10,6,20,0.3)'); c.fillStyle = gr; c.fillRect(0, 0, TOWER_W, TOWER_H);
   const gv = c.createLinearGradient(0, 0, 0, TOWER_H); gv.addColorStop(0, 'rgba(10,6,20,0.22)'); gv.addColorStop(0.7, 'rgba(0,0,0,0)'); gv.addColorStop(1, 'rgba(0,0,0,0.3)'); c.fillStyle = gv; c.fillRect(0, 0, TOWER_W, TOWER_H);
   c.globalCompositeOperation = 'source-over';
+  grain(c, TOWER_W, TOWER_H, 21, 0.9, (x, y) => Math.hypot(x - 64, y - Y(214)) < 34 || Math.hypot(x - 64, y - Y(332)) < 38); chipEdges(c, TOWER_W, TOWER_H, 22, 0.1);          // (all but the two dials)
   return (cache = cv);
 }

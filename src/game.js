@@ -1,5 +1,5 @@
 // Main game: state machine, room loading/transitions, combat resolution, boss flow, rendering.
-import { W, H, T, clamp, lerp, rand, overlap, dist } from './util.js';
+import { W, H, T, clamp, lerp, rand, overlap, dist, nameCase } from './util.js';
 import { FX, COLORS } from './fx.js';
 import { Input } from './input.js';
 import { Touch } from './touch.js';
@@ -14,7 +14,7 @@ import { BEAST_TYPES } from './beasts.js';
 import { randomItemId, ITEMS, addItem } from './itemdata.js';
 import { BOSS_TYPES, Column } from './bosses.js';
 import { MirrorView } from './mirror.js';
-import { VillageScene, OpeningScene } from './scenes.js';
+import { VillageScene, OpeningScene, SwordLightScene } from './scenes.js';
 import { STORY, voiced } from './story.js';
 import { Ghost } from './ghost.js';
 import { Movers } from './movers.js';
@@ -27,6 +27,8 @@ import { Skull, SKULL_COUNT, Bell, LitCandle, Statue, Barrel, Altar, Waystone, T
 import { PuzzleLever, puzzlePiece, puzzleDress } from './puzzleprops.js';
 import { drawDeco, isBack, roomFlames, drawFlames2D, drawFireWall, decoCoversHazard, platesOver, sigilOf, drawSigilCard } from './decor.js';
 import { isBanner, bannerHem, stirBanner } from './banner.js';
+import { CityCloth } from './cityflags.js';
+import { Ballroom } from './ballroom.js';
 import { VULN, STAGGER_T, drawStagger } from './vuln.js';
 import { frozenArt } from './frozenfall.js';
 import { guideLines } from './guide.js';
@@ -35,7 +37,7 @@ import { drawSheet, IMG } from './assets.js';
 import { noteSeen, noteKill } from './bestiary.js';
 import { HUD, drawBanner, drawPopups, drawPrompt, drawExitArrow, Dialog, TitleScreen, PauseMenu, MapScreen, IntroCrawl, GameOver, Ending } from './ui.js';
 import { LetterReader, markPage, loadLetters, PAGE_COUNT } from './letters.js';
-import { loadDialogue, text as dtext } from './dialogue.js';
+import { loadDialogue, text as dtext, lines as dlines } from './dialogue.js';
 import { focus as loaderFocus } from './loader.js';
 import { keepStorage } from './pwa.js';
 import { openSavePanel } from './savefile.js';
@@ -45,7 +47,7 @@ const POOL_DEPTH = 8;          // px of water in a swamp pool (the hollow it lie
 const FEET = 138, FEET_DOWN = 88;          // where the hero's feet sit, in pixels from the top of the 216 px screen: usually, and on his way down a descent (see Game.lookAhead)
 const CHASE_DELAY = 140 + 180;          // steps (60 a second) from the Bell Tower's flames igniting to their first step upward: 140 to get moving, plus 3 seconds
 const DOOR_CLEAR = 200;          // px: no enemy starts within this distance of a door you have just come through (about half a screen)
-const FLYERS = new Set(['bat', 'ghost', 'wraith', 'fireskull', 'wyrm', 'frostwyrm', 'emberwyrm', 'tome', 'grimoire']);
+const FLYERS = new Set(['bat', 'ghost', 'wraith', 'fireskull', 'wyrm', 'frostwyrm', 'emberwyrm', 'tome', 'grimoire', 'dancers']);
 const ITEM_IDS = ['br_hp', 'g2_hp', 'g2_atk', 'h2_mp', 'h2_hp', 'c1_chest_u', 'u1_hp', 'u2_atk', 't1_mp', 'v2_atk', 'v3_hp', 'g4_mp', 'w1_hp', 'w2_mp', 'w3_atk', 'bu_vb', 'bu_wb', 'stk_atk', 'kp_chest_u', 'vy_chest_u', 'wv_chest_u', 'lz_chest_u', 'got_djump', 'got_dash', 'got_ember', 'got_thunder'];
 
 const newSave = world => ({
@@ -75,6 +77,17 @@ const LOCK_HINTS = {
   boss_og: 'THE BOILER GOLEM STILL KEEPS THE FIRES, IN THE LOFT AT THE TOP OF THE ORLOJ TOWER.',
   boss_kb: 'THE BRAZEN HIEROPHANT STILL WORKS THE CLOCKWORK DUNGEON. ITS ENTRANCE IS IN PRAGUE: A LOCKED DOOR HIGH IN SMOULDERING LANE LEADS UP THE ORLOJ TOWER. YOU NEED THE KEY OF TIN.',
 };
+// what the Lady says of the things she points out, if assets/dialogue.txt has no [lady ...] section for one
+const LADY_LINES = {
+  'hill wall': ['The Lady: You need to break these to go forward...'],
+  'cart road': ['The Lady: Oh my. Look - your sword...'],
+  'cart road light': ['The Lady: Silverfang is casting a light upon that object. Strike it with your blade! See what fate has in store...'],
+  'cracked floor': ['The Lady: There is a draft coming up from that floor. I wonder what is below? I think you can break that, but not with your current abilities.'],
+  crystal: ['The Lady: That crystal barrier is magical, but perhaps it could be broken with a thunderous noise...'],
+  ballroom: ["The Lady: What is that? That music... it's drawing me in..."],
+  'ballroom free': ['The Lady: Thank you. I was trapped! The music had a hold of me...'],
+};
+
 export class Game {
   async init() {
     this.noAutoPause = new URLSearchParams(location.search).has('nopause');
@@ -94,9 +107,9 @@ export class Game {
     if ((document.hidden || !document.hasFocus()) && !this.noAutoPause) A.focusLost();      // opened in a background window: start silent until it is focused
     this.state = 'title'; this.frame = 0; this.kills = 0; this.attackCounter = 0; this.hitstop = 0; this.shakeT = 0; this.shakeA = 0; this.slow = 0; this.save = null;
     this.enemies = []; this.projectiles = []; this.pickups = []; this.props = []; this.popups = []; this.flames = []; this.camera = { x: 0, y: 0 };
-    this.bannerObj = null; this.dialog = null; this.boss = null; this.cutscene = null; this.trans = null; this.delayed = []; this.fade = 0; this.playerFrozen = false; this.zone = 0; this.room = null;
+    this.bannerObj = null; this.dialog = null; this.boss = null; this.cutscene = null; this.trans = null; this.delayed = []; this.fade = 0; this.playerFrozen = false; this.zone = 0; this.room = null; this.ball = null; this.wispTo = null;
     this.info = { ABILITIES, UPGRADES };          // (what the pause screen reads out about each thing you have found)
-    this.ghost = new Ghost(this); this.player = new Player(this, 0, 0); this.toTitle(true);
+    this.cloth = new CityCloth(); this.ghost = new Ghost(this); this.player = new Player(this, 0, 0); this.toTitle(true);
   }
 
   // -------------------------------------------------------------------------------- sizing / loop
@@ -136,7 +149,7 @@ export class Game {
   }
 
   // -------------------------------------------------------------------------------- helpers used by entities
-  popup(x, y, text, color = '#fff') { this.popups.push({ x, y, text, color, life: 55 }); }
+  popup(x, y, text, color = '#fff', font) { this.popups.push({ x, y, text, color, font, life: 55 }); }
   banner(title, sub = '', dur = 190, o = {}) { this.bannerObj = { title, sub, t: 0, dur, ...o }; }
   shake(a, frames) { this.shakeA = Math.max(this.shakeA, a); this.shakeT = Math.max(this.shakeT, frames); }
   // a boss; one that is staggered sags toward its feet and the colour goes out of it
@@ -151,6 +164,7 @@ export class Game {
   blow(x, y, power = 1) {
     this.fx.ripple(x, y, power);
     for (const d of this.hangings || []) { const dx = d.x - x, far = Math.abs(dx); if (far < 260 * power) stirBanner(d, (dx < 0 ? -1 : 1) * Math.min(1, power * (1.15 - far / (260 * power))), this.frame); }
+    this.cloth.blow(x, power, this.frame);
   }
   addProjectile(p) { const b = this.boss; if (b && b.active && b.dmgK && p.owner === 'enemy' && !p.kScaled && typeof p.dmg === 'number') { p.dmg = Math.max(1, Math.round(p.dmg * b.dmgK)); p.kScaled = true; } this.projectiles.push(p); return p; }          // (a boss's shots hurt as much more as the boss does)
   after(frames, fn) { this.delayed.push({ t: frames, fn }); }
@@ -180,8 +194,8 @@ export class Game {
   openLetter(n, done) { this.reader = new LetterReader(n, done); this.state = 'letter'; A.sfx('page'); }
   showDialog(text, o) { this.dialog = new Dialog(text, o); this.state = 'dialog'; }
   // a short exchange of words: lines = [[speaker, text], ...], each in a box of its own; done() runs when the last box is closed
-  talk(lines, done) {
-    const next = i => { if (i >= lines.length) { if (done) done(); return; } const [who, text, font] = lines[i]; this.showDialog(text, { name: who, font, onClose: () => next(i + 1) }); };
+  talk(lines, done, o) {          // (o: anything more for each box, e.g. { high: true })
+    const next = i => { if (i >= lines.length) { if (done) done(); return; } const [who, text, font] = lines[i]; this.showDialog(text, { name: who, font, onClose: () => next(i + 1), ...o }); };
     next(0);
   }
   itemPercent() { const f = this.save.flags; return Math.round(ITEM_IDS.filter(k => f[k]).length / ITEM_IDS.length * 100); }
@@ -208,7 +222,7 @@ export class Game {
   // words) where waking up again could not be trusted: in a boss fight (the doors are shut and the master alive), in the air, or riding a moving platform.
   quickSaveBlock() {
     const p = this.player; if (!p || p.dead || !this.room) return 'NOT NOW';
-    if (this.boss) return 'NOT DURING A BOSS FIGHT'; if (this.cutscene) return 'NOT NOW';
+    if (this.boss) return 'NOT DURING A BOSS FIGHT'; if (this.cutscene) return 'NOT NOW'; if (this.ball && (this.ball.holds || this.ball.shards)) return 'NOT WHILE SHE IS TRAPPED';
     if (!p.onGround || p.ride) return 'STAND ON SOLID GROUND FIRST';
     return null;
   }
@@ -242,7 +256,7 @@ export class Game {
 
   // -------------------------------------------------------------------------------- state changes
   toTitle(first = false) {
-    this.state = 'title'; this.save = null; this.boss = null; this.cutscene = null; this.playerFrozen = false; this.trans = null; this.room = null; this.title = new TitleScreen(this);
+    this.state = 'title'; this.save = null; this.boss = null; this.cutscene = null; this.playerFrozen = false; this.trans = null; this.room = null; this.ball = null; this.wispTo = null; this.title = new TitleScreen(this);
     A.setIndoor(false, true); this.fx.reset(); this.fx.setAmbient(0.0, [0, 0, 0], 0.5); this.fx.setAmbientFx('rain'); this.fx.setStorm(true, 0.004); this.fx.setCamera(0, 0); this.fx.setShake(0, 0); A.play('title', { fade: 1.5 });
     this.loadingWorld = null; this.prebuild(); this.fx.rainCount = 0.26;          // (half as much rain behind the title)
   }
@@ -307,7 +321,7 @@ export class Game {
     if (s.items && s.items.holy) { s.items.salt = Math.min(6, (s.items.salt || 0) + s.items.holy); delete s.items.holy; } if (s.sel === 'holy') s.sel = 'salt';          // (Aqua Vitae became Sal Terrae: the flasks you carried are salt now)
     s.items ||= {}; s.bestiary ||= {}; delete s.items.caltrops; delete s.items.axe; if (s.sel === 'caltrops' || s.sel === 'axe') s.sel = 'dagger'; this.save = s; this.world = buildWorld(s.seed || 0);
     if (s.gv !== GEN_VERSION || !this.world.rooms[s.room]) { s.gv = GEN_VERSION; s.room = this.world.start.room; s.spawnX = this.world.start.x * 16 + 8; s.spawnY = this.world.start.gy * 16; s.visited = {}; s.flags.opening_seen = true; }          // (a save made before the castle's layout last changed: the rooms are not where they were, so the hero wakes at the start with everything they carry; the maps fill in again)
-    else if ((s.patch || 0) < (PATCH.rooms[s.room] || 0)) { const at = this.world.rooms[s.room].meta.start; s.spawnX = at.tx * 16 + 8; s.spawnY = at.gy * 16; }          // (only that room has been rebuilt: he is set down at its way in)
+    else if ((s.patch || 0) < (PATCH.rooms[s.room] || 0)) { const m = this.world.rooms[s.room].meta; let at = m && m.start; if (!at) { s.room = this.world.start.room; at = { tx: this.world.start.x, gy: this.world.start.gy }; } s.spawnX = at.tx * 16 + 8; s.spawnY = at.gy * 16; }          // (only that room has been rebuilt: he is set down at its way in; the Hill, painted by hand, has none, so he wakes at the start)
     s.patch = PATCH.n;
   }                       // (caltrops were removed from the game)
   openShop(keeper) { this.state = 'shop'; this.shop = new ShopScreen(this, keeper); A.sfx('select'); }
@@ -331,6 +345,7 @@ export class Game {
     const prevZone = this.zone; this.room = new Room({ ...def, tiles, ...(def.currents ? { currents: def.currents.map(c => ({ ...c })) } : {}) }); /* (the room gets its OWN copy of the currents: a boss may change their speed, and the castle's blueprint must not remember it) */ this.room.flags = S.flags; this.room.ignited = new Set(); this.room.fireOut = def.zone === 6 && !!S.flags.boss_vb; if (S.flags.boss_vb) S.flags.village_fire = true; S.visited[id] = true; this.zone = def.zone;          // (the room can see the save's flags: scenery such as the sigils over a locked door reads them)
     { const spk = []; for (let ty = 0; ty < def.h; ty++) for (let tx = 0; tx < def.w; tx++) if (tiles[ty * def.w + tx] === TILE.SPIKE) spk.push([tx, ty]); if (spk.length) this.room.decos = def.decos.filter(d => !decoCoversHazard(d, spk)); }          // nothing may stand in front of a hazard
     this.hangings = this.room.decos.filter(isBanner);          // (a list of its own: room.decos is the blueprint's)
+    this.cloth.load(def, this.room);          // (Prague's banners and flags: cityflags.js)
     this.room.setPlatOver(platesOver(this.room));          // (a platform a crate, cart or lamp stands across is drawn over it: see Room.drawPlatsOver)
     if (this.gaze) { this.gaze = null; this.playerFrozen = false; } this.gateAnims = []; this.grateAnim = null; for (const d of this.room.decos) if (d.t === 'grate') d.p = S.flags[d.lever] ? 1 : 0;          // (a grate whose lever has been thrown stays drawn back: p = how far it has slid, 0..1)
     this.blackout = null; this.well = null; this.enemies = []; this.projectiles = []; this.pickups = []; this.props = []; this.popups = []; this.boss = null; this.delayed = []; this.fx.reset(); this.fx.setWisps(def.wisps || 0); this.flames = roomFlames(this.room); this.smokeSpots = this.room.fireOut ? this.room.decos.filter(d => d.t === 'blaze' && !d.small).map(d => ({ x: d.x, y: d.y })) : []; this.falls = this.room.decos.filter(d => d.t === 'waterfall'); this.iceFalls = this.room.decos.filter(d => d.t === 'frozenfall'); this.fx.setWater(this.waterList()); this.mirrorView = def.mirror ? new MirrorView(def.mirror, !!S.flags['boss_' + id]) : null;          // (the Mirror Room: a great mirror - whole until you walk up to it)
@@ -340,7 +355,7 @@ export class Game {
        def.horizon + 4, FOG_COL[def.theme] || FOG_COL.default, def.fogH);          // rolling ground fog in the damp, dead places
     this.room.pitFade = def.pitFade ? { ...def.pitFade, on: true, m: 0, d: 0, base: this.fx.ambBase } : null;          // (a room whose music and light fade as you cross it)
     this.room.movers = def.movers ? new Movers(def.movers) : null; this.icicles = (def.icicleTraps || []).map(d => new Icicle(d)); this.jets = def.jets && !(def.jetsBoss && this.save && this.save.flags['boss_' + id]) ? def.jets.map(d => new SteamJet(d)) : [];          // (steam jets: in a boss's room they are only there while the boss lives)
-    this.player.ride = null; this.player.diving = false; this.graves = this.room.decos.filter(d => d.t === 'grave'); this.ghost.snap();
+    this.player.ride = null; this.player.diving = false; this.graves = this.room.decos.filter(d => d.t === 'grave'); this.ghost.snap(); this.ball = null; this.wispTo = null;
     if (def.disco) { this.room.discoState = { mode: S.flags.disco_done ? 'gone' : 'party', t0: 0 }; A.preload('record_scratch'); }
     const bossDone = !!S.flags['boss_' + id];
     for (let si = 0; si < def.spawns.length; si++) {
@@ -371,6 +386,7 @@ export class Game {
         if (e && pos.door && s.type !== 'villager' && Math.hypot(e.x - pos.x, e.y - pos.y) < DOOR_CLEAR) this.enemies.splice(this.enemies.indexOf(e), 1);          // coming out of a door: nothing waits for you on the other side (measured from where it really stands)
       }
     }
+    if (def.ballroom) this.ball = new Ballroom(this, def);          // (its dancers come back, and the music takes the Lady: ballroom.js)
     // player
     const dirp = pos.dir || dir; this.player.place(pos.x, pos.y, dirp); this.player.invT = Math.max(this.player.invT, 40);
     this.snapCamera();
@@ -425,9 +441,11 @@ export class Game {
     const n = this.nearInteractable(); if (!n) return false;
     if (n.kind === 'prop') return n.o.interact(this);
     if (n.kind === 'npc') { n.e.talk(this); return true; }
+    if (this.ball && this.ball.sealed(n.d)) { A.sfx('back'); this.showDialog(dtext('door ballroom') || 'THE WAY IS SEALED. IT WILL NOT OPEN UNTIL THE SHAPE THAT HOLDS HER IS BROKEN.'); return true; }          // (the way out of the Ballroom, until the thing is shattered)
+    if (this.ball && (this.ball.holds || this.ball.shards)) { A.sfx('back'); this.popup(this.player.x, this.player.y - 52, 'NOT WITHOUT HER', '#bcd8ff'); return true; }          // (while the music holds the Lady, no door of the Ballroom opens to him)
     if (n.d.key && !this.save.flags['unlocked_' + n.d.key]) {          // a locked door: it opens (for good) if you carry its key
       const K = KEYS.find(k => k.id === n.d.key);
-      if (!this.save.flags['has_' + n.d.key]) { A.sfx('back'); this.showDialog((dtext('door locked') || 'THE DOOR IS LOCKED. IT NEEDS THE {KEY}.').replace('{KEY}', K ? K.name : 'KEY')); return true; }
+      if (!this.save.flags['has_' + n.d.key]) { A.sfx('back'); this.showDialog((dtext('door locked') || 'THE DOOR IS LOCKED. IT NEEDS THE {KEY}.').replace('{KEY}', nameCase(K ? K.name : 'KEY'))); return true; }
       this.save.flags['unlocked_' + n.d.key] = true; A.sfx('door'); this.fx.burst(n.d.x * 16 + 8, n.d.gy * 16 - 22, 12, K ? [K.rgb.map(v => v / 255), [1, 1, 0.9]] : COLORS.gold, { speed: 1.6 }); this.banner('UNLOCKED', K ? K.name + ' USED' : '', 110, { y: 52, color: '#ffe9a0' });
     }
     if (n.d.lock) {                                          // a door sealed until bosses fall: one sigil for each
@@ -451,7 +469,7 @@ export class Game {
     const box = p.attackBox(), dir = p.dir, down = !!p.seq.down; let hit = false, spring = false;          // (spring: the Alembic Strike has landed on something that throws the hero back up)
     for (const e of this.enemies) {
       if (e.dead || !e.hitBy(box)) continue;
-      if (e.hurt(p.swordDamage(), dir, { id: p.atkId, kb: p.seq.kb, flame: !!p.ench && p.ench.type === 'fire', frost: !!p.ench && p.ench.type === 'ice', sun: !!p.ench && p.ench.type === 'sun', alembic: down })) {          // (flame: this blow burns - the Flame Blade; the other marks are what some bosses are vulnerable to: vuln.js)
+      if (e.hurt(p.swordDamage(), dir, { id: p.atkId, kb: p.seq.kb, sword: true, flame: !!p.ench && p.ench.type === 'fire', frost: !!p.ench && p.ench.type === 'ice', sun: !!p.ench && p.ench.type === 'sun', alembic: down })) {          // (flame: this blow burns - the Flame Blade; the other marks are what some bosses are vulnerable to: vuln.js.  sword: a blow of the blade itself, which is all that marks the thing in the Ballroom)
         hit = true; spring = true; p.gainMp(1.2); this.fx.sparks(e.x, e.cy, 4, COLORS.white, 3, { dir: dir > 0 ? 0 : Math.PI, spread: 0.6 });
         if (!e.dead) p.onSwordHit(e);                          // enchantment procs: freeze
       }
@@ -640,11 +658,38 @@ export class Game {
   // she has still to speak of, so it is not lost by walking out of the room first.  done: what happens afterwards (the Rimewyrm's floor)
   ladyGuides(done) {
     const S = this.save, boss = S.flags.guide, lines = boss && guideLines(S.flags, boss); delete S.flags.guide; if (!lines) { if (done) done(); return; }
-    const gh = this.ghost, p = this.player; this.playerFrozen = true; p.vx = 0; p.invT = Math.max(p.invT, 120); this.bannerObj = null; gh.snapped = false; gh.scene = 900; gh.reveal(900);
-    A.sfx('ghost'); this.fx.ring(p.x - p.dir * 22, p.y - 22, 60, [0.55, 0.78, 1], 40, 0.1); this.fx.flash([0.5, 0.75, 1], 0.2);
-    const speak = () => { if (this.state !== 'play') { this.after(20, speak); return; } this.talk(lines, () => { gh.scene = 40; gh.force = 40; this.playerFrozen = false; p.invT = Math.max(p.invT, 40); this.saveGame(); if (done) done(); }); };
-    this.after(60, speak);
+    this.ladySays(lines, () => { this.saveGame(); if (done) done(); }, 60);
   }
+  // she appears beside him (out of the wisp, once he carries it) in a breath of blue light ... and fades again
+  ladyAppears() { const gh = this.ghost, p = this.player; this.bannerObj = null; gh.snapped = false; gh.scene = 900; gh.reveal(900); A.sfx('ghost'); this.fx.ring(p.x - p.dir * 22, p.y - 22, 60, [0.55, 0.78, 1], 40, 0.1); this.fx.flash([0.5, 0.75, 1], 0.2); }
+  ladyFades() { this.ghost.scene = 40; this.ghost.force = 40; }
+  // is the wisp with him?  (the Marshlight Lantern: found - and not taken from him by the music of the Ballroom)
+  hasWisp() { return !!(this.save && this.save.flags.got_lantern && !(this.ball && this.ball.taken)); }
+  // she comes, he stands still while she speaks (`wait` frames after she appears), and she goes
+  ladySays(lines, done, wait = 40, o) {
+    const p = this.player; this.playerFrozen = true; p.vx = 0; p.invT = Math.max(p.invT, 120); p.noBlink = true; this.ladyAppears();          // (kept safe while she speaks, without the blink of one who has been hurt)
+    const speak = () => { if (this.state !== 'play') { this.after(20, speak); return; } this.talk(lines, () => { this.ladyFades(); this.playerFrozen = false; p.invT = Math.max(p.invT, 40); if (done) done(); }, o); };
+    this.after(wait, speak);
+  }
+  // her words for the things she points out: [lady <which>] in assets/dialogue.txt (these if a section is missing)
+  ladyLines(which) { return (dlines('lady ' + which) || LADY_LINES[which]).map(voiced); }
+  // THINGS THE LADY POINTS OUT, each once: the wall across the road on the Hill; the first thing that can be broken in the Cart Road (a short scene: scenes.js SwordLightScene); cracked floor, before he has the
+  // Alembic Strike that breaks it; a crystal barrier, before he has Vitriol
+  ladyNotes() {
+    const r = this.room, p = this.player, S = this.save, F = S.flags;
+    if (this.state !== 'play' || !r || this.cutscene || this.trans || this.boss || this.playerFrozen || this.well || (this.chase && this.chase.on) || p.dead || !p.onGround || this.fade > 0.1 || F.guide || (this.ball && this.ball.holds)) return;
+    const armed = F.got_silberzahn || !F.sword_lost, point = (flag, which, high = true) => { F[flag] = true; this.ladySays(this.ladyLines(which), () => this.saveGame(), 40, { high }); };          // (high: her box stands at the top, so that what she speaks of stays in view - but not at the city gate, which stands tall: there it keeps to the foot)
+    if (r.id === 'v0' && !F.lady_hill_wall && p.x > 42.5 * T && p.x < 47 * T && r.get(47, 11) === TILE.CRACK) return point('lady_hill_wall', 'hill wall', false);          // (with the sword or without: the gate is what sends back whoever leapt over it)
+    if (r.id === 'vt' && armed && !F.sword_light) {
+      const o = this.props.find(q => (q instanceof Barrel || q instanceof Statue) && !q.dead && !q.broken && Math.abs(q.x - p.x) < 100 && Math.abs(q.y - p.y) < 66);
+      if (o) { this.cutscene = { scene: new SwordLightScene(this, o) }; return; }
+    }
+    if (!F.lady_cracked_floor && !F.got_alembic && this.onCrackedFloor(p)) return point('lady_cracked_floor', 'cracked floor');
+    if (!F.lady_crystal && !S.abilities.thunder && this.frame % 6 === 0 && this.crystalNear(p)) return point('lady_crystal', 'crystal');
+  }
+  onCrackedFloor(p) { const ty = Math.floor((p.y + 2) / T); for (let tx = Math.floor((p.x - p.w / 2) / T); tx <= Math.floor((p.x + p.w / 2) / T); tx++) if (this.room.get(tx, ty) === TILE.FLOOR) return true; return false; }
+  // a crystal barrier close by, and on the screen
+  crystalNear(p) { const px = Math.floor(p.x / T), py = Math.floor((p.y - 4) / T); for (let ty = py - 4; ty <= py + 1; ty++) for (let tx = px - 5; tx <= px + 5; tx++) if (this.room.get(tx, ty) === TILE.CRYSTAL && tx * T > this.camera.x && tx * T < this.camera.x + W - T) return true; return false; }
   // THE WELL.  The hero stands on the ice; cracks run out across the floor; then it all shatters and he falls (into the Frozen Well, a room of its own).  Falling out of the broken arena again later
   // brings him back to the well, so the chests can always be reached.
   startWell() { const p = this.player; this.well = { t: 0, phase: 'crack' }; this.playerFrozen = true; p.vx = 0; p.invT = 99999; this.fx.flash([0.8, 0.95, 1], 0.4); }
@@ -722,7 +767,7 @@ export class Game {
       case 'title': if (!this.loadingWorld) this.title.update(); this.titleFx(); this.fx.update(1); break;
       case 'intro': this.intro.update(); this.fx.update(1); break;
       case 'play': this.stepPlay(); break;
-      case 'dialog': this.dialog.update(); if (this.dialog.closed) { const dlg = this.dialog, cb = dlg.onClose; this.state = 'play'; this.dialog = null; if (cb) cb(dlg.choice); } this.fx.update(0.0); break;
+      case 'dialog': { this.dialog.update(); if (this.dialog.closed) { const dlg = this.dialog, cb = dlg.onClose; this.state = 'play'; this.dialog = null; if (cb) cb(dlg.choice); } const sc = this.cutscene && this.cutscene.scene; if (sc && sc.talking) { sc.talking(); this.fx.update(1); } else this.fx.update(0.0); break; }          // (a scene with a light that must go on living while words are up: scene.talking)
       case 'letter': this.reader.update(); if (this.reader.closed) { const cb = this.reader.onClose; this.reader = null; this.state = 'play'; if (cb) cb(); } this.fx.update(0.0); break;
       case 'pause': this.pauseMenu.update(); break;
       case 'file': this.fx.update(0.0); break;          // (a save file panel is up over the frozen castle: it has the keys and the taps)
@@ -746,8 +791,8 @@ export class Game {
     if (this.room.pitFade && this.room.pitFade.on) this.stepPitFade();          // (the Last Dark: the music and the light go out as the hero crosses the pit)
     S.time += 1 / 60; if (S.flags.got_athanor && S.mp < S.maxMp) { S.mpAcc = (S.mpAcc || 0) + 1.75 / 540; if (S.mpAcc >= 1) { S.mpAcc -= 1; p.gainMp(1); } }          // (the Athanor: one point of mana every 5.1 seconds, for ever - 75% quicker than its first nine)
     fx.clearLights(); if (this.room && this.room.maskDirty) { this.room.maskDirty = false; fx.setShadowMask(this.room); }
-    this.checkVillageScene(); this.checkOpening(); this.discoStep(); this.stepChase();
-    if (S.flags.guide && !this.boss && !this.cutscene && !this.playerFrozen && !this.trans && !this.well && !p.dead && p.onGround && (this.guideT = (this.guideT || 0) + 1) > 150) this.ladyGuides();          // (after the sigil and the master's last words)
+    this.checkVillageScene(); this.checkOpening(); this.discoStep(); this.stepChase(); this.ladyNotes(); if (this.ball) this.ball.update();
+    if (S.flags.guide && !this.boss && !this.cutscene && !this.playerFrozen && !this.trans && !this.well && !(this.ball && (this.ball.holds || !S.flags.ball_freed)) && !p.dead && p.onGround && (this.guideT = (this.guideT || 0) + 1) > 150) this.ladyGuides();          // (after the sigil and the master's last words)
     if (this.room.movers) { this.room.movers.step(false, this); for (const m of this.room.movers.list) fx.light(m.x, m.y + 6, 70, 0.5, [1, 0.8, 0.45]); }          // the brass platforms glide, and glow a little
     if (this.icicles && this.icicles.length > 14) this.icicles = this.icicles.filter(i => !i.dead); for (const ic of this.icicles || []) ic.step(this); for (const j of this.jets || []) j.step(this);                          // loose icicles: shiver when the hero comes close, then drop
     if (this.smokeSpots && this.smokeSpots.length && this.frame % 5 === 0) for (const sp of this.smokeSpots) if (sp.x > this.camera.x - 40 && sp.x < this.camera.x + W + 40 && sp.y > this.camera.y - 60 && sp.y < this.camera.y + H + 40 && Math.random() < 0.3) fx.smoke(sp.x + rand(-6, 6), sp.y, 1, { c0: [0.5, 0.47, 0.46], c1: [0.28, 0.26, 0.27], s0: 7, s1: 26, l: 1.5, a: 0.4 });          // (the burnt city smoulders: the fires are out - no flames - but smoke still rises from the ruins)
@@ -755,9 +800,10 @@ export class Game {
     if (this.gaze) this.stepGaze(); if (this.gateAnims.length) this.stepGates(); if (this.grateAnim) this.stepGrate(); if (this.room.levers && this.frame % 10 === 0) this.gateHint();
     p.update();
     { const v = Math.abs(p.vx); if (v > 1.4) for (const d of this.hangings || []) if (Math.abs(d.x - p.x) < 20 && p.y - 40 - bannerHem(d) < 90) stirBanner(d, Math.sign(p.vx) * (v > 3 ? 1 : 0.35), this.frame); }          // (the air he moves stirs the cloth: much more when he dashes)
+    this.cloth.pass(p, this.frame);
     const cam = this.camera, ccx = cam.x + W / 2, ccy = cam.y + H / 2;
     const still = !!(this.cutscene && this.cutscene.scene);          // (during a scripted scene the monsters neither move nor attack)
-    if (!still) for (const e of this.enemies) { if (e.dead) continue; if (e.isBoss || (Math.abs(e.x - ccx) < 380 && Math.abs(e.cy - ccy) < 240)) e.update(); }
+    if (!still) for (const e of this.enemies) { if (e.dead) continue; if (e.isBoss || e.always || (Math.abs(e.x - ccx) < 380 && Math.abs(e.cy - ccy) < 240)) e.update(); }          // (always: it goes its way whether he is looking or not - the Ballroom's dancers, and the thing that holds the Lady)
     if (this.frame % 12 === 0) for (const e of this.enemies) if (!e.dead && Math.abs(e.x - ccx) < W / 2 + 16 && Math.abs(e.cy - ccy) < H / 2) noteSeen(this, e);          // (the bestiary notes what you can see)
     this.enemies = this.enemies.filter(e => !e.dead || (e.isBoss && false));
     if (!still) this.updateProjectiles();
@@ -773,7 +819,7 @@ export class Game {
     }
     if (this.frame % 40 === 0 && this.room && this.room.hollow) { const p = this.player; for (const k of this.room.hollow) { const [tx, ty] = k.split(',').map(Number); if (this.room.get(tx, ty) !== TILE.CRACK || Math.abs(p.x - tx * 16) > 120 || Math.abs(p.y - ty * 16) > 90) continue; this.fx.emit({ x: tx * 16 + rand(3, 13), y: ty * 16 + rand(0, 4), vx: rand(-0.04, 0.04), vy: rand(0.2, 0.5), life: rand(24, 40), s0: 1.6, s1: 0.6, c0: [0.75, 0.72, 0.68], c1: [0.4, 0.38, 0.36], a0: 0.6, a1: 0, kind: 1 }); } }          // (a thread of dust now and then, from a hollow wall)
     if (this.mirrorView) this.mirrorView.update(this);
-    this.sealFlames();
+    this.sealFlames(); this.cloth.update(this);
     for (const o of this.popups) o.life--; this.popups = this.popups.filter(o => o.life > 0);
     // lights & flames (only near the camera).  A gust of air (the swish of the sword, a dash) bends a flame away from it, and it springs back, wobbling
     for (const f of this.flames) {
@@ -893,6 +939,7 @@ export class Game {
     { const n = this.state === 'play' ? this.nearInteractable() : null; r.nearDoor = n && n.kind === 'door' ? n.d : null; r.playerX = p.x; }          // (room.nearDoor / room.playerX: scenery can react to the player)
     drawBackground(ctx, r, cx, cy, t);
     for (const d of r.decos) if (isBack(d) && d.t !== 'waterfall') drawDeco(ctx, d, cx, cy, t, r);
+    this.cloth.draw(ctx, cx, cy, t, r);                                                             // Prague's banners and flags: on the house fronts, behind the ground and the hero
     for (const ic of this.icicles || []) ic.draw(ctx, cx, cy, t);
     for (const j of this.jets || []) j.draw(ctx, cx, cy);
     if (r.movers) r.movers.draw(ctx, cx, cy);                                                    // the moving brass platforms and their tracks (they carry the hero)
@@ -901,6 +948,7 @@ export class Game {
     r.drawTiles(ctx, cx, cy, t); if (this.gateAnims && this.gateAnims.length) this.drawGates(ctx, cx, cy);
     for (const d of r.decos) if (!isBack(d) && !d.fore) drawDeco(ctx, d, cx, cy, t, r);
     r.drawPlatsOver(ctx, cx, cy);                                                                    // (the platforms that scenery stands across: in front of it)
+    if (this.ball) this.ball.drawSeal(ctx, cx, cy);                                                  // (the seal on the Ballroom's way out: on the door, behind everything that moves)
     this.drawChase(ctx, cx, cy, t); this.drawHaze(ctx, cx, t);
     drawFlames2D(ctx, this.flames, cx, cy, t);                       // braziers, burning windows, candelabra flames: in the scene, behind the hero
     for (const o of this.props) o.draw(ctx, cx, cy);
@@ -908,6 +956,7 @@ export class Game {
     for (const e of this.enemies) if (!e.isBoss) e.draw(ctx, cx, cy);
     for (const e of this.enemies) if (e.isBoss) { e.drawWarn(ctx, cx, cy); this.drawBossBody(ctx, e, cx, cy); }     // danger zones go under the boss
     for (const e of this.enemies) if (e.freezeT > 0) drawIce(ctx, e, cx, cy, t);                       // Frost enchant: frozen foes sit in ice
+    if (this.ball) this.ball.draw(ctx, cx, cy);                                                      // (the pieces of the thing that held her, as it breaks)
     this.ghost.draw(ctx, cx, cy);                                                                    // (she floats a little behind the hero - and is only seen in a blue light)
     if (this.cutscene && this.cutscene.scene) this.cutscene.scene.drawWorld(ctx, cx, cy);
     p.draw(ctx, cx, cy);

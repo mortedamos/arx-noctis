@@ -34,6 +34,8 @@ export const fmtTime = s => { s = Math.floor(s); const h = Math.floor(s / 3600),
 // proper names below.  Words that are already in proper case are left exactly as they were written, so text typed in sentence case in assets/dialogue.txt ("The Shadow Lord", "Lord of Darkness", a capital after an
 // ellipsis) shows as the author wrote it.  (An ellipsis does not end a sentence: "NO... ONE... PASSES." reads "No... one... passes.")
 const NAMES = ['Prague', 'Bohemia', 'God', 'Stranger', 'Arx Noctis', 'Silberzahn', 'Vltava', 'Nigredo', 'Albedo', 'Citrinitas', 'Rubedo', 'Athanor', 'Azoth', 'Great Work'];
+// a name stored in capitals, written as a name: "The Mire Mother", "Key of Tin" (a little word inside one stays small)
+export const nameCase = s => String(s).toLowerCase().split(' ').map((w, i) => i && (w === 'of' || w === 'the' || w === 'and') ? w : w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 export function sentenceCase(str) {
   let o = String(str).replace(/[A-Za-z][A-Za-z']*/g, w => ((w.length > 1 && w === w.toUpperCase()) || w === 'A' ? w.toLowerCase() : w));          // (a lone capital A is the word "a" - a sentence's first letter gets its capital back just below; "I" stays)
   o = o.replace(/(^|[?!]\s+|(?<!\.)\.\s+)([a-z])/g, (m, a, b) => a + b.toUpperCase());

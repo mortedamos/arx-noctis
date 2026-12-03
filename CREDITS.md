@@ -62,10 +62,11 @@ Some stores ask developers to say which shipped content was made with AI. This i
 | Content | What is known | Used for |
 |---|---|---|
 | The fifteen portraits | made by the project owner with Google Gemini | the framed pictures and haunted portraits |
+| The portraits of the Stranger and the Lady | made by the project owner with Google Gemini; pixelated by the game's own tool; the light, embers and smoke about them drawn in code | the faces beside their dialogue |
 | The music | made with Suno on a Pro plan (see [Music](#music)) | all the music |
 | The game's code | written with the help of an AI assistant (Claude, by Anthropic), directed and edited by the project owner | the code, including the level generator and the shaders (stated on the credits screen under "AI disclaimer") |
 | [Magic Books](https://captainskolot.itch.io/magic-books-pixelart-pixel-art-sprite-grimoire-pack-for-rpg-fantasy), CaptainSkolot | the itch.io page says "AI Assisted" | the flying books and their pages |
-| [Graveyard 400 Assets](https://worldswithoutend.itch.io/graveyard-2d-game-assets), Worlds Without End | the itch.io page says "AI Assisted" | headstones, flowers, fences and statues |
+| [Graveyard 400 Assets](https://worldswithoutend.itch.io/graveyard-2d-game-assets), Worlds Without End | the itch.io page says "AI Assisted" | headstones, flowers, fences and statues; the willow, cypresses, bushes, rock and flowers of the hill at the end (`src/endhill.js`, which freshens their greens) |
 | [Gothic Vampire Undead Horde](https://assets2d.itch.io/gothic-vampire-horde-pixel-art-2d-character-sprites), assets2D | the itch.io page says "AI Assisted" | the Crimson Count |
 
 The pages of the other itch.io packs (Icko, Anokolisa, Eddie's Workshop, heosphorus, Szadi art) carry no AI disclosure. Checked on 2026-11-18. The page of the [Free City Trader](https://free-game-assets.itch.io/free-city-trader-character-sprite-sheets-pixel-art) pack (the Keeper) is tagged "No generative AI was used". Checked on 2026-11-20.
@@ -88,7 +89,7 @@ Downloaded from OpenGameArt.org. Each page lists the pack as CC0; the authors' o
 | [Mountain at Dusk Background](https://opengameart.org/content/mountain-at-dusk-background) | the mountain ranges behind the burning village |
 | [Gothicvania Bridge Expansion Pack 1](https://opengameart.org/content/gothicvania-bridge-expansion-pack-1) | only `Props/castle.png`: the gate of Arx Noctis (dark wall, glowing slit windows, round window, crimson banner), assembled at load time by `src/keepgate.js` |
 
-The cloaked Stranger is the Gothic Hero from the Patreon's Collection. The sword-enchantment arcs are recolours of its slash frames made at load time. So is the Reflection (the boss in the Mirror Room): the same sheets with all 19 colours swapped for silver and violet.
+The cloaked Stranger is the Gothic Hero from the Patreon's Collection. His hair is redrawn over the sprite at load time (`src/herohair.js`), longer, shaggy and pale ash blond, to match his portrait. The sword-enchantment arcs are recolours of its slash frames made at load time. So is the Reflection (the boss in the Mirror Room): the same sheets with all 19 colours swapped for silver and violet.
 
 More free art by the author: [Patreon](https://www.patreon.com/cw/ansimuz) and [pixelgameart.org](https://www.pixelgameart.org/).
 

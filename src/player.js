@@ -199,7 +199,7 @@ export class Player extends Entity {
       }
       // ---- attack (a press near the end of a swing is remembered, so combos flow)
       const armed = S.flags.got_silberzahn || !S.flags.sword_lost;          // (a new game begins without the sword: it lies on the rise ahead - see rooms.js 'v0')
-      if (!armed && I.pressed.attack && !this.castT && !this.dashT && this.t - (this.noSwordT || -999) > 150) { this.noSwordT = this.t; g.popup(this.x, this.y - 42, 'YOUR SWORD IS AHEAD', '#cfe0ff'); }
+      if (!armed && I.pressed.attack && !this.castT && !this.dashT && this.t - (this.noSwordT || -999) > 150) { this.noSwordT = this.t; const sw = g.props.find(o => o.kind === 'silberzahn' && !o.dead); g.popup(this.x, this.y - 42, sw && this.x > sw.x + 20 ? 'YOUR SWORD IS BEHIND YOU' : 'YOUR SWORD IS AHEAD', '#cfe0ff'); }
       if (I.pressed.attack && this.atk > 0 && this.atk <= 7) this.atkBuf = 9;
       if (armed && (I.pressed.attack || this.atkBuf > 0) && !this.atk && !this.castT && !this.dashT) {
         this.atkBuf = 0; const air = !this.onGround;
@@ -304,7 +304,7 @@ export class Player extends Entity {
   // The Marshlight Lantern: a little wisp that follows the hero (a lazy bob a step behind and above), sheds light, thins the fog around it (fx.lantern: the fog shader's spare slot), and draws loot (see Pickup)
   stepLantern() {
     const g = this.g, fx = g.fx;
-    if (!this.S.flags.got_lantern) { fx.lantern = null; this.lan = null; return; }
+    if (!g.hasWisp()) { fx.lantern = null; this.lan = null; return; }
     // (the wisp is HER: it floats where the ghost used to, a step behind him, at the height of her head.  Small things say it is a person and not a lamp:
     //  she keeps close and lowers herself to his shoulder when he stands still; she darts in front of him, flaring, when he is hurt; her light falters when his life is low;
     //  she sighs - a slow pale-rose swell and a drift of motes - now and then; and she trails a thin veil of light behind her, like long hair or a shroud, that follows her movement)
@@ -318,6 +318,7 @@ export class Player extends Entity {
     let pk = this.lanTarget; if (pk && (pk.dead || pk.magnet || this.dead || (pk.item && itemFull(this.S, pk.item)))) pk = this.lanTarget = null;
     if (!pk && !this.dead && !(this.lanHold > 0) && this.t % 4 === 0) { let best = 1e9; for (const q of g.pickups) { if (q.dead || q.magnet || q.touched || q.t <= 24 || q.blocked || (q.item && itemFull(this.S, q.item))) continue; const dd = Math.hypot(q.x - this.x, q.y - 5 - (this.y - 16)); if (dd < 112 && dd < best) { best = dd; pk = q; } } if (pk) { this.lanTarget = pk; this.lanChase = 0; } }
     if (this.lanHold > 0) this.lanHold--;
+    if (g.wispTo) { tx = g.wispTo.x; ty = g.wispTo.y; k = 2.4; pk = this.lanTarget = null; }          // (a scene sends her somewhere)
     if (pk) {
       tx = pk.x; ty = pk.y - 8; k = 3.2; this.lanChase = (this.lanChase || 0) + 1;
       if (Math.hypot(L.x - tx, L.y - ty) < 7 || this.lanChase > 60) { pk.touched = true; pk.touchT = 14; this.lanTarget = null; this.lanHold = 10; g.fx.burst(pk.x, pk.y - 6, 7, [[0.7, 0.85, 1], [0.4, 0.6, 1]], { speed: 1.4, s0: 5, s1: 1.5 }); g.fx.ring(pk.x, pk.y - 6, 12, [0.6, 0.8, 1], 10); A.sfx('select'); }
@@ -458,7 +459,8 @@ export class Player extends Entity {
   draw(ctx, cx, cy) {
     const x = this.x - cx, y = this.y - cy;
     for (const t of this.trail) this.drawFrame(ctx, t.f, t.x - cx, t.y - cy, t.dir, { flash: '#7c5cff', alpha: t.life / 14 * 0.45, noFx: true });
-    if (this.invT > 0 && this.hurtT === 0 && this.dashT === 0 && this.dashCd < 22 && Math.floor(this.invT / 3) % 2 === 0) { ctx.globalAlpha = 0.35; }
+    if (this.noBlink && this.invT === 0) this.noBlink = false;
+    if (this.invT > 0 && !this.noBlink && this.hurtT === 0 && this.dashT === 0 && this.dashCd < 22 && Math.floor(this.invT / 3) % 2 === 0) { ctx.globalAlpha = 0.35; }
     if (this.onGround) { ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(Math.round(x - 7), Math.round(y - 1), 14, 2); }     // soft shadow
     const cl = this.g.fx.cloak; if (cl && A.settings.cloak) cl.draw(ctx, cx, cy, this.dead ? Math.max(0, 1 - Math.max(0, this.deathT - 60) / 60) : 1);       // the cloak hangs BEHIND the hero
     this.drawFrame(ctx, this.frameInfo(), x, y, this.dir, this.dead ? { alpha: Math.max(0, 1 - Math.max(0, this.deathT - 60) / 60) } : {});

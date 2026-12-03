@@ -10,8 +10,10 @@ import { drawFramedPortrait, FH } from './portraitart.js';
 import { orlojTower, TOWER_W, TOWER_H } from './orlojtower.js';
 import { keepGate, KEEP_W, KEEP_H } from './keepgate.js';
 import { bridgeTower, BT_W, BT_H } from './bridgetower.js';
+import { masonry } from './masonry.js';
+import { cityGateBack, cityGateFront, drawPennants, CG_W, CG_H, CG_TORCH } from './citygate.js';
 
-const BACK_KINDS = new Set(['frozenfall', 'battlement', 'gatehouse', 'column', 'waterfall', 'spill', 'portrait', 'cog', 'pendulum', 'animgear', 'orlojtower', 'keepgate', 'bridgetower', 'icicles', 'crystals', 'voidpit', 'vaultback', 'table', 'stool', 'cot', 'rack', 'rug', 'hearth', 'armchair', 'cat', 'shutcase', 'altarledge', 'bog']);
+const BACK_KINDS = new Set(['frozenfall', 'battlement', 'gatehouse', 'column', 'waterfall', 'spill', 'portrait', 'cog', 'pendulum', 'animgear', 'orlojtower', 'keepgate', 'bridgetower', 'citygate', 'chandelier', 'icicles', 'crystals', 'voidpit', 'vaultback', 'table', 'stool', 'cot', 'rack', 'rug', 'hearth', 'armchair', 'cat', 'shutcase', 'altarledge', 'bog']);
 // Is this piece of scenery drawn over a hazard (a spike tile)?  Nothing may stand in front of a hazard: the room drops such pieces when it loads.
 export function decoCoversHazard(d, spikes) {
   if (isBack(d)) return false; let x0, y0, w, h;
@@ -91,15 +93,32 @@ export function drawSigilCard(g, name, x, y, t, a, size = 4) {
   g.restore();          // (no flame over it: the glow alone)
 }
 
+const VAULTS = new Map();
+function vaultStone(d) {          // painted once for each size and place
+  const key = d.w + 'x' + d.h + '@' + d.x; let cv = VAULTS.get(key); if (cv) return cv;
+  cv = document.createElement('canvas'); cv.width = d.w; cv.height = d.h;
+  masonry(cv.getContext('2d'), 0, 0, d.w, d.h, { tones: [['#17131f', 6], ['#1c1825', 3], ['#120f18', 3]], mortar: '#0d0a12', seed: Math.round(d.x), course: 8, block: 15, vary: 0.08, hi: 'rgba(255,255,255,0.04)', lo: 'rgba(0,0,0,0.3)', pit: 'rgba(0,0,0,0.25)', fleck: 'rgba(255,255,255,0.03)' });
+  VAULTS.set(key, cv); return cv;
+}
+
+const CHANDELIER = [[-23, 0], [-13, 5], [13, 5], [23, 0], [-12, -14], [12, -14]];          // where its candles stand, from the middle of the lower ring
 export function drawDeco(g, d, cx, cy, t, room) {
   const x = Math.round(d.x - cx), y = Math.round(d.y - cy);
   if (x < -150 || x > 540) return;
   switch (d.t) {
-    case 'orlojtower': { const tw = orlojTower(); if (tw) g.drawImage(tw, x - TOWER_W / 2, y - TOWER_H); break; }          // (the tower stands on the ground: y is its foot)
-    case 'vaultback': {          // the dark stone behind a hollow under the floor (the generator's floor caches): without it the sky would show through a hole in the ground.  x = its middle, y = its top, w x h in pixels
-      const x0 = Math.round(x - d.w / 2), y0 = Math.round(y); g.fillStyle = '#0d0a12'; g.fillRect(x0, y0, d.w, d.h); g.fillStyle = '#17131f';
-      for (let row = 0, yy = y0 + 1; yy < y0 + d.h; row++, yy += 8) for (let xx = x0 + (row % 2 ? -8 : 0); xx < x0 + d.w; xx += 16) { const a = Math.max(x0, xx + 1), z = Math.min(x0 + d.w, xx + 15); if (z > a) g.fillRect(a, yy, z - a, Math.min(6, y0 + d.h - yy)); }
+    case 'citygate': g.drawImage(cityGateBack(), x - CG_W / 2, y - CG_H); break;          // (the gate on the Hill: the town wall and the passage, behind the stones ...)
+    case 'citygatefront': { const cg = cityGateFront(); if (cg) { g.drawImage(cg, x - CG_W / 2, y - CG_H); drawPennants(g, x, y, t); } break; }          // (... and the gatehouse's face and towers, over them: citygate.js)
+    case 'chandelier': {          // a gilt chandelier on its chain (y: where it hangs from; len: tiles of chain): two rings of candles and strings of crystal; its flames are lit by roomFlames
+      const ry = y + (d.len || 3) * 16, rect = (a, b, w, h, col) => { g.fillStyle = col; g.fillRect(Math.round(a), Math.round(b), w, h); };
+      for (let k = y; k < ry - 12; k += 4) { rect(x - 1, k, 2, 3, '#8c6a2a'); rect(x - 1, k, 1, 3, '#e2bc66'); }
+      rect(x - 2, ry - 13, 4, 26, '#a47c34'); rect(x - 2, ry - 13, 1, 26, '#ecd08a'); rect(x - 5, ry - 5, 10, 3, '#c9a14a'); rect(x - 3, ry + 13, 6, 3, '#c9a14a'); rect(x - 1, ry + 16, 2, 4, '#ecd08a');
+      for (const [hw, dy] of [[23, 5], [12, -9]]) { g.strokeStyle = '#6c4c1c'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - hw, ry + dy); g.quadraticCurveTo(x, ry + dy + 9, x + hw, ry + dy); g.stroke(); g.strokeStyle = '#d6aa48'; g.lineWidth = 1; g.beginPath(); g.moveTo(x - hw, ry + dy - 1); g.quadraticCurveTo(x, ry + dy + 8, x + hw, ry + dy - 1); g.stroke(); }
+      for (const [ox, oy] of CHANDELIER) { rect(x + ox - 2, ry + oy + 4, 5, 2, '#d6aa48'); rect(x + ox - 1, ry + oy - 1, 2, 5, '#efe6d2'); }
+      for (let i = 0; i < 9; i++) { const u = i / 8, cx = x - 21 + u * 42, cy = ry + 6 + Math.sin(u * Math.PI) * 6, long = 3 + (i * 5) % 4; rect(cx, cy, 1, long, 'rgba(190,215,255,0.55)'); rect(cx, cy + long, 1, 2, Math.floor(t / 11 + i * 3.7) % 9 === 0 ? '#ffffff' : '#9fc0e8'); }          // (the drops, one catching the light now and then)
       break; }
+    case 'orlojtower': { const tw = orlojTower(); if (tw) g.drawImage(tw, x - TOWER_W / 2, y - TOWER_H); break; }          // (the tower stands on the ground: y is its foot)
+    case 'vaultback':          // the dark stone behind a hollow under the floor (the generator's floor caches): without it the sky would show through a hole in the ground.  x = its middle, y = its top, w x h in pixels
+      g.drawImage(vaultStone(d), Math.round(x - d.w / 2), Math.round(y)); break;
     case 'grate': {          // an iron grate in the floor, three tiles wide (the Warder's Chamber).  The lever draws it back: it slides left, under the floor beside it (d.p: 0 shut .. 1 gone - see Game.stepGrate)
       const w = d.w || 48, p = d.p || 0, x0 = Math.round(x - w / 2);
       g.fillStyle = '#4a4654'; g.fillRect(x0 - 2, y, 2, 5); g.fillRect(x0 + w, y, 2, 5); if (p >= 1) break;          // (the iron lip it runs in)
@@ -341,7 +360,7 @@ function flameLayer(g, x, y, W, H, t, seed, lean, stops) {
   const lg = g.createLinearGradient(0, y + foot, 0, y - H); for (const [o, c] of stops) lg.addColorStop(o, c);
   g.fillStyle = lg; g.fill();
 }
-function drawBlaze(g, x, y, S, seed, t, dx = 0) {
+export function drawBlaze(g, x, y, S, seed, t, dx = 0) {
   const bend = dx * Math.min(1, 0.35 + S * 0.4);                                                      // a gust flattens and bends it (the small fires less far)
   S *= 1 - Math.min(0.25, Math.abs(dx) / 40);
   const W = 15 * S, H = 33 * S, lean = W * (0.16 + 0.1 * Math.sin(t * 0.05 + seed)) + bend * 1.1;
@@ -411,6 +430,8 @@ export function roomFlames(room) {
   const out = [];
   for (const d of room.decos) {
     if (d.t === 'torch') out.push({ x: d.x, y: d.y - 15, scale: 1.1, seed: d.x, light: 80 });
+    else if (d.t === 'chandelier') CHANDELIER.forEach(([ox, oy], i) => out.push({ x: d.x + ox, y: d.y + (d.len || 3) * 16 + oy, scale: 0.85, seed: d.x + ox, light: i === 0 ? 105 : i === 3 ? 105 : 0, behind: true }));
+    else if (d.t === 'citygatefront') for (const dir of [-1, 1]) out.push({ x: d.x + dir * CG_TORCH[0], y: d.y - CG_TORCH[1], scale: 2.1, seed: d.x + dir * 37, light: 85, behind: true });          // (the torches on the city gate's towers)
     else if (d.t === 'cdl') cdlOf(d).fl.forEach(([ox, oy], i) => out.push({ x: d.x + ox, y: d.y + oy + CDL_DROP, scale: i === 1 ? 1 : 0.8, seed: d.x + ox, light: i === 1 ? 60 : 0, behind: true }));
     else if (d.t === 'blaze') {      // a building fire (none once the Cinder Warden is dead: the city only smoulders - see Game.smokeSpots)
       if (room.fireOut) continue;
