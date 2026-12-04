@@ -3,7 +3,7 @@
 //   dagger   - weak, fast, long flat throw
 //   torch    - slow arc; sets what it hits ablaze (damage over time), burns wooden barricades, leaves a short ground fire
 //   marrow   - the magic arrow: a dagger that homes in on the nearest foe, trailing white sparks
-//   salt     - Sal Terrae: a handful of salt that lies where it falls; whatever stands in it is hurt, the undead much more      bandage - heals 35% of your max HP over ~1.5 s
+//   salt     - Sal Terrae: a handful of salt that lies where it falls; whatever stands in it is hurt      bandage - heals 35% of your max HP over ~1.5 s
 import { Audio_ as A } from './audio.js';
 import { COLORS } from './fx.js';
 import { T, rand, clamp, choice } from './util.js';
@@ -11,7 +11,6 @@ import { TILE } from './world.js';
 
 import { ITEMS, ITEM_ORDER, itemCount, addItem, randomItemId } from './itemdata.js';
 export { ITEMS, ITEM_ORDER, itemCount, addItem, randomItemId };
-const UNDEAD = new Set(['skeleton', 'zombie', 'ghost', 'wraith', 'ghoul', 'wyrm', 'frostwyrm', 'emberwyrm', 'fireskull']);
 
 const hitId = () => -Math.floor(Math.random() * 1e9) - 1e6;
 
@@ -128,7 +127,7 @@ class SaltBed {
       if (e.dead || e.invuln) continue;
       const last = this.seen.get(e) ?? -99; if (this.t - last < 24) continue;
       const at = this.patches.find(q => standsIn(q, e.x, e.y, e.w)); if (!at) continue; this.seen.set(e, this.t);
-      e.hurt(saltDmg(this.dmg, e), 0, { id: hitId(), color: '#f4f1e6', noKb: true, salt: true }); saltBites(g, this.cloud, at, e.x);
+      e.hurt(this.dmg, 0, { id: hitId(), color: '#f4f1e6', noKb: true, salt: true }); saltBites(g, this.cloud, at, e.x);
     }
   }
   draw() {}
@@ -144,7 +143,7 @@ class SaltThrow extends Thrown {
     if (r === 'wall') return this.burst(g, { wall: true });          // it strikes the wall and showers down its foot
     for (const e of this.touching(g)) {
       const y = floorUnder(g, e.x, e.y - 4);
-      if (y === null || e.y < y - 6) this.strike(g, e, saltDmg(this.dmg, e), '#f4f1e6', { noKb: true, salt: true });          // (a foe in the air is hit by the handful itself; one on the ground will be standing in it)
+      if (y === null || e.y < y - 6) this.strike(g, e, this.dmg, '#f4f1e6', { noKb: true, salt: true });          // (a foe in the air is hit by the handful itself; one on the ground will be standing in it)
       return this.burst(g, {});
     }
   }
@@ -204,7 +203,6 @@ export function plankUnder(g, o) {
   return g.room.get(Math.floor(o.x / T), ty) === TILE.PLAT && o.y + 2 <= ty * T ? ty * T : null;
 }
 export const standsIn = (patch, x, y, w) => x + w / 2 > patch.x0 && x - w / 2 < patch.x1 && y >= patch.y - 6 && y <= patch.y + 10;          // (feet in it: what flies over is spared)
-const saltDmg = (dmg, e) => Math.round(dmg * (UNDEAD.has(e.name) ? 1.8 : 1));
 // the pale light off the salt where it lies
 export function saltShine(g, patches, col, k) {
   let best = null; for (const q of patches) { if (q.n >= 16) g.fx.glow((q.x0 + q.x1) / 2, q.y - 3, Math.max(10, (q.x1 - q.x0) * 0.55), col, 0.09 * k); if (!best || q.n > best.n) best = q; }

@@ -9,6 +9,8 @@ import { Post } from './post.js';
 import { Slashes } from './slash.js';
 import { FlameBlades } from './flameblade.js';
 import { SaltGrains } from './salt.js';
+import { Ash } from './ash.js';
+import { Chips } from './chips.js';
 
 const FXS = 2;   // effect canvas is rendered at 2x the pixel-art resolution (soft glows over crisp sprites)
 
@@ -394,10 +396,13 @@ export class FX {
     this.slashes = new Slashes(this.scene);      // the sword swipes (see slash.js)
     this.blades = new FlameBlades(this.scene);   // flaming blades (see flameblade.js)
     this.salt = new SaltGrains(this.scene);      // thrown salt and the beds it lies in (see salt.js)
+    this.ash = new Ash(this.scene, FXS);          // the slain coming apart (see ash.js)
+    this.chips = new Chips(this.scene);           // what flies out of broken blocks (see chips.js)
     this.alpha = new PSystem(800, false, this.scene, 1);
     this.add = new PSystem(5000, true, this.scene, 2);
     this.quads = []; this.quadPool = []; this.bolts = []; this.lights = []; this.flameList = [];
     this.flashA = 0; this.flashCol = [1, 1, 1];
+    this.failK = 0; this.beat = 0; this.beatT = 0;          // failing sight (see sight)
     this.flashMesh = this.makeQuad(); this.flashMesh.userData.mat.uniforms.uKind.value = 3; this.flashMesh.userData.mat.uniforms.uP.value.set(0.3, 0, 0, 0); this.flashMesh.scale.set(W * 2.2, H * 2.2, 1); this.flashMesh.visible = false; this.flashMesh.renderOrder = 9;
     this.ambient = null; this.ambAcc = 0; this.storm = null; this.stormT = 0; this.hurt = 0; this.pendingThunder = [];
     this.onThunder = null;
@@ -409,10 +414,17 @@ export class FX {
   blade(key, o) { this.blades.set(key, o); }
   dropBlade(key) { this.blades.drop(key); }
 
+  // the hero's sight (drawn by post.js).  `low`: 0 = well enough; above 0 = life running out, the more the worse.  Call once a step; it comes and goes slowly, with a double beat that quickens as it worsens.
+  sight(low, dt = 1) {
+    const want = low > 0 ? 0.45 + 0.5 * Math.min(1, low) : 0; this.failK += (want - this.failK) * (want > this.failK ? 0.025 : 0.05) * dt; if (this.failK < 0.003 && !want) this.failK = 0;
+    this.beatT = (this.beatT + dt / (66 - 18 * Math.min(1, Math.max(0, low)))) % 1; const thump = at => Math.exp(-(((this.beatT - at) / 0.055) ** 2));
+    this.beat = this.failK > 0 ? thump(0.14) + 0.6 * thump(0.36) : 0;
+  }
+
   // wipe everything (used when changing rooms)
   reset() {
     this.water = []; this.waterU.uN.value = 0; this.waterMesh.visible = false;
-    this.slashes.reset(); this.salt.reset(); this.blades.reset(); this.shafts.reset(); this.ripples.length = 0;
+    this.slashes.reset(); this.salt.reset(); this.ash.reset(); this.chips.reset(); this.blades.reset(); this.shafts.reset(); this.ripples.length = 0;
     this.add.n = 0; this.alpha.n = 0; this.gusts.length = 0; this.wisps.set(0); this.lights.length = 0; this.pendingThunder.length = 0; this.flashA = 0; this.hurt = 0;
     for (const q of this.quads) { q.m.visible = false; this.quadPool.push(q.m); } this.quads.length = 0;
     for (const b of this.bolts) { for (const m of b.parts) { this.scene.remove(m); m.material.dispose(); } for (const g of b.geos) g.dispose(); } this.bolts.length = 0;
@@ -630,11 +642,11 @@ export class FX {
   update(dt = 1) {
     this.time += dt / 60;
     for (const o of this.water) o.ph += (o.type > 1.5 ? Math.abs(o.v) : o.v) * dt / 60;          // (each stream's pattern flows on at its own speed: see the water shader)
-    this.add.update(dt); this.alpha.update(dt); this.slashes.update(dt); this.salt.update(dt);
+    this.add.update(dt); this.alpha.update(dt); this.slashes.update(dt); this.salt.update(dt); this.ash.update(dt); this.chips.update(dt);
     for (let i = this.ripples.length - 1; i >= 0; i--) { const v = this.ripples[i]; v.life += dt; if (v.life >= v.max) this.ripples.splice(i, 1); }
     for (let i = this.gusts.length - 1; i >= 0; i--) {
       const g = this.gusts[i]; g.life += dt; if (g.life > g.max) { this.gusts.splice(i, 1); continue; }
-      g.x += g.vx * 0.35 * dt; g.y += g.vy * 0.35 * dt; g.k = g.s * Math.pow(1 - g.life / g.max, 1.5); this.add.push(g); this.alpha.push(g);
+      g.x += g.vx * 0.35 * dt; g.y += g.vy * 0.35 * dt; g.k = g.s * Math.pow(1 - g.life / g.max, 1.5); this.add.push(g); this.alpha.push(g); this.ash.push(g); this.chips.push(g);
     }
     for (let i = this.quads.length - 1; i >= 0; i--) {
       const q = this.quads[i]; q.life += dt; if (q.follow) q.follow(q);
@@ -669,7 +681,7 @@ export class FX {
     { const R = this.rainU; R.uCount.value = this.rainCount === undefined ? 0.52 : this.rainCount; R.uAmt.value += ((this.ambient === 'rain' ? (this.rainK === undefined ? 1 : this.rainK) : 0) - R.uAmt.value) * 0.06; this.rainMesh.visible = R.uAmt.value > 0.01; if (this.rainMesh.visible) R.uTime.value = this.time; }          // (rain: one full-screen shader, fading in and out)
     if (this.waterMesh.visible) { this.pickWater(); this.waterU.uCam.value.set(this.camX + this.shakeX, this.camY + this.shakeY); this.waterU.uTime.value = this.time; }
     this.add.mat.uniforms.uTime.value = this.time; this.alpha.mat.uniforms.uTime.value = this.time; this.blades.tick(this.time);
-    this.add.upload(); this.alpha.upload(); this.salt.upload();
+    this.add.upload(); this.alpha.upload(); this.salt.upload(); this.ash.upload(); this.chips.upload();
     for (const q of this.quads) {
       const t = q.hold ? 0.5 : clamp(q.life / q.max, 0, 1), m = q.m, uu = m.userData.mat.uniforms;
       const w = q.w + (q.w1 - q.w) * (q.hold ? 1 : 1 - Math.pow(1 - t, 2)), h = q.h + (q.h1 - q.h) * (q.hold ? 1 : 1 - Math.pow(1 - t, 2));

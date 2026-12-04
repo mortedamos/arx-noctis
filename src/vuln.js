@@ -1,10 +1,12 @@
-// WHAT EACH BOSS IS VULNERABLE TO.  A blow says what it is by marks in its options (hurt(dmg, dir, opts)):
+// WHAT EACH BOSS, AND EACH ORDINARY MONSTER, IS VULNERABLE TO.  A blow says what it is by marks in its options (hurt(dmg, dir, opts)):
 //   frost, sun - the sword under that gem (the Frost Blade, Sunbrand)      alembic - the Alembic Strike
 //   fire, flame - Sulphur, a thrown torch, the Flame Blade, whatever is burning
 //   salt - Sal Terrae, thrown or lying      dagger - a throwing dagger      arrow - a magic arrow      vitriol - Vitriol
-// A blow a boss is vulnerable to does half as much again and says so.  Some bosses can also be STAGGERED by `needs` such blows in quick succession: see Boss.felt / Boss.startStagger in bosses.js.
+// A blow a creature is vulnerable to does half as much again and says so.  Some bosses can also be STAGGERED by `needs` such blows in quick succession: see Boss.felt / Boss.startStagger in bosses.js.
+// (the ordinary monsters' side of it is Enemy.hurt / Enemy.showWeak in enemies.js)
 export const VULN_K = 1.5;
-export const STAGGER_T = 150, STAGGER_REST = 900;          // how long a stagger lasts, and how long before the same boss can be staggered again (frames)
+export const STAGGER_T = 300, STAGGER_REST = 900;          // how long a stagger lasts (5 s: it was 2.5, doubled on request), and how long after it before the same boss can be staggered again (frames)
+export const MELT_T = 380;          // how long the Rimewyrm lies stunned once fire has melted its shell (also doubled)
 export const VULN_WINDOW = 480;          // blows further apart than this do not add up
 
 // by the boss's class (bosses.js).  `own`: it staggers by its own means (the Rimewyrm's melting shell)
@@ -41,6 +43,21 @@ export const css = rgb => 'rgb(' + rgb.join(',') + ')';
 
 // the kind of this blow that the boss (class name) is vulnerable to, or null
 export const vulnerableKind = (cls, opts) => { const V = VULN[cls]; return (V && V.to.find(k => opts[k])) || null; };
+
+// ------------------------------------------------------------------------------------------ THE ORDINARY MONSTERS
+// By class too (enemies.js, beasts.js, dancers.js, portraits.js): one weakness each, worth what a boss's is (VULN_K).  They are never staggered.  'fire' is any fire, as above.
+export const FOES = {
+  Bat: 'dagger', Zombie: 'fire', Skeleton: 'sun', Ghost: 'sun', Wraith: 'arrow', FireSkull: 'frost', Hound: 'salt', Ghoul: 'frost',
+  Wizard: 'dagger', Wyrm: 'arrow', FrostWyrm: 'fire', EmberWyrm: 'frost', Tome: 'fire', Grimoire: 'fire', Shade: 'sun',
+  PhantomDancers: 'salt', HauntedPortrait: 'fire', SwampSpider: 'fire', SwampThing: 'salt', Acolyte: 'dagger', Sorcerer: 'vitriol', Archmage: 'arrow', Zealot: 'sun',
+};
+// what a monster (its class) is vulnerable to: one thing, never two (a list, as the Bestiary reads masters and monsters alike)
+export const foeWeak = cls => (FOES[cls] ? [FOES[cls]] : []);
+// a blow on a monster: { kind, k } if it is vulnerable to it (k: what the harm is multiplied by), or null
+export function foeBlow(cls, opts) {
+  const kind = FOES[cls];
+  return kind && (kind === 'fire' ? opts.fire || opts.flame : opts[kind]) ? { kind, k: VULN_K } : null;
+}
 
 // ------------------------------------------------------------------------------------------ THE STAGGER EFFECT
 // the sign of what felled it, as pixel art (9 x 9): salt's circle and bar, an alembic, an arrow, fire's triangle.  (No sign here is a male or female mark.)

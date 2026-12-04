@@ -1,13 +1,13 @@
 // The BESTIARY: a page of the pause menu that fills in as you meet the castle's creatures.  Seeing one writes its name, where it lives and a line about it; the first kill adds its health and the
-// harm it does; every kill is counted.  (Save: S.bestiary[type] = { seen, kills, zones: [zone ids] }.)  The pictures are the creatures themselves, drawn by their own draw() in a little window.
+// harm it does; every kill is counted.  What it is vulnerable to is written there once a blow has shown it.  (Save: S.bestiary[type] = { seen, kills, zones: [zone ids] }, and the flags of vuln.js.)  The pictures are the creatures themselves, drawn by their own draw() in a little window.
 import { W, H, clamp, nameCase } from './util.js';
-import { drawText, wrapText } from './font.js';
+import { drawText, wrapText, textWidth } from './font.js';
 import { Input } from './input.js';
 import { Audio_ as A } from './audio.js';
 import { ENEMY_TYPES } from './enemies.js';
 import { BEAST_TYPES } from './beasts.js';
 import { BOSS_TYPES } from './bosses.js';
-import { VULN, KINDS, css } from './vuln.js';
+import { VULN, KINDS, css, foeWeak } from './vuln.js';
 import { ZONES } from './rooms.js';
 import { drawSheet } from './assets.js';
 import { ICON } from './procart.js';
@@ -71,6 +71,23 @@ export const bestiaryCount = S => ORDER.filter(k => S.bestiary && S.bestiary[k] 
 
 const TXT = 0.84;          // the size of the page's small text (1 = the menus'): a little under it, so that the page is not crowded
 
+// what it has been found vulnerable to (flags written by the blows that showed it: bosses.js, enemies.js) - a master by its class; an ordinary monster kind by kind, as each is found
+export function knownWeak(S, k) {
+  const C = ALL[k]; if (!C) return [];
+  if (k.startsWith('boss_')) return S.flags['vuln_' + C.name] && VULN[C.name] ? [VULN[C.name].to[0]] : [];
+  return foeWeak(C.name).filter(q => S.flags['vuln_' + C.name + '_' + q]);
+}
+// "Vulnerable to: ..." set in lines no wider than w, each name in its own colour -> lines of [text, colour, x]
+function weakLines(kinds, w) {
+  const lines = []; let x = 0;
+  kinds.forEach((q, i) => {
+    const text = (i ? '' : 'Vulnerable to: ') + nameCase(KINDS[q].name) + (i < kinds.length - 1 ? ', ' : ''), tw = textWidth(text, TXT, 'mixed');
+    if (!lines.length || x + tw > w) { lines.push([]); x = 0; }
+    lines[lines.length - 1].push([text, css(KINDS[q].rgb), x]); x += tw;
+  });
+  return lines;
+}
+
 export class BestiaryScreen {
   constructor(g, onBack) { this.g = g; this.onBack = onBack; this.sel = 0; this.top = 0; this.t = 0; this.models = {}; }
   // the creature itself, made once and never added to the world
@@ -118,10 +135,12 @@ export class BestiaryScreen {
       let y = 117;                                                                                                // (each block starts where the one above it ends, so a long description can never run over the next line)
       for (const ln of wrapText(BEST[k][1], W - X - 14, TXT, 'mixed')) { drawText(ctx, ln, X, y, { color: PALE, font: 'mixed', scale: TXT }); y += 9.6; }
       y += 4; const zones = (b.zones || []).map(z => ZONES[z] && ZONES[z].name).filter(Boolean).join(', ');          // ('mixed' below: these lines keep their own capitals)
-      if (zones) { for (const ln of wrapText('Seen in: ' + zones, W - X - 14, TXT, 'mixed').slice(0, clamp(Math.floor((H - 31 - y) / 8.5), 1, 4))) {          // (as many lines of places as there is room for)
-        drawText(ctx, ln, X, y, { color: '#b5a47a', font: 'mixed', scale: TXT }); y += 8.5; } y += 3; }
-      const cls = boss && BOSS_TYPES[k] && BOSS_TYPES[k].name, weak = cls && S.flags['vuln_' + cls] && VULN[cls];          // (written down once a blow has shown it: vuln.js)
-      if (weak) { for (const ln of wrapText('Vulnerable to: ' + nameCase(KINDS[weak.to[0]].name), W - X - 14, TXT, 'mixed').slice(0, 2)) { drawText(ctx, ln, X, y, { color: css(KINDS[weak.to[0]].rgb), font: 'mixed', scale: TXT }); y += 8.5; } y += 3; }
+      const weak = weakLines(knownWeak(S, k), W - X - 14), room = H - 28 - y - (weak.length ? weak.length * 8.5 + 3 : 0);          // (what is left for the places, above the weaknesses and the strength line)
+      if (zones) {          // as many lines of places as there is room for, and "..." if there are more
+        const all = wrapText('Seen in: ' + zones, W - X - 14, TXT, 'mixed'), fit = all.slice(0, clamp(Math.floor(room / 8.5), 1, 4)), end = fit.length - 1;
+        if (all.length > fit.length) fit[end] = fit[end].slice(0, fit[end].lastIndexOf(',') + 1 || fit[end].length) + ' ...';
+        for (const ln of fit) { drawText(ctx, ln, X, y, { color: '#b5a47a', font: 'mixed', scale: TXT }); y += 8.5; } y += weak.length ? 1.5 : 3; }
+      for (const line of weak) { for (const [text, color, dx] of line) drawText(ctx, text, X + dx, y, { color, font: 'mixed', scale: TXT }); y += 8.5; } if (weak.length) y += 1.5;
       drawText(ctx, b.kills ? `HP ${(e && e.maxHp) || '?'}    HARM ${(e && e.dmg) || '?'}    DEFEATED ${b.kills}` : 'DEFEAT ONE TO LEARN ITS STRENGTH', X, Math.min(y, H - 28), { color: b.kills ? PALE : '#6a6078', scale: TXT });
     }
     drawText(ctx, 'UP / DOWN CHOOSE     ESC BACK', W / 2, H - 16, { align: 'center', color: DIM, scale: TXT });

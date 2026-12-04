@@ -6,6 +6,7 @@ import { COLORS } from './fx.js';
 import { Projectile, FirePatch, HomingWisp, IceShard, SkyBolt } from './projectiles.js';
 import { randomDrop, rollEnchantDrop } from './props.js';
 import { TUNE } from './enchant.js';
+import { KINDS, css, foeBlow } from './vuln.js';
 import { T, clamp, rand, dist, approach, sign, TAU, overlap } from './util.js';
 import { GRAV } from './player.js';
 
@@ -51,17 +52,26 @@ export class Enemy extends Entity {
     if (this.invuln || this.dead) return false;
     const g = this.g; if (opts.id && this.lastHit === opts.id) return false; if (opts.id) this.lastHit = opts.id;
     if (this.freezeT > 0) { dmg = Math.round(dmg * TUNE.frozenBonus); opts = { ...opts, noKb: true }; }     // frozen foes are brittle and don't budge
-    dmg = this.modifyDamage(dmg, dir, opts);
+    const weak = this.isBoss ? null : foeBlow(this.constructor.name, opts);          // (what an ordinary monster is vulnerable to: vuln.js.  The masters see to their own: Boss.hurt)
+    dmg = this.modifyDamage(weak ? dmg * weak.k : dmg, dir, opts);
     this.hp -= dmg; this.flashT = 6; this.hurtT = 8;
     if (!opts.noKb && this.kbRes < 1) { this.vx += dir * (opts.kb === undefined ? 1.6 : opts.kb) * (1 - this.kbRes); if (this.gravity && this.onGround && !this.heavy) this.vy = -1.2 * (1 - this.kbRes); }
     g.popup(this.x, this.y - this.h - 4, dmg, opts.color || '#fff'); g.fx.sparks(this.x, this.cy, 6, COLORS.gold, 2.4, { dir: dir > 0 ? 0 : Math.PI, spread: 1.1 }); A.sfx('hit'); this.onHurt(dmg, dir, opts);
+    if (weak) this.showWeak(weak.kind);
     if (this.hp <= 0) this.die(); return true;
+  }
+  // a blow it is vulnerable to has landed: say so (not at every tick of a burn or of salt underfoot), and write it down for the Bestiary (save flag vuln_<class>_<kind>)
+  showWeak(kind) {
+    const g = this.g, K = KINDS[kind]; if (g.save) g.save.flags['vuln_' + this.constructor.name + '_' + kind] = true;
+    if (this.t - (this.weakT ?? -99) > 36) { this.weakT = this.t; g.popup(this.x, this.y - this.h - 15, 'VULNERABLE', css(K.rgb)); g.fx.sparks(this.x, this.cy, 5, [[1, 1, 1], K.rgb.map(v => v / 255)], 2.4); }
   }
   modifyDamage(d) { return Math.max(1, Math.round(d)); }
   onHurt() {}
   die() {
-    if (this.dead) return; this.dead = true; const g = this.g; g.kills++; if (g.noteKill) g.noteKill(this); g.player.gainXp(this.xp); A.sfx(killSfx(this));
-    g.fx.burst(this.x, this.cy, 14, this.deathFx, { speed: 2.4, s0: 14, s1: 2 }); g.fx.souls(this.x, this.cy, 4, COLORS.blue);
+    if (this.dead) return; const g = this.g, ashes = !this.isBoss && this.constructor.name !== 'Villager';
+    if (ashes && g.fx.ash) g.fx.ash.take(this, g.player.x <= this.x ? 1 : -1, (x, y) => !!g.room.solid(Math.floor(x / T), Math.floor(y / T)));          // (it comes apart into its own picture: ash.js - drawn while it still stands)
+    this.dead = true; g.kills++; if (g.noteKill) g.noteKill(this); g.player.gainXp(this.xp); A.sfx(killSfx(this));
+    g.fx.burst(this.x, this.cy, ashes ? 7 : 14, this.deathFx, { speed: 2.4, s0: ashes ? 10 : 14, s1: 2 }); g.fx.souls(this.x, this.cy, 4, COLORS.blue);
     if (!this.isBoss) { randomDrop(g, this.x, this.cy); rollEnchantDrop(g, this); }
     this.onDeath();
   }

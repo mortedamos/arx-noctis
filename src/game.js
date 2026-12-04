@@ -7,11 +7,13 @@ import { loadFonts, drawText, textWidth } from './font.js';
 import { Audio_ as A } from './audio.js';
 import { ZONES, KEEP } from './rooms.js';
 import { buildWorld, buildWorldAsync, adoptWorld, worldReady, randomSeed, GEN_VERSION, PATCH, arrivalBesideStone } from './levelgen.js';
+import { loadCastle, keepCastle, keptNext, keepNext } from './worldcache.js';
 import { Room, TILE, drawBackground, discoBeams, drawForeground, drawGateTile, moonWindows } from './world.js';
 import { Player, SPELLS } from './player.js';
 import { ENEMY_TYPES } from './enemies.js';
 import { BEAST_TYPES } from './beasts.js';
 import { randomItemId, ITEMS, addItem } from './itemdata.js';
+import { saltWorld } from './items.js';
 import { BOSS_TYPES, Column } from './bosses.js';
 import { MirrorView } from './mirror.js';
 import { VillageScene, OpeningScene, SwordLightScene } from './scenes.js';
@@ -28,8 +30,9 @@ import { PuzzleLever, puzzlePiece, puzzleDress } from './puzzleprops.js';
 import { drawDeco, isBack, roomFlames, drawFlames2D, drawFireWall, decoCoversHazard, platesOver, sigilOf, drawSigilCard } from './decor.js';
 import { isBanner, bannerHem, stirBanner } from './banner.js';
 import { CityCloth } from './cityflags.js';
+import { Cobwebs } from './cobwebs.js';
 import { Ballroom } from './ballroom.js';
-import { VULN, STAGGER_T, drawStagger } from './vuln.js';
+import { VULN, STAGGER_T, MELT_T, drawStagger } from './vuln.js';
 import { frozenArt } from './frozenfall.js';
 import { guideLines } from './guide.js';
 import { drawIce } from './enchant.js';
@@ -109,7 +112,7 @@ export class Game {
     this.enemies = []; this.projectiles = []; this.pickups = []; this.props = []; this.popups = []; this.flames = []; this.camera = { x: 0, y: 0 };
     this.bannerObj = null; this.dialog = null; this.boss = null; this.cutscene = null; this.trans = null; this.delayed = []; this.fade = 0; this.playerFrozen = false; this.zone = 0; this.room = null; this.ball = null; this.wispTo = null;
     this.info = { ABILITIES, UPGRADES };          // (what the pause screen reads out about each thing you have found)
-    this.cloth = new CityCloth(); this.ghost = new Ghost(this); this.player = new Player(this, 0, 0); this.toTitle(true);
+    this.cloth = new CityCloth(); this.webs = new Cobwebs(); this.ghost = new Ghost(this); this.player = new Player(this, 0, 0); this.toTitle(true);
   }
 
   // -------------------------------------------------------------------------------- sizing / loop
@@ -164,7 +167,7 @@ export class Game {
   blow(x, y, power = 1) {
     this.fx.ripple(x, y, power);
     for (const d of this.hangings || []) { const dx = d.x - x, far = Math.abs(dx); if (far < 260 * power) stirBanner(d, (dx < 0 ? -1 : 1) * Math.min(1, power * (1.15 - far / (260 * power))), this.frame); }
-    this.cloth.blow(x, power, this.frame);
+    this.cloth.blow(x, power, this.frame); this.webs.blow(x, power);
   }
   addProjectile(p) { const b = this.boss; if (b && b.active && b.dmgK && p.owner === 'enemy' && !p.kScaled && typeof p.dmg === 'number') { p.dmg = Math.max(1, Math.round(p.dmg * b.dmgK)); p.kScaled = true; } this.projectiles.push(p); return p; }          // (a boss's shots hurt as much more as the boss does)
   after(frames, fn) { this.delayed.push({ t: frames, fn }); }
@@ -260,30 +263,46 @@ export class Game {
     A.setIndoor(false, true); this.fx.reset(); this.fx.setAmbient(0.0, [0, 0, 0], 0.5); this.fx.setAmbientFx('rain'); this.fx.setStorm(true, 0.004); this.fx.setCamera(0, 0); this.fx.setShake(0, 0); A.play('title', { fade: 1.5 });
     this.loadingWorld = null; this.prebuild(); this.fx.rainCount = 0.26;          // (half as much rain behind the title)
   }
-  // Making the castle takes a few seconds, so it is done while the title screen is up: first the castle of the saved game (if there is one), then the one a NEW GAME will use.  Choosing either before it is ready
-  // shows a short "gathering the dead" bar instead of freezing.
-  worldJobs = {};
-  // the castle is made on a worker thread (src/worldworker.js) so nothing stutters; if the browser cannot do that, it is made in small slices between frames instead
-  buildInWorker(seed) {
+  // Making a castle takes some seconds (every room is proved passable), so it is done while the title screen is up: the castle of the saved game (if there is one) and the one a NEW GAME will use - both at once where
+  // there are processor cores enough, else one after the other.  A castle once made is kept in the browser (worldcache.js), so that next time it is ready almost at once.  Choosing either before it is ready shows
+  // a "gathering the dead" bar instead of freezing.
+  worldJobs = {}; worldDone = {};          // (the castles being got ready, and how far along each one is, 0 to 1)
+  // a castle is made on a worker thread (src/worldworker.js), so nothing stutters
+  buildInWorker(seed, sizes) {
     return new Promise((resolve, reject) => {
       let w; try { w = new Worker(new URL('./worldworker.js', import.meta.url), { type: 'module' }); } catch (e) { reject(e); return; }
-      const sizes = {}; for (const [k, im] of Object.entries(IMG)) if (im && im.width) sizes[k] = [im.width, im.height];
-      const t0 = performance.now(), tick = setInterval(() => { this.worldFrac = Math.min(0.94, (performance.now() - t0) / 9000); }, 150), done = () => { clearInterval(tick); w.terminate(); };
-      w.onmessage = e => { done(); if (e.data.error) reject(new Error(e.data.error)); else { adoptWorld(seed, e.data.world); this.worldFrac = 1; resolve(e.data.world); } };
-      w.onerror = e => { done(); reject(new Error('the castle worker failed')); };
-      w.postMessage({ seed, sizes });
+      w.onmessage = e => { if (e.data.progress !== undefined) { this.worldDone[seed] = e.data.progress; return; } w.terminate(); if (e.data.error) reject(new Error(e.data.error)); else resolve(e.data.world); };
+      w.onerror = () => { w.terminate(); reject(new Error('the castle worker failed')); };
+      w.postMessage({ seed, sizes, progress: true });
     });
+  }
+  // if the browser cannot do that, it is made in small slices between frames instead - one castle at a time
+  buildInSlices(seed) {
+    return (this.slicing = Promise.resolve(this.slicing).catch(() => {}).then(() => buildWorldAsync(seed, f => { this.worldDone[seed] = f; })));
+  }
+  // the castle kept from before, or a new one
+  async makeWorld(seed) {
+    const sizes = {}; for (const [k, im] of Object.entries(IMG)) if (im && im.width) sizes[k] = [im.width, im.height];
+    this.worldDone[seed] = 0;
+    let world = await loadCastle(seed, sizes);
+    if (!world) {
+      try { world = await this.buildInWorker(seed, sizes); }
+      catch (e) { console.warn('castle worker unavailable, building in slices:', e.message); world = await this.buildInSlices(seed); }
+      keepCastle(seed, sizes, world);
+    }
+    adoptWorld(seed, world); this.worldDone[seed] = 1; return world;
   }
   ensureWorld(seed) {
     seed |= 0; if (worldReady(seed)) return Promise.resolve(buildWorld(seed));
-    return this.worldJobs[seed] ||= this.buildInWorker(seed).catch(e => { console.warn('castle worker unavailable, building in slices:', e.message); return buildWorldAsync(seed, f => { this.worldFrac = f; }); }).finally(() => { delete this.worldJobs[seed]; });
+    return this.worldJobs[seed] ||= this.makeWorld(seed).finally(() => { delete this.worldJobs[seed]; });
   }
   prebuild() {
-    const s = this.loadSave(); const q = new URLSearchParams(location.search).get('seed'); if (this.nextSeed === undefined || this.nextSeed === null) this.nextSeed = q !== null && /^\d{1,9}$/.test(q) ? +q : randomSeed();
-    (s ? this.ensureWorld(s.seed || 0) : Promise.resolve()).catch(() => {}).then(() => this.ensureWorld(this.nextSeed)).catch(() => {});
+    if (this.nextSeed === undefined || this.nextSeed === null) { const q = new URLSearchParams(location.search).get('seed'); if (q !== null && /^\d{1,9}$/.test(q)) this.nextSeed = +q; else keepNext(this.nextSeed = keptNext() || randomSeed()); }
+    const s = this.loadSave(), next = this.nextSeed, saved = s ? this.ensureWorld(s.seed || 0).catch(() => {}) : Promise.resolve(), other = () => this.ensureWorld(next).catch(() => {});
+    if ((navigator.hardwareConcurrency || 1) >= 4) other(); else saved.then(other);
   }
   whenWorld(seed, fn) {
-    if (worldReady(seed)) { fn(); return; } if (this.loadingWorld) return; this.loadingWorld = { seed }; this.worldFrac = 0;
+    if (worldReady(seed)) { fn(); return; } if (this.loadingWorld) return; this.loadingWorld = { seed };
     this.ensureWorld(seed).then(() => { this.loadingWorld = null; if (this.state === 'title') fn(); }).catch(e => { this.loadingWorld = null; console.error(e); });
   }
   // SECRET CODES, typed on the seed screen (the one NEW GAME opens) instead of a seed: the castle is a random one, and ...
@@ -306,7 +325,7 @@ export class Game {
   }
   newGame(seed, code) {
     if (seed === undefined) { if (this.nextSeed === undefined || this.nextSeed === null) this.prebuild(); seed = this.nextSeed; }
-    this.whenWorld(seed, () => { this.nextSeed = null; this.world = buildWorld(seed); this.save = newSave(this.world); if (code) this.applyCode(code); this.kills = 0; this.player = new Player(this, 0, 0); this.fx.setStorm(false); this.beginPlay(false); }); }          // (a new game begins on the hill above Prague: see checkOpening)
+    this.whenWorld(seed, () => { if (seed === this.nextSeed) { this.nextSeed = null; keepNext(null); } this.world = buildWorld(seed); this.save = newSave(this.world); if (code) this.applyCode(code); this.kills = 0; this.player = new Player(this, 0, 0); this.fx.setStorm(false); this.beginPlay(false); }); }          // (a new game begins on the hill above Prague: see checkOpening)
   continueGame() {
     const s = this.loadSave(); if (!s) return; this.whenWorld(s.seed || 0, () => { this.useSave(s); this.kills = 0; this.player = new Player(this, 0, 0); this.beginPlay(true); });
   }
@@ -346,6 +365,7 @@ export class Game {
     { const spk = []; for (let ty = 0; ty < def.h; ty++) for (let tx = 0; tx < def.w; tx++) if (tiles[ty * def.w + tx] === TILE.SPIKE) spk.push([tx, ty]); if (spk.length) this.room.decos = def.decos.filter(d => !decoCoversHazard(d, spk)); }          // nothing may stand in front of a hazard
     this.hangings = this.room.decos.filter(isBanner);          // (a list of its own: room.decos is the blueprint's)
     this.cloth.load(def, this.room);          // (Prague's banners and flags: cityflags.js)
+    this.webs.load(def, this.room);           // (cobwebs and hanging chains: cobwebs.js)
     this.room.setPlatOver(platesOver(this.room));          // (a platform a crate, cart or lamp stands across is drawn over it: see Room.drawPlatsOver)
     if (this.gaze) { this.gaze = null; this.playerFrozen = false; } this.gateAnims = []; this.grateAnim = null; for (const d of this.room.decos) if (d.t === 'grate') d.p = S.flags[d.lever] ? 1 : 0;          // (a grate whose lever has been thrown stays drawn back: p = how far it has slid, 0..1)
     this.blackout = null; this.well = null; this.enemies = []; this.projectiles = []; this.pickups = []; this.props = []; this.popups = []; this.boss = null; this.delayed = []; this.fx.reset(); this.fx.setWisps(def.wisps || 0); this.flames = roomFlames(this.room); this.smokeSpots = this.room.fireOut ? this.room.decos.filter(d => d.t === 'blaze' && !d.small).map(d => ({ x: d.x, y: d.y })) : []; this.falls = this.room.decos.filter(d => d.t === 'waterfall'); this.iceFalls = this.room.decos.filter(d => d.t === 'frozenfall'); this.fx.setWater(this.waterList()); this.mirrorView = def.mirror ? new MirrorView(def.mirror, !!S.flags['boss_' + id]) : null;          // (the Mirror Room: a great mirror - whole until you walk up to it)
@@ -558,7 +578,8 @@ export class Game {
   breakTile(tx, ty) {
     const r = this.room, v = r.get(tx, ty); if (v !== TILE.CRACK && v !== TILE.BARRICADE && v !== TILE.CRYSTAL && v !== TILE.ICE && v !== TILE.FLOOR) return;
     if (v === TILE.CRACK && r.isHollow(tx, ty)) { A.sfx('block'); this.fx.ring(tx * 16 + 8, ty * 16 + 8, 22, [0.8, 0.85, 1], 14, 0.2); }          // (a hollow wall rings under the blow)
-    const bk = r.bookWall && r.bookWall.has(tx + ',' + ty); r.set(tx, ty, TILE.EMPTY); if (bk) r.bookWall.delete(tx + ',' + ty); else this.save.flags[`b_${r.id}_${tx}_${ty}`] = true; const x = tx * 16 + 8, y = ty * 16 + 8;
+    const bk = r.bookWall && r.bookWall.has(tx + ',' + ty); if (!bk) this.fx.chips.shatter(saltWorld(this), r, tx, ty, v, this.player);          // (bits of it, in its own colours: taken off the picture while it is still there)
+    r.set(tx, ty, TILE.EMPTY); if (bk) r.bookWall.delete(tx + ',' + ty); else this.save.flags[`b_${r.id}_${tx}_${ty}`] = true; const x = tx * 16 + 8, y = ty * 16 + 8;
     if (bk) { this.fx.burst(x, y, 10, [[0.95, 0.85, 0.6], [0.5, 0.3, 0.12]], { speed: 2, s0: 11, up: 0.4, gy: 0.05 }); this.fx.sparks(x, y, 7, [[1, 0.9, 0.6], [1, 0.7, 0.3]], 2.5, { gy: 0.1 }); A.sfx('break'); this.shake(1.5, 6); return; }
     if (v === TILE.CRACK) { this.fx.burst(x, y, 10, [[0.7, 0.65, 0.8], [0.3, 0.28, 0.4]], { speed: 2, s0: 12, up: -0.5, gy: 0.05 }); this.fx.sparks(x, y, 8, [[0.8, 0.8, 0.9], [0.4, 0.4, 0.5]], 2.5, { gy: 0.2 }); }
     else if (v === TILE.BARRICADE) { this.fx.burst(x, y, 14, COLORS.fire, { speed: 2, s0: 16 }); this.fx.sparks(x, y, 10, COLORS.fire, 3, { gy: 0.15 }); this.fx.glow(x, y, 50, [1, 0.5, 0.2], 0.8, 14); }
@@ -777,6 +798,20 @@ export class Game {
       case 'ending': this.ending.update(); this.fx.update(1); break;
     }
     this.updateTrans(); if (this.fadeDir && !this.trans) { this.fade = clamp(this.fade + this.fadeDir * 0.04, 0, 1); if (this.fade <= 0 || this.fade >= 1) this.fadeDir = 0; }
+    this.stepSight();
+  }
+  // with a quarter of the life or less left (as for the wisp, which gutters), the hero's sight begins to fail: fx.sight, drawn by post.js.  Held still while the game is
+  stepSight() {
+    const S = this.save, st = this.state;
+    if (!S || !this.room || st === 'title' || st === 'intro' || st === 'ending') { this.fx.failK = 0; this.fx.beat = 0; return; }
+    const mark = Math.max(2, S.maxHp * 0.25); this.fx.sight(S.hp <= mark ? Math.max(0.05, 1 - S.hp / mark) : 0, st === 'play' || st === 'dead' ? 1 : 0);
+  }
+  // BREATH IN THE COLD: wherever it snows or freezes, the hero's breath smokes, quicker when running
+  stepBreath(p) {
+    const r = this.room, def = this.world.rooms[r.id] || r, from = def.iceFrom;          // (a way down that only freezes lower down: def.iceFrom, in rows)
+    if (p.dead || !(r.weather === 'snow' || r.theme === 'ice' || (r.freezing && (from === undefined || p.y > from * T)))) { p.breathT = 90; return; }
+    p.breathT = (p.breathT === undefined ? 90 : p.breathT) + (Math.abs(p.vx) > 1 ? 1.6 : 1); if (p.breathT >= 134) p.breathT -= 134;
+    if (p.breathT < 18 && (this.frame % 3) === 0) this.fx.emit({ layer: 'alpha', x: p.x + p.dir * (p.crouch ? 14 : 9) + rand(-0.8, 0.8), y: p.y - (p.crouch ? 19 : 28) + rand(-0.8, 0.8), vx: p.dir * rand(0.24, 0.55) + p.vx * 0.5, vy: -rand(0.03, 0.15), drag: 0.955, life: rand(44, 68), s0: 3.5, s1: rand(11, 15), c0: [0.74, 0.82, 0.94], a0: 0.38, a1: 0, kind: 5 });
   }
   titleFx() {
     this.fx.setCamera(0, 0);          // (no flames in the corners any more: only the rain)
@@ -798,7 +833,7 @@ export class Game {
     if (this.smokeSpots && this.smokeSpots.length && this.frame % 5 === 0) for (const sp of this.smokeSpots) if (sp.x > this.camera.x - 40 && sp.x < this.camera.x + W + 40 && sp.y > this.camera.y - 60 && sp.y < this.camera.y + H + 40 && Math.random() < 0.3) fx.smoke(sp.x + rand(-6, 6), sp.y, 1, { c0: [0.5, 0.47, 0.46], c1: [0.28, 0.26, 0.27], s0: 7, s1: 26, l: 1.5, a: 0.4 });          // (the burnt city smoulders: the fires are out - no flames - but smoke still rises from the ruins)
     if (this.cutscene) this.updateCutscene();
     if (this.gaze) this.stepGaze(); if (this.gateAnims.length) this.stepGates(); if (this.grateAnim) this.stepGrate(); if (this.room.levers && this.frame % 10 === 0) this.gateHint();
-    p.update();
+    p.update(); this.stepBreath(p);
     { const v = Math.abs(p.vx); if (v > 1.4) for (const d of this.hangings || []) if (Math.abs(d.x - p.x) < 20 && p.y - 40 - bannerHem(d) < 90) stirBanner(d, Math.sign(p.vx) * (v > 3 ? 1 : 0.35), this.frame); }          // (the air he moves stirs the cloth: much more when he dashes)
     this.cloth.pass(p, this.frame);
     const cam = this.camera, ccx = cam.x + W / 2, ccy = cam.y + H / 2;
@@ -819,7 +854,7 @@ export class Game {
     }
     if (this.frame % 40 === 0 && this.room && this.room.hollow) { const p = this.player; for (const k of this.room.hollow) { const [tx, ty] = k.split(',').map(Number); if (this.room.get(tx, ty) !== TILE.CRACK || Math.abs(p.x - tx * 16) > 120 || Math.abs(p.y - ty * 16) > 90) continue; this.fx.emit({ x: tx * 16 + rand(3, 13), y: ty * 16 + rand(0, 4), vx: rand(-0.04, 0.04), vy: rand(0.2, 0.5), life: rand(24, 40), s0: 1.6, s1: 0.6, c0: [0.75, 0.72, 0.68], c1: [0.4, 0.38, 0.36], a0: 0.6, a1: 0, kind: 1 }); } }          // (a thread of dust now and then, from a hollow wall)
     if (this.mirrorView) this.mirrorView.update(this);
-    this.sealFlames(); this.cloth.update(this);
+    this.sealFlames(); this.cloth.update(this); this.webs.update(this);
     for (const o of this.popups) o.life--; this.popups = this.popups.filter(o => o.life > 0);
     // lights & flames (only near the camera).  A gust of air (the swish of the sword, a dash) bends a flame away from it, and it springs back, wobbling
     for (const f of this.flames) {
@@ -900,7 +935,8 @@ export class Game {
   }
   drawGathering(ctx) {          // the castle is still being made: a dim card and a bar
     ctx.fillStyle = 'rgba(2,1,6,0.72)'; ctx.fillRect(0, 0, W, H); drawText(ctx, 'GATHERING THE DEAD...', W / 2, H / 2 - 12, { align: 'center', color: '#e8b84a', scale: 1.4 });
-    ctx.fillStyle = '#1a1020'; ctx.fillRect(W / 2 - 60, H / 2 + 6, 120, 5); ctx.fillStyle = '#e6a23a'; ctx.fillRect(W / 2 - 60, H / 2 + 6, Math.round(120 * Math.min(1, this.worldFrac || 0)), 5);
+    const made = (this.loadingWorld && this.worldDone[this.loadingWorld.seed | 0]) || 0;
+    ctx.fillStyle = '#1a1020'; ctx.fillRect(W / 2 - 60, H / 2 + 6, 120, 5); ctx.fillStyle = '#e6a23a'; ctx.fillRect(W / 2 - 60, H / 2 + 6, Math.round(120 * Math.min(1, made)), 5);
   }
   snapCamera() { const p = this.player, r = this.room; this.lookDown = p.y < r.ph * 0.6; this.lookMark = p.y; this.camFeet = this.lookDown ? FEET_DOWN : FEET; this.camera.x = this.camTargetX(p, r); this.camera.y = this.camTargetY(p, r); }
   // LOOKING DOWN A DESCENT (def.descent: the shafts).  Everywhere else the hero's feet sit FEET pixels from the top of the screen, which shows only five tiles under him - not even the next ledge down.  In a
@@ -940,6 +976,7 @@ export class Game {
     drawBackground(ctx, r, cx, cy, t);
     for (const d of r.decos) if (isBack(d) && d.t !== 'waterfall') drawDeco(ctx, d, cx, cy, t, r);
     this.cloth.draw(ctx, cx, cy, t, r);                                                             // Prague's banners and flags: on the house fronts, behind the ground and the hero
+    this.webs.draw(ctx, cx, cy, t);                                                                  // cobwebs and chains under the ceilings: behind the ground and the hero
     for (const ic of this.icicles || []) ic.draw(ctx, cx, cy, t);
     for (const j of this.jets || []) j.draw(ctx, cx, cy);
     if (r.movers) r.movers.draw(ctx, cx, cy);                                                    // the moving brass platforms and their tracks (they carry the hero)
@@ -986,7 +1023,7 @@ export class Game {
     // everything the player READS - messages, the HUD, banners, dialogue, the pause and game-over screens - is drawn on the clear layer above the effects (fog, darkness), never under them
     for (const e of this.enemies) if (e.isBoss && !e.dead && !e.dying) {          // a staggered boss: the sign of what felled it goes round above its head, over a bar that runs down
       const wyrm = e.state === 'stunned' && !!(VULN[e.constructor.name] || {}).own;          // (the Rimewyrm, down with its shell melted, by its own clock)
-      if (e.stagger > 0 || wyrm) drawStagger(top, clamp(e.x - cx, 36, W - 36), Math.max(34, e.y - cy - e.h - 12), wyrm ? 'fire' : e.staggerKind, wyrm ? Math.max(0, 1 - e.st / 190) : e.stagger / STAGGER_T, this.frame, e.w);
+      if (e.stagger > 0 || wyrm) drawStagger(top, clamp(e.x - cx, 36, W - 36), Math.max(34, e.y - cy - e.h - 12), wyrm ? 'fire' : e.staggerKind, wyrm ? Math.max(0, 1 - e.st / MELT_T) : e.stagger / STAGGER_T, this.frame, e.w);
     }
     drawPopups(top, this.popups, cx, cy);
     if (this.cutscene && this.cutscene.scene) this.cutscene.scene.drawTop(top); else if (!this.clean) HUD.draw(top, this);

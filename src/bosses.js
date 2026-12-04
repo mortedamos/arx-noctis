@@ -24,7 +24,7 @@ import { turnBack } from './items.js';
 import { TILE } from './world.js';
 import { ClockHands, Pendulum, CogBelt } from './clockwork.js';
 import { drawDeco } from './decor.js';
-import { VULN, VULN_K, VULN_WINDOW, STAGGER_T, STAGGER_REST, KINDS, css, vulnerableKind } from './vuln.js';
+import { VULN, VULN_K, VULN_WINDOW, STAGGER_T, STAGGER_REST, MELT_T, KINDS, css, vulnerableKind } from './vuln.js';
 
 // name shown over the boss + colour + pictogram for each attack
 const ATTACKS = {
@@ -842,7 +842,7 @@ export class BossRimewyrm extends Boss {
         } break; }
       case 'stunned': {                                                           // dropped to the floor: brittle, and open to every blow
         this.steerSoft(this.x, r.ph - 64, 1.6); if (this.t % 6 === 0) g.fx.smoke(this.x, this.cy - 6, 1, { c0: [0.9, 0.95, 1], c1: [0.6, 0.7, 0.85], s0: 5, s1: 16, l: 0.5 });
-        if (this.st > 190) { this.harmless = false; this.state = 'idle'; this.st = -30; this.plan = null; } break; }
+        if (this.st > MELT_T) { this.harmless = false; this.state = 'idle'; this.st = -30; this.plan = null; } break; }
       case 'frostbreath': {                                                       // it hangs back and rears up, the whole sweep of the breath shown on the ground; then a cone of killing cold sweeps across it.  A hit CHILLS you: a few seconds at half speed.  (A dash goes through it.)
         const W0 = Math.round(52 / spd), W = W0 + 120, N = this.phase === 2 ? 72 : 58, L = this.phase === 2 ? 250 : 220, SW = 0.28;          // (the rear-up before the breath: +120 frames = a flat 2 seconds longer, however fast it is.  It still follows you for the first W0 - 14 frames, then the aim LOCKS and the wyrm hangs still, so the cone on the floor shows where the breath will land for the whole of the extra time)
         if (this.st === 1) { this.fbSide = p.x < pw / 2 ? 1 : -1; this.fbSweep = Math.random() < 0.5 ? -1 : 1; }

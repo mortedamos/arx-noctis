@@ -2230,8 +2230,11 @@ function joinUnder(rooms) {
 
 // ------------------------------------------------------------------------------------------------ the world
 const cache = new Map();
-// The whole castle takes several seconds to make (every room is generated and then proved passable), so it is made in STEPS, one room at a time: buildWorld() runs them all at once (tools, tests), and
-// buildWorldAsync() runs them in slices between frames, so the title screen keeps moving while the castle is made behind it (see Game.prebuild).
+// The whole castle takes several seconds to make (every room is generated and then proved passable), so it is made in STEPS, one room at a time, each step saying how far along the castle is (0 to 1): buildWorld() runs
+// them all at once (tools, tests, the worker thread), and buildWorldAsync() runs them in slices between frames, so the title screen keeps moving while the castle is made behind it (see Game.prebuild).
+// How long the slower parts take, in hundredths of a second on a desktop computer - only so that the loading bar moves evenly.  (A room that is not named here is quick; a new one needs no entry.)
+const COST = { lr: 85, k1: 50, t1: 37, i1: 35, c2: 32, l1: 29, c1: 28, w2: 24, xt: 21, u1: 20, w3: 20, l3: 19, k2: 17, fb: 14, h2: 13, g4: 12, q0: 12, h5: 12, g2: 10, fd: 10, v3: 10, hp: 9, k3: 8, i3: 8, br: 8, w1: 8, hub2: 7, g1: 7, xl: 4, q3: 4, bl: 4, q1: 4, h1: 4 };
+const QUICK_COST = 0.5, FIT_COST = 30, JOIN_COST = 32;          // (any other room; cutting the Cistern's row to fit; joining the rooms up at the end)
 function* buildSteps(seed, opts = {}) {
   seed = seed | 0; if (cache.has(seed) && !opts.fresh) return cache.get(seed);
   const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()), t0 = now();
@@ -2241,9 +2244,9 @@ function* buildSteps(seed, opts = {}) {
   for (const [k, kind] of Object.entries(DOOR_LINK)) { const [a, b2] = k.split('>'); (ends[a] ||= {}).doorR = { to: b2, kind }; (ends[b2] ||= {}).doorL = { to: a, kind }; }
   for (const p of PAIRS) { if (p.side === 'R') (ends[p.a] ||= {}).doorR = { to: p.b, tag: p.ta, destTag: p.tb, kind: p.kind, lock: p.lock, hint: p.hint }; else if (p.side === 'B') (ends[p.a] ||= {}).doorB = { to: p.b, tag: p.ta, destTag: p.tb, kind: p.kind, lock: p.lock, hint: p.hint, label: p.label }; else if (p.side === 'T') (ends[p.a] ||= {}).doorT = { to: p.b, tag: p.ta, destTag: p.tb, kind: p.kind, lock: p.lock, hint: p.hint, label: p.label }; else ((ends[p.a] ||= {}).mods ||= []).push({ t: p.mod, to: p.b, tag: p.ta, destTag: p.tb, kind: p.kind, label: p.label, hint: p.hint, lock: p.lock, gate: p.gate, key: p.key, wide: p.wide }); (ends[p.b] ||= {}).doorL = { to: p.a, tag: p.tb, destTag: p.ta, kind: p.kind }; }
   for (const [a, ta, b2, tb] of RETURNS) (ends[a] ||= {}).doorR = { to: b2, tag: ta, destTag: tb, kind: 'crypt' };
-  let stepNo = 0;
+  const cost = id => COST[id] || QUICK_COST, whole = ORDER.reduce((s, id) => s + cost(id), 0) + FIT_COST + JOIN_COST; let made = 0;
   for (const id of ORDER) {
-    yield stepNo++ / ORDER.length;
+    yield made / whole; made += cost(id);
     let def = null; const e = ends[id] || {}, spec = { ...SPEC[id], ...e, mods: [...(SPEC[id].mods || []), ...(e.mods || [])] }, hand = SPEC[id].kind === 'authored';
     if (spec.into && rooms[spec.into]) spec.fall = { room: spec.into, ...rooms[spec.into].fallIn };          // (the room under a grate is made first: the room above needs to know where its faller lands)
     if (spec.below && rooms[spec.below]) spec.back = { room: spec.below, ...rooms[spec.below].hoardReturn };          // (the door back up comes out beside the hole: the room above is made first)
@@ -2269,14 +2272,14 @@ function* buildSteps(seed, opts = {}) {
     else for (const [R, d] of [[A, da], [Bd, db]]) if (d) { R.doors = R.doors.filter(q => q !== d); R.decos = R.decos.filter(q => !(q.t === 'door' && q.x === d.x * 16 + 8 && q.y === d.gy * 16)); }       // only one side got its door (a fallback room): back to an open edge
   }
   report.doorLinks = [...linked];
-  const cut = fitCistern(rooms, specs, seed, report); yield stepNo / ORDER.length;
+  yield made / whole; const cut = fitCistern(rooms, specs, seed, report); yield (made + FIT_COST) / whole;
   link(rooms, linked); layoutMap(rooms); const joins = [...cut, ...joinUnder(rooms), ...joinParapets(rooms), ...joinVault(rooms, seed), ...joinPlunge(rooms)]; report.linkErrors = [...joins, ...checkLinks(rooms)];
   for (const id of ORDER) if (rooms[id]) { thinBanners(rooms[id]); waterAndFlame(rooms[id]); }
   const world = { seed, rooms, start: { room: 'v0', x: 12, gy: 12 }, order: ORDER.filter(id => rooms[id]), stones: ORDER.filter(id => rooms[id] && rooms[id].spawns.some(s => s.type === 'waystone')), report };
   report.ms = Math.round(now() - t0); cache.set(seed, world); if (cache.size > 6) cache.delete(cache.keys().next().value);
   return world;
 }
-export function buildWorld(seed, opts = {}) { const it = buildSteps(seed, opts); for (;;) { const r = it.next(); if (r.done) return r.value; } }
+export function buildWorld(seed, opts = {}) { const it = buildSteps(seed, opts); for (;;) { const r = it.next(); if (r.done) return r.value; if (opts.onProgress) opts.onProgress(r.value); } }
 export const worldReady = seed => cache.has(seed | 0);
 export function adoptWorld(seed, world) { cache.set(seed | 0, world); if (cache.size > 6) cache.delete(cache.keys().next().value); }          // (a castle made on the other thread)
 export function buildWorldAsync(seed, onProgress, sliceMs = 6) {

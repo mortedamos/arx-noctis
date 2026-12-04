@@ -51,14 +51,27 @@ function surfaceAt(room, S, x, y) {
 }
 
 // ------------------------------------------------------------------------------------------------ physics simulation
+// All that moveX / moveY ask of a room, in an object of one fixed shape.  The jump test calls them millions of times while a castle is made, and the Rooms it is handed come in many shapes (a Room takes on whatever its
+// definition holds), which a browser cannot learn to read quickly: looking the tiles up through this made castles more than twice as fast to build.  Past the edges it answers just as Room.get does (world.js).
+class Grid {
+  constructor(r) { this.tiles = r.tiles; this.w = r.w; this.h = r.h; this.ph = r.ph; this.up = r.exitCols.U; this.left = r.exitRows.L; this.right = r.exitRows.R; }
+  get(tx, ty) {
+    if (tx >= 0 && tx < this.w && ty >= 0 && ty < this.h) return this.tiles[ty * this.w + tx];
+    if (ty >= this.h) return 0;
+    if (ty < 0) return this.up[tx] ? 0 : 1;
+    return (tx < 0 ? this.left : this.right)[ty] ? 0 : 1;
+  }
+  solid(tx, ty) { return isSolid(this.get(tx, ty)); }
+}
+const gridOf = room => (room.grid && room.grid.tiles === room.tiles ? room.grid : (room.grid = new Grid(room)));
 function inSpikes(room, e) {
   const bx = e.x - e.w / 2, by = e.y - e.h, x0 = Math.floor(bx / T), x1 = Math.floor((bx + e.w) / T), y0 = Math.floor((by + e.h * 0.5) / T), y1 = Math.floor((by + e.h - 1) / T);
   for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) if (room.get(tx, ty) === TILE.SPIKE) { const sy = ty * T + 6; if (by + e.h > sy && bx + e.w > tx * T + 1 && bx < tx * T + T - 1) return true; }
   return false;
 }
 // o: x,y (feet), dir, scale (air speed as a fraction of RUN), vx0, jump, hold (steps jump is held), dj (step of double jump), dash (step of air dash), drop, turn (step at which he steers anew) and turnTo (which way then: -1 back, 0 let go)
-export function simulate(room, o) {
-  const e = { x: o.x, y: o.y, w: o.w || PW, h: PH, vx: o.vx0 || 0, vy: o.jump ? JUMP : 0, dropThrough: o.drop ? 10 : 0, onGround: false, hitX: 0, hitCeil: false };
+export function simulate(of, o) {
+  const room = gridOf(of), e = { x: o.x, y: o.y, w: o.w || PW, h: PH, vx: o.vx0 || 0, vy: o.jump ? JUMP : 0, dropThrough: o.drop ? 10 : 0, onGround: false, hitX: 0, hitCeil: false };
   let dashT = 0, canDouble = true, dashed = false, target = (o.dir || 0) * RUN * (o.scale === undefined ? 1 : o.scale);
   const turn = o.turn === undefined ? -1 : o.turn, trace = o.trace || null;          // (read once: this loop runs millions of times while a castle is made)
   for (let step = 0; step < 240; step++) {
@@ -81,8 +94,8 @@ export function simulate(room, o) {
 
 // THE OUROBOROS CHAIN.  With the Ouroboros an air dash gives a jump back (see Player.airJump), so a hero can jump, double jump, dash, jump, double jump, dash ... without ever landing.  This is that hero, as a bot (it makes the same choices every
 // time, every other frame, with the jump button tapped - short hops - or held - full jumps): where does the chain take them?  Returns where it lands (or null if it ends in the spikes or the pit), and how far it got.
-export function simulateChain(room, o) {
-  const e = { x: o.x, y: o.y, w: PW, h: PH, vx: 0, vy: 0, dropThrough: 0, onGround: true, hitX: 0, hitCeil: false }, dir = o.dir || 1, held = !!o.hold;
+export function simulateChain(of, o) {
+  const room = gridOf(of), e = { x: o.x, y: o.y, w: PW, h: PH, vx: 0, vy: 0, dropThrough: 0, onGround: true, hitX: 0, hitCeil: false }, dir = o.dir || 1, held = !!o.hold;
   let dashT = 0, dashCd = 0, canDouble = true, canAirDash = true, airJump = false, maxX = e.x;
   for (let step = 0; step < (o.steps || 1500); step++) {
     if (dashCd > 0) dashCd--;
@@ -135,26 +148,48 @@ function inRock(room, x, y, w) {
   for (let ty = Math.floor((y - PH + 1) / T); ty <= Math.floor((y - 1) / T); ty++) for (let tx = Math.floor((x - w / 2 + 1) / T); tx <= Math.floor((x + w / 2 - 1) / T); tx++) if (room.solid(tx, ty)) return true;
   return false;
 }
-function expand(room, S, sf, abil, akey) {
-  const key = sf.id + '|' + akey; if (S.memo.has(key)) return S.memo.get(key);
+// The surfaces not yet found that ONE move from `sf` could possibly end on: none more than RISE rows above it (a jump and a double jump rise less than seven), and none further to the side than the air time allows, which
+// grows with the height fallen (both generously: the furthest real moves fall well inside).  Once all of these have been found there is no point in trying more moves from `sf`.  The moves are always tried in the same
+// order, so what is found, and in what order - and so the castle - is just as if every one had been tried.
+const WRAPS = [0, 1, -1, 2, -2], RISE = 10, SIDE = 340, SIDE_PER_FALL = 0.4;
+function couldFind(S, sf, seen) {
+  const want = new Set(), L = sf.x0 * T, R = (sf.x1 + 1) * T, wide = S.w * T;
+  for (const b of S.list) {
+    if (b.id === sf.id || seen.has(b.id)) continue;
+    for (const k of WRAPS) {          // (a landing past an open side of the room is looked up by surfaceAt on the far side, a row off: so each surface is also tried k rooms' widths to one side and k rows lower)
+      const ty = b.ty + k, off = -k * wide; if (ty < sf.ty - RISE) continue;
+      if (Math.max(0, b.x0 * T + off - R, L - (b.x1 + 1) * T - off) <= SIDE + SIDE_PER_FALL * Math.max(0, (ty - sf.ty) * T)) { want.add(b.id); break; }
+    }
+  }
+  return want;
+}
+// where a move from `sf` can land.  `want`: what couldFind says is still to be found; the answer is remembered only if every move was tried (cut short, it is only good for the search that asked)
+function expand(room, S, sf, abil, akey, want) {
   const out = new Set(), L = sf.x0 * T, R = (sf.x1 + 1) * T, y = sf.ty * T;
-  const land = r => { if (!r) return; const id = surfaceAt(room, S, r.x, r.y); if (id >= 0 && id !== sf.id) out.add(id); };
+  const land = r => { if (!r) return; const id = surfaceAt(room, S, r.x, r.y); if (id >= 0 && id !== sf.id) { out.add(id); want.delete(id); } };
   // (S.pw: the walks of findTraps - a hero that wide, who may not start a move from inside rock)
   const go = S.pw ? o => (inRock(room, o.x, o.y, S.pw) ? null : simulate(room, { ...o, w: S.pw })) : o => simulate(room, o);
   for (const dir of [-1, 1]) { const past = S.pw ? S.pw / 2 + 1 : 7.5, x = dir < 0 ? L - past : R + past; if (S.strict && inRock(room, x, y, PW)) continue; for (const s of [0, 0.4, 1]) land(go({ x, y, dir, vx0: dir * s * RUN, scale: s, jump: false })); }     // walk off an end  (S.strict: not from inside rock - where his head would not let him step off at all)
+  if (!want.size) return [...out];
   const pts = samplePoints(sf);
   if (sf.allPlat) for (const px of pts) for (const [dir, s] of [[0, 0], [-1, 0.4], [1, 0.4]]) land(go({ x: px, y: y + 2, dir, vx0: dir * s * RUN, scale: s, jump: false, drop: true }));   // drop through
+  if (!want.size) return [...out];
   // ...and a LONG drop (open air for eight rows or more under the planks, like the trapdoor in Karluv Bridge) can be broken by a double jump and a dash at any moment of the fall
-  if (sf.planks.length && !sf.allPlat) for (const px of plankPoints(sf)) if (deepBelow(room, Math.floor(px / T), sf.ty)) for (const v of dropVariants(abil)) for (const dir of [-1, 1]) land(go({ x: px, y: y + 2, dir, vx0: dir * v.sc * RUN, scale: v.sc, jump: false, drop: true, dj: v.dj, dash: v.dash }));
+  if (sf.planks.length && !sf.allPlat) for (const px of plankPoints(sf)) if (want.size && deepBelow(room, Math.floor(px / T), sf.ty)) for (const v of dropVariants(abil)) for (const dir of [-1, 1]) land(go({ x: px, y: y + 2, dir, vx0: dir * v.sc * RUN, scale: v.sc, jump: false, drop: true, dj: v.dj, dash: v.dash }));
   for (const px of pts) for (const dir of [-1, 1]) {
+    if (!want.size) return [...out];
     const runUp = dir > 0 ? px - L : R - px;
     for (const v of variants(abil, runUp)) land(go({ x: px, y, dir, jump: true, ...v, vx0: dir * v.vx0 }));
   }
-  const arr = [...out]; S.memo.set(key, arr); return arr;
+  const arr = [...out]; S.memo.set(sf.id + '|' + akey, arr); return arr;
 }
 export function reach(room, S, starts, abilities) {
   const abil = new Set(abilities), akey = [...abil].sort().join(','), seen = new Set(starts), q = [...starts];
-  while (q.length) { const sid = q.pop(); for (const n of expand(room, S, S.list[sid], abil, akey)) if (!seen.has(n)) { seen.add(n); q.push(n); } }
+  while (q.length) {
+    const sid = q.pop(), sf = S.list[sid]; let found = S.memo.get(sid + '|' + akey);
+    if (!found) { const want = couldFind(S, sf, seen); if (!want.size) continue; found = expand(room, S, sf, abil, akey, want); }
+    for (const n of found) if (!seen.has(n)) { seen.add(n); q.push(n); }
+  }
   return seen;
 }
 
