@@ -1,8 +1,8 @@
 // Sword enchantments: data, tuning numbers, and the small drawing helpers they need (the ice block).
-// Enemies sometimes drop an enchantment gem; picking one up imbues the sword for a couple of minutes.
+// Enemies sometimes drop an enchantment gem; picking one up imbues the sword for a little while (half a minute, and longer with Temporal Seals).
 // Only one enchantment is active at a time (a different gem replaces it, the same gem adds time).
 export const ENCH_TYPES = ['fire', 'ice', 'sun'];
-// how long a fresh enchantment lasts for a hero who holds this many TEMPORAL SEALS (save flag 'seals': the puzzle rooms' prize).  The same gem again can build it up to one minute more than that
+// how long a fresh enchantment lasts for a hero who holds this many TEMPORAL SEALS (save flag 'seals': the puzzle rooms' prize, and one for sale on the Lower Road).  The same gem again can build it up to half a minute more than that
 export const enchTime = seals => TUNE.time + (seals || 0) * TUNE.sealTime;
 
 export const ENCH = {
@@ -13,12 +13,12 @@ export const ENCH = {
 
 // every balance knob in one place (all times are in 60ths of a second)
 export const TUNE = {
-  time: 60 * 60,             // how long a fresh enchantment lasts (one minute)...
+  time: 30 * 60,             // how long a fresh enchantment lasts (half a minute)...
   sealTime: 20 * 60,         // ...and this much longer for each Temporal Seal held
-  addTime: 60 * 60,          // picking up the same gem again adds this much (one more minute), up to a fresh one's length plus this
+  addTime: 30 * 60,          // picking up the same gem again adds this much (half a minute more), up to a fresh one's length plus this
   // ICE - chance to freeze per sword hit.  Stun-lock protection: a thawed enemy is immune to freezing for a while.
-  freezeChance: 0.25, freezeMin: 60, freezeMax: 180, freezeImmune: 240,                 // normal enemies: 1-3s frozen, then 4s immune
-  bossFreezeChance: 0.075,bossFreezeMin: 60, bossFreezeMax: 100, bossFreezeImmune: 480,  // bosses: rare, 1-1.7s, then 8s immune
+  freezeChance: 0.30, freezeMin: 60, freezeMax: 180, freezeImmune: 240,                 // normal enemies: 1-3s frozen, then 4s immune
+  bossFreezeChance: 0.09, bossFreezeMin: 60, bossFreezeMax: 100, bossFreezeImmune: 480,  // bosses: rare, 1-1.7s, then 8s immune
   frozenBonus: 1.2,          // frozen things take 20% extra damage
   // FIRE
   // PARITY: blade (110%) and fireball (25% of a bare blow) together do what a Sunbrand blow does (135%), when both strike the same foe

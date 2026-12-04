@@ -556,8 +556,9 @@ export class MapScreen {
       let any = false;
       for (const [k, dx, dy] of dirs) { if (Input.pressed[k]) { this.hop(dx, dy); this.rep = 0; } else if (Input.held[k]) { any = true; if (++this.rep > 16 && this.rep % 7 === 0) this.hop(dx, dy); } }
       if (!any) this.rep = 0;
-      if (Input.pressed.attack || Input.pressed.jump) this.toggleWhole();
-      if (Input.pressed.map || Input.pressed.back || Input.pressed.pause || Input.pressed.confirm) g.resume();
+      // (one button is often two actions at once - X is 'attack' and 'back', Z is 'jump' and 'confirm' - so it is one thing or the other: on the touch pad OK shows the whole castle and BACK leaves; on the keys X, Z and Space show it)
+      const P = Input.pressed, whole = Input.touchOn ? P.jump : P.attack || P.jump, leave = P.map || P.pause || (Input.touchOn ? P.back : (P.back || P.confirm) && !whole);
+      if (leave) g.resume(); else if (whole) this.toggleWhole();
     }
     this.stepZoom(); this.sc += (this.targetScale() - this.sc) * 0.25; const f = this.focusRoom(), fc = this.centre(f), L = this.lay;
     // the camera follows the cursor, but never shows more than the map: a view wider than the map is centred on it
@@ -628,7 +629,7 @@ export class MapScreen {
       const id = this.stones[this.sel], r = id && ROOMS[id];
       if (this.stones.length < 2) drawText(ctx, 'NO OTHER WAYSTONE IS ATTUNED YET', W / 2, H - 38, { align: 'center', color: PALE });
       else if (r) { drawText(ctx, (ZONES[r.zone].name + ' - ' + r.name).toUpperCase(), W / 2, H - 40, { align: 'center', color: '#bff4ff', scale: 1.2 }); drawText(ctx, id === this.here ? 'YOU ARE HERE' : this.stones.length + ' WAYSTONES ATTUNED', W / 2, H - 28, { align: 'center', color: DIM }); }
-      drawText(ctx, Input.touchOn ? 'PAD CHOOSES     JUMP = TRAVEL     HIT = CANCEL' : 'ARROWS CHOOSE     ENTER TRAVEL     ESC CANCEL', W / 2, H - 12, { align: 'center', color: PALE });
+      drawText(ctx, Input.touchOn ? 'PAD CHOOSES     OK = TRAVEL     BACK = CANCEL' : 'ARROWS CHOOSE     ENTER TRAVEL     ESC CANCEL', W / 2, H - 12, { align: 'center', color: PALE });
       return;
     }
     // the panel: what the cursor rests on, what it holds, where it leads
@@ -645,7 +646,7 @@ export class MapScreen {
     if (astro) drawText(ctx, left ? `ASTROLABE: ${left} TREASURE${left === 1 ? '' : 'S'} LEFT (GOLD DIAMONDS)` : 'ASTROLABE: NO TREASURE LEFT IN ROOMS YOU HAVE SEEN', W / 2, 15, { align: 'center', color: '#e8c872' });
     drawText(ctx, `ROOMS ${Object.keys(S.visited).filter(id => ROOMS[id]).length}/${Object.keys(ROOMS).length}   SECRETS ${sec.found}/${sec.total}`, W - 8, VIEW_Y1 + 5, { align: 'right', color: PALE });
     drawText(ctx, 'GOLD DOOR   BLUE ONE-WAY   VIOLET KEEPER   RED SAVE   CYAN WAYSTONE', W / 2, H - 20, { align: 'center', color: '#6a6078' });
-    drawText(ctx, Input.touchOn ? 'PAD MOVES THE CURSOR     + -: ZOOM     JUMP: WHOLE CASTLE     MAP CLOSES' : 'ARROWS: CURSOR    WHEEL, + -: ZOOM    X: WHOLE CASTLE    M OR ESC: CLOSE', W / 2, H - 10, { align: 'center', color: DIM });
+    drawText(ctx, Input.touchOn ? 'PAD MOVES THE CURSOR     + -: ZOOM     OK: WHOLE CASTLE     BACK CLOSES' : 'ARROWS: CURSOR    WHEEL, + -: ZOOM    X: WHOLE CASTLE    M OR ESC: CLOSE', W / 2, H - 10, { align: 'center', color: DIM });
   }
 }
 

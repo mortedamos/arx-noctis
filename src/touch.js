@@ -3,7 +3,7 @@
 //   * the D-PAD is one round pad: slide a thumb round it to run, duck or go through a door (UP is also USE, like the arrow key);
 //   * JUMP and HIT are the two big buttons (and double as OK / BACK in the menus, as Z and X do);  DASH, ITEM (use what is selected) and the two small arrows that change it are on the right;
 //   * the buttons along the top: MAP, MENU (pause), full screen.  In menus only the D-pad, OK and BACK show; tapping a menu item picks it, and tapping the item box in the corner changes the item.
-//     On the title screen the two big buttons are lettered OK and BACK, and there is no MENU.
+//     In every menu (and on the title screen, in talk, in the shop - wherever he is not walking about) the two big buttons are lettered OK and BACK; on the title screen there is no MENU.
 // Every button holds the same named actions a key would (Input.touchHold / touchRelease), so the game does not know the difference.
 import { Input, ownKeys } from './input.js';
 import { isNative } from './native.js';
@@ -99,7 +99,7 @@ export const Touch = {
     if (mode === this.mode) return; this.mode = mode; this.root.classList.toggle('ontitle', title);
     for (const b of this.btns) {
       b.el.classList.toggle('hide', !b.modes.includes(base) || (b.needs === 'dash' && !dash) || (title && !!b.notOnTitle));       // (the DASH button waits until the dash power is won; the title screen has nothing for MENU to pause)
-      if (b.onTitle) b.el.textContent = title ? b.onTitle : b.label;
+      if (b.inMenu) b.el.textContent = base === 'play' ? b.label : b.inMenu;
     }
   },
 
@@ -119,7 +119,7 @@ export const Touch = {
       e.addEventListener('pointerdown', down); e.addEventListener('pointerup', up); e.addEventListener('pointercancel', up); e.addEventListener('lostpointercapture', up); addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true); this.rels.push(() => up(null));
       root.appendChild(e); this.btns.push({ el: e, modes }); return e;
     };
-    const big = (label, onTitle, acts, pos) => { button(label, acts, pos, 1.35, ALL); Object.assign(this.btns[this.btns.length - 1], { label, onTitle }); };          // (on the title screen they say what they do there)
+    const big = (label, inMenu, acts, pos) => { button(label, acts, pos, 1.35, ALL); Object.assign(this.btns[this.btns.length - 1], { label, inMenu }); };          // (in the menus they say what they do there)
     big('JUMP', 'OK', ['jump', 'confirm'], { right: 0.3, bottom: 1.5 });
     big('HIT', 'BACK', ['attack', 'back'], { right: 1.95, bottom: 0.4 });
     button('DASH', ['dash'], { right: 3.65, bottom: 1.55 }, 1.05, ['play']); this.btns[this.btns.length - 1].needs = 'dash';

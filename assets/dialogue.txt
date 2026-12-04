@@ -12,7 +12,7 @@
 ;    [boss <NAME> before]     what is said before a boss fight (once), one line per speaker  WHO: words.   [boss <NAME> after] is said as it dies.   NAME is the name over the boss's health bar.
 ;    [npc <room>]             a person indoors, by the id of their room:   TITLE: ...   TEXT: what they say the first time   AGAIN: what they say after
 ;    [villager <kind> street|home|again|shop|title]   the townsfolk (woman, bearded, hatman, oldman): every line is one alternative, picked at random
-;    [keeper greet|thanks|poor]                        the Keeper (the merchant in the dark): every line is one alternative
+;    [keeper greet|thanks|poor|full]                   the Keeper (the merchant in the dark): every line is one alternative
 ;    [door locked]            {KEY} is replaced by the name of the key        [door sigils]  {LIT} {TOTAL} {HINTS}        [lockhint <boss flag>]  where a boss that still lives is to be found
 ;    [opening] [ending] [intro] [bell] [lantern] [chase] [shadowlord revive]   the story scenes (see each)
 ;    [guide <which>]                                   where she says to go next, when a sigil has been lit (see WHERE NEXT)
@@ -496,6 +496,10 @@ Something in the dark sells what the dead no longer need.
 [sign shk]
 Something in the dark sells what the dead no longer need.
 
+; (the sign before the Keeper's door half way down the Lower Road)
+[sign shr]
+Something in the dark sells what the dead no longer need.
+
 ; (the sign by the way out of the Cooper's cellar)
 [sign cellarexit]
 Exit
@@ -646,6 +650,12 @@ We both go away satisfied.
 Your pockets are as empty as this castle.
 Come back with more. I am patient.
 I take gold. Only gold. Not promises.
+
+; (said when you try to buy more of a thing than you can hold)
+[keeper full]
+You can't carry any more of that item.
+You have all of that you can carry.
+No more of that. Keep your gold for now.
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ;  THINGS SHE POINTS OUT  (she appears and says these the first time; one box a line, the same rule as [bell])

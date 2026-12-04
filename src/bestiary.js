@@ -107,7 +107,7 @@ export class BestiaryScreen {
     if (e) {
       try {
         ctx.save(); ctx.beginPath(); ctx.rect(X + 1, 33, W - X - 14, 64); ctx.clip();
-        const sc = boss ? 0.5 : clamp(Math.floor(46 / Math.max(e.h || 30, 16) * 2) / 2, 1, 3), fx = X + (W - X - 12) / 2, fy = boss ? 92 : 90;
+        const sc = boss ? 0.5 : clamp(Math.floor(46 / Math.max(e.h || 30, 16) * 2) / 2, 1, 3), fx = X + (W - X - 12) / 2, fy = boss ? 92 : 90 + (e.nudge || 0);          // (nudge: a tall picture is set a little lower in the frame)
         ctx.translate(fx, fy); ctx.scale(sc, sc); e.t = (e.t || 0) + 1; if (e.update && false) e.update(); e.draw(ctx, 0, 0); ctx.restore();
       } catch (err) { ctx.restore(); this.models[k] = null; }
     } else if (seen) drawSheet(ctx, 'icons', ICON.indexOf('skull'), X + (W - X - 12) / 2, 64, { ay: 0.5, scale: 3 });

@@ -7,7 +7,7 @@ import { Input } from './input.js';
 import { Audio_ as A } from './audio.js';
 import { W, H, clamp, rand, sentenceCase } from './util.js';
 import { ITEMS, ITEM_ORDER, addItem } from './itemdata.js';
-import { ENCH } from './enchant.js';
+import { ENCH, TUNE, enchTime } from './enchant.js';
 import { drawSheet } from './assets.js';
 import { panel } from './ui.js';
 import { markPage } from './letters.js';
@@ -18,6 +18,7 @@ const THANKS = ['A FAIR TRADE.', 'YES. THAT WILL SERVE YOU... FOR A WHILE.', 'TH
 import * as D from './dialogue.js';
 const kl = (k, d) => D.lines('keeper ' + k) || d, pickOf = a => a[Math.floor(Math.random() * a.length)];          // (the Keeper's words are read from assets/dialogue.txt; the lists here are only what he says if a section is missing)
 const POOR = ['YOUR POCKETS ARE AS EMPTY AS THIS CASTLE.', 'COME BACK WITH MORE. I AM PATIENT.', 'I TAKE GOLD. ONLY GOLD. NOT PROMISES.'];
+const FULL = ["YOU CAN'T CARRY ANY MORE OF THAT ITEM.", 'YOU HAVE ALL OF THAT YOU CAN CARRY.', 'NO MORE OF THAT. KEEP YOUR GOLD FOR NOW.'];
 const PRICE_CUT = 0.8;          // every Keeper's prices are this fraction of the list below (a fifth off), taken after the zone's mark-up and rounded to the nearest 5 gold
 
 // THE KEEPER'S POSES (the cloaked vendor of CraftPix's "Free City Trader" set: see CREDITS.md).  He idles; now and then he waves, or folds his arms; when he speaks he opens his cloak on what he sells
@@ -37,7 +38,7 @@ class Pose {
 }
 
 export class Shopkeeper {
-  constructor(x, y, o) { this.x = x; this.y = y; this.id = o.id; this.tier = o.tier || 0; this.t = 0; this.dead = false; this.dir = -1; this.pose = new Pose(); this.greeted = false; }
+  constructor(x, y, o) { this.x = x; this.y = y; this.id = o.id; this.tier = o.tier || 0; this.wares = o.wares || []; this.t = 0; this.dead = false; this.dir = -1; this.pose = new Pose(); this.greeted = false; }          // (wares: what this stall has that the others have not)
   get box() { return { x: this.x - 26, y: this.y - 50, w: 52, h: 50 }; }
   update(g) {
     this.t++; this.dir = g.player.x >= this.x ? 1 : -1; this.pose.update();
@@ -63,14 +64,17 @@ export class ShopScreen {
   flag(key) { return 'shop_' + this.keeper.id + '_' + key; }
   build() {
     const g = this.g, S = g.save, p = g.player, k = 1 + 0.12 * (this.keeper.tier || 0), pr = n => Math.round(n * k * PRICE_CUT / 5) * 5, out = [];
-    const ench = (type, price, blurb) => ({ name: ENCH[type].title, tag: 'BLADE', price: pr(price), desc: blurb, can: () => '', buy: () => p.setEnchant(type) });
-    out.push(ench('fire', 150, 'YOUR SWORD BURNS: MORE DAMAGE, AND A SMALL FIREBALL WITH EVERY SLASH. LASTS ONE MINUTE; BUY AGAIN TO ADD ANOTHER, UP TO TWO.'));
-    out.push(ench('ice', 170, 'HITS CAN FREEZE FOES SOLID, AND FROZEN THINGS TAKE MORE DAMAGE. LASTS ONE MINUTE; BUY AGAIN TO ADD ANOTHER, UP TO TWO.'));
-    out.push(ench('sun', 260, 'GREATLY INCREASED DAMAGE, AND HOLY LIGHT. LASTS ONE MINUTE; BUY AGAIN TO ADD ANOTHER, UP TO TWO.'));
+    const once = (key, name, price, desc, fn) => out.push({ name, tag: 'ONCE', price: pr(price), desc, can: () => (S.flags[this.flag(key)] ? 'SOLD' : ''), buy: () => { S.flags[this.flag(key)] = true; fn(); g.fx.flash([0.8, 0.6, 1], 0.25); g.fx.ring(p.x, p.y - 16, 40, [0.8, 0.6, 1], 24); } });
+    if (this.keeper.wares.includes('seal')) once('seal', 'TEMPORAL SEAL', 1250, 'THE POWERS THAT TAKE HOLD OF YOUR SWORD LAST ' + TUNE.sealTime / 60 + ' SECONDS LONGER, FOR GOOD. THIS STALL OFFERS IT ONLY ONCE.', () => { S.flags.seals = (S.flags.seals || 0) + 1; if (p.ench) p.ench.t += TUNE.sealTime; });          // (at the head of the list, at the one stall that has it)
+    const lasts = ' LASTS ' + Math.round(enchTime(S.flags.seals) / 60) + ' SECONDS; BUY AGAIN TO ADD ' + TUNE.addTime / 60 + ' MORE.';
+    const topped = type => { const E = p.ench; return !!E && E.type === type && E.t > enchTime(S.flags.seals) + TUNE.addTime - 120; };          // (the blade holds all it can of this: another would buy nothing)
+    const ench = (type, price, blurb) => ({ name: ENCH[type].title, tag: 'BLADE', price: pr(price), desc: blurb + lasts, can: () => (topped(type) ? 'FULL' : ''), buy: () => p.setEnchant(type) });
+    out.push(ench('fire', 150, 'YOUR SWORD BURNS: MORE DAMAGE, AND A SMALL FIREBALL WITH EVERY SLASH.'));
+    out.push(ench('ice', 170, 'HITS CAN FREEZE FOES SOLID, AND FROZEN THINGS TAKE MORE DAMAGE.'));
+    out.push(ench('sun', 260, 'GREATLY INCREASED DAMAGE, AND HOLY LIGHT.'));
     out.push({ name: 'ELIXIR VITAE', tag: 'HEAL', price: pr(90), desc: 'MAKES YOU WHOLE: ALL YOUR LIFE RETURNS.', can: () => (S.hp >= S.maxHp ? 'HP FULL' : ''), buy: () => { S.hp = S.maxHp; g.fx.ring(p.x, p.y - 16, 24, [0.5, 1, 0.6], 18); } });
     out.push({ name: 'QUINTESSENCE', tag: 'MANA', price: pr(70), desc: 'ALL YOUR MANA RETURNS AT ONCE.', can: () => (S.mp >= S.maxMp ? 'MP FULL' : ''), buy: () => { S.mp = S.maxMp; g.fx.ring(p.x, p.y - 16, 24, [0.4, 0.7, 1], 18); } });
     for (const id of ITEM_ORDER) { const it = ITEMS[id]; out.push({ name: it.name + (it.pack > 1 ? ' x' + it.pack : ''), tag: 'HAVE ' + ((S.items && S.items[id]) || 0) + '/' + it.max, price: pr(it.price), desc: it.desc, can: () => (((S.items && S.items[id]) || 0) >= it.max ? 'FULL' : ''), buy: () => addItem(S, id, it.pack) }); }
-    const once = (key, name, price, desc, fn) => out.push({ name, tag: 'ONCE', price: pr(price), desc, can: () => (S.flags[this.flag(key)] ? 'SOLD' : ''), buy: () => { S.flags[this.flag(key)] = true; fn(); g.fx.flash([0.8, 0.6, 1], 0.25); g.fx.ring(p.x, p.y - 16, 40, [0.8, 0.6, 1], 24); } });
     once('hp', 'VITA: +20 MAX LIFE', 1400, 'YOUR LIFE GROWS BY TWENTY, AND IS MADE WHOLE. THIS STALL OFFERS IT ONLY ONCE.', () => { S.maxHp += 20; S.hp = S.maxHp; });
     once('mp', 'VIS: +10 MAX MANA', 1100, 'YOUR MANA GROWS BY TEN, AND IS MADE WHOLE. THIS STALL OFFERS IT ONLY ONCE.', () => { S.maxMp += 10; S.mp = S.maxMp; });
     once('atk', 'WHETSTONE: +2 SWORD POWER', 1600, 'YOUR SWORD HITS A LITTLE HARDER, FOR GOOD. THIS STALL OFFERS IT ONLY ONCE.', () => { S.atk += 2; });
@@ -80,9 +84,9 @@ export class ShopScreen {
   close() { this.g.state = 'play'; A.sfx('back'); }
   buy() {
     const g = this.g, S = g.save, e = this.stock[this.sel], why = e.can();
-    if (why) { A.sfx('back'); this.speak(why === 'SOLD' ? 'THAT, I HAVE ALREADY SOLD YOU.' : 'YOU HAVE ALL YOU CAN CARRY OF THAT.'); return; }
+    if (why) { A.sfx('back'); this.speak(why === 'SOLD' ? 'THAT, I HAVE ALREADY SOLD YOU.' : why === 'FULL' ? pickOf(kl('full', FULL)) : 'YOU HAVE ALL YOU CAN CARRY OF THAT.'); return; }
     if (S.gold < e.price) { A.sfx('back'); this.speak(pickOf(kl('poor', POOR))); return; }
-    S.gold -= e.price; e.buy(); A.sfx('coin'); A.sfx('item'); this.speak(pickOf(kl('thanks', THANKS))); this.pose.play(SEQ_THANKS); this.stock = this.build();
+    S.gold -= e.price; e.buy(); A.sfx('coin', { power: 1.3 }); this.speak(pickOf(kl('thanks', THANKS))); this.pose.play(SEQ_THANKS); this.stock = this.build();          // (the coins alone: the finding-a-treasure jingle that used to play with them drowned them)
     this.sel = Math.min(this.sel, this.stock.length - 1);          // (a ware that is gone once bought - the folded page - leaves the list a row shorter: the cursor must not be left below its end, or the next frame draws a ware that is not there and the screen freezes)
   }
   speak(s) { this.say = s; this.shown = 0; this.type = {}; this.spoken = {}; }
@@ -101,10 +105,10 @@ export class ShopScreen {
   draw(ctx) {
     const S = this.g.save, rows = 8, n = this.stock.length;
     ctx.fillStyle = 'rgba(6,2,12,0.9)'; ctx.fillRect(0, 0, W, H);
-    // the Keeper, large, at the left, with what it says beneath
-    const kx = 54, ky = 142; const gl = ctx.createRadialGradient(kx, ky - 40, 4, kx, ky - 40, 70); gl.addColorStop(0, 'rgba(150,80,220,0.35)'); gl.addColorStop(1, 'rgba(60,20,110,0)'); ctx.fillStyle = gl; ctx.fillRect(0, 40, 112, 130);
+    // the Keeper, large, at the left, with what it says beneath - or, on a touch screen, where the pad lies over the lower left, above its head (and it stands lower)
+    const over = Input.touchOn, kx = 54, ky = over ? 180 : 142; const gl = ctx.createRadialGradient(kx, ky - 40, 4, kx, ky - 40, 70); gl.addColorStop(0, 'rgba(150,80,220,0.35)'); gl.addColorStop(1, 'rgba(60,20,110,0)'); ctx.fillStyle = gl; ctx.fillRect(0, ky - 102, 112, 130);
     const [ksheet, kfr] = this.pose.cell; drawSheet(ctx, ksheet, kfr, kx, ky, { ay: 1, scale: 2, dir: 1 });
-    const sf = hasFace('hand') ? 'hand' : 'mixed', whole = sentenceCase(this.say), words = (sf === 'hand' ? handText(whole) : whole).slice(0, Math.floor(this.shown)); wrapText(words, 100, 1, sf).forEach((ln, i) => drawText(ctx, ln, 8, 148 + i * 10, { color: VIOLET, font: sf }));
+    const sf = hasFace('hand') ? 'hand' : 'mixed', whole = sentenceCase(this.say), words = (sf === 'hand' ? handText(whole) : whole).slice(0, Math.floor(this.shown)); wrapText(words, 100, 1, sf).forEach((ln, i) => drawText(ctx, ln, 8, (over ? 29 : 148) + i * 10, { color: VIOLET, font: sf }));
     drawText(ctx, 'THE KEEPER', 8, 12, { color: VIOLET, scale: 1.3, outline: '#000' });
     // the wares
     panel(ctx, 112, 8, W - 118, H - 16, 0.92); drawText(ctx, 'WARES', 122, 14, { color: GOLD, scale: 1.2 }); drawText(ctx, 'GOLD ' + S.gold, W - 12, 14, { align: 'right', color: GOLD, scale: 1.2 });
@@ -119,6 +123,6 @@ export class ShopScreen {
     if (this.top > 0) drawText(ctx, '^', W / 2 + 40, 26, { align: 'center', color: DIM }); if (this.top + rows < n) drawText(ctx, 'v', W / 2 + 40, 32 + rows * 13, { align: 'center', color: DIM });
     const e = this.stock[this.sel]; ctx.fillStyle = 'rgba(30,18,44,0.9)'; ctx.fillRect(118, 140, W - 130, 52); ctx.strokeStyle = '#4a3a64'; ctx.strokeRect(118.5, 140.5, W - 131, 51);
     drawText(ctx, e.name + '   ' + e.tag, 124, 144, { color: GOLD }); wrapText(e.desc, W - 144, 1, 'mixed').slice(0, 4).forEach((ln, i) => drawText(ctx, ln, 124, 156 + i * 9, { color: PALE, font: 'mixed' }));
-    drawText(ctx, Input.touchOn ? 'TAP A WARE TO SELECT, TAP AGAIN TO BUY   TAP OUTSIDE TO LEAVE' : 'UP / DOWN CHOOSE     ENTER BUY     ESC LEAVE', W / 2 + 56, H - 14, { align: 'center', color: DIM });
+    drawText(ctx, Input.touchOn ? 'TAP TWICE OR OK TO BUY     BACK LEAVES' : 'UP / DOWN CHOOSE     ENTER BUY     ESC LEAVE', W / 2 + 56, H - 18, { align: 'center', color: DIM });
   }
 }
