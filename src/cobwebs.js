@@ -12,6 +12,8 @@ const THICK = {
 };
 const HUNG = new Set(['banner', 'hang', 'chandelier', 'cog', 'animgear', 'pendulum', 'waterfall']);
 const PLAIN = new Set(['bl', 'dc', 'mr']);          // the Ballroom is dressed as its dancers left it; the Disco is the Disco; the Mirror Room would have to show them twice
+const OUTSIDE = new Set([1, 6, 7]);          // zones that are not the castle (the graveyard, Prague, the mire): their sheds, houses and vaults borrow its look, but get neither
+const UNCHAINED = new Set([2]);          // zones with webs but never a chain: the whole of the Great Hall, down to the Ossuary
 const SILK = [196, 190, 210];
 
 // ------------------------------------------------------------------------------------------ the webs
@@ -97,7 +99,7 @@ export class Cobwebs {
 
   load(def, room) {
     this.webs = []; this.chains = [];
-    const thick = THICK[room.theme]; if (!thick || PLAIN.has(def.id)) return;
+    const thick = THICK[room.theme]; if (!thick || PLAIN.has(def.id) || OUTSIDE.has(def.zone)) return;
     const w = def.w, h = def.h, at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? TILE.SOLID : def.tiles[y * w + x]), stone = (x, y) => at(x, y) === TILE.SOLID, air = (x, y) => at(x, y) === TILE.EMPTY;
     let seed = 2166136261; for (const ch of def.id) seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619);
     const dice = (x, y, salt) => mulberry32((seed ^ Math.imul(x + 1, 73856093) ^ Math.imul(y + 7, 19349663) ^ salt) >>> 0);
@@ -124,7 +126,7 @@ export class Cobwebs {
             continue;
           }
         }
-        if (clear < 5) continue;
+        if (clear < 5 || UNCHAINED.has(def.zone)) continue;
         const rand = dice(tx, ty, 29); rand(); if (rand() > thick.chain || this.chains.some(o => Math.abs(o.tx - tx) < 8 && Math.abs(o.ty - ty) < 6)) continue;
         const x = tx * T + 4 + Math.floor(rand() * 8), y = ty * T, len = Math.round(26 + rand() * Math.min(58, clear * T - 56));
         if (clash(x, y, y + len, 24)) continue;
