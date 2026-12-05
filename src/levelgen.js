@@ -1598,7 +1598,7 @@ function genInterior(id, spec, r) {
     if (pz.look === 'lens') b.e('pzdress', 13, 12, { kind: 'beam', pz, src: 6, g1: PZ.at[0], g2: PZ.at[1], node: 18 }).d('crystals', 2, 12, { n: 3 }).d('crystals', 23, 12, { n: 4 });
     PZ.at.forEach((x, i) => b.e('pzcandle', x, 12, { i, pz })); PZ.levers.forEach((x, i) => b.e('pzlever', x, 12, { i, pz }));
     b.e('chest', PZ.chest, 12, { contents: spec.puzzle.chest.kind, id: spec.puzzle.chest.id, lock: 'pzs_' + id });
-    if (pz.look === 'vent') b.e('pzdress', 19, 12, { kind: 'stele', pz, chest: PZ.chest });          // (after the chest: the sludge is drawn over it)
+    if (pz.look === 'vent') b.e('pzdress', 19, 12, { kind: 'carving', pz, chest: PZ.chest, at: PZ.at });          // (the wall carving behind the vents; after the chest, for the sludge is drawn over it)
   }
   const used = [];
   const spot = () => { for (let k = 0; k < 40; k++) { const x = r.i(7, W - 4); if (used.every(u => Math.abs(u - x) >= 3)) { used.push(x); return x; } } return null; };

@@ -386,7 +386,7 @@ export class Game {
       else if (s.type === 'barrel') this.props.push(new Barrel(x, y, o));
       else if (s.type === 'pzlever') this.props.push(new PuzzleLever(x, y, o, S.flags));
       else if (s.type === 'pzcandle') this.props.push(puzzlePiece(x, y, o));
-      else if (s.type === 'pzdress') this.props.push(puzzleDress(x, y, o));          // (the beam of the lens room, the carved stone of the vent room)
+      else if (s.type === 'pzdress') this.props.push(puzzleDress(x, y, o));          // (the beam of the lens room, the wall carving of the vent room)
       else if (s.type === 'secretcase') { if (!S.flags[o.id]) this.props.push(new SecretCase(x, y, o)); }          // (gone for good once broken: the door behind it is there instead)
       else if (s.type === 'waystone') this.props.push(new Waystone(x, y, { id: 'tp_' + id }));
       else if (s.type === 'itemspawn') { if (!S.flags[o.id]) { const pk = new Pickup('it_' + o.item, x, y - 6, 0, 0); pk.qty = o.qty || pk.qty; pk.flagId = o.id; pk.life = 1e9; this.pickups.push(pk); } }
@@ -974,6 +974,7 @@ export class Game {
     const cx = Math.round(this.camera.x + sx), cy = Math.round(this.camera.y + sy);
     { const n = this.state === 'play' ? this.nearInteractable() : null; r.nearDoor = n && n.kind === 'door' ? n.d : null; r.playerX = p.x; }          // (room.nearDoor / room.playerX: scenery can react to the player)
     drawBackground(ctx, r, cx, cy, t);
+    for (const o of this.props) if (o.drawBack) o.drawBack(ctx, cx, cy);                            // (what belongs to the back wall of a room: the Wisp Causeway's carving)
     for (const d of r.decos) if (isBack(d) && d.t !== 'waterfall') drawDeco(ctx, d, cx, cy, t, r);
     this.cloth.draw(ctx, cx, cy, t, r);                                                             // Prague's banners and flags: on the house fronts, behind the ground and the hero
     this.webs.draw(ctx, cx, cy, t);                                                                  // cobwebs and chains under the ceilings: behind the ground and the hero

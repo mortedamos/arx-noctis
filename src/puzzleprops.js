@@ -1,9 +1,10 @@
-// WHAT THE PUZZLE ROOMS ARE MADE OF (the rules are in puzzle.js): the levers, and the things they light - candelabra, altar candles, bog vents, frost lenses - with the beam that crosses the lenses and the carved stone
-// beside the vents.  A lever can be pulled as often as you like: each pull throws it from off to on or back ('pzl_<room>', a bit for each lever that is on) and works its rule on the pattern (kept in 'pzc_<room>').  When the pattern wanted is made the chest unlocks (flag 'pzs_<room>') and the levers are done with.
+// WHAT THE PUZZLE ROOMS ARE MADE OF (the rules are in puzzle.js): the levers, and the things they light - candelabra, altar candles, bog vents, frost lenses - with the beam that crosses the lenses and the ancient carving
+// behind the vents.  A lever can be pulled as often as you like: each pull throws it from off to on or back ('pzl_<room>', a bit for each lever that is on) and works its rule on the pattern (kept in 'pzc_<room>').  When the pattern wanted is made the chest unlocks (flag 'pzs_<room>') and the levers are done with.
 import { Lever, Chest } from './props.js';
 import { drawDeco, candelabraWicks } from './decor.js';
 import { pull, candlesNow } from './puzzle.js';
 import { latticeArt } from './latticeart.js';
+import { carvingArt, CARVE_W, CARVE_H, CARVE_EYE } from './carvingart.js';
 import { Audio_ as A } from './audio.js';
 import { rand } from './util.js';
 
@@ -85,7 +86,8 @@ class PuzzleVent extends Piece {
     const x = Math.round(this.x - cx), y = Math.round(this.y - cy);
     ctx.fillStyle = '#1c2318'; ctx.beginPath(); ctx.moveTo(x - 15, y + 34); ctx.lineTo(x - 8, y + 3); ctx.lineTo(x + 8, y + 3); ctx.lineTo(x + 15, y + 34); ctx.closePath(); ctx.fill();          // the mud cone
     ctx.fillStyle = '#2f3a24'; ctx.beginPath(); ctx.moveTo(x - 11, y + 30); ctx.lineTo(x - 7, y + 4); ctx.lineTo(x - 2, y + 4); ctx.lineTo(x - 5, y + 30); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#4a5638'; ctx.fillRect(x - 9, y + 1, 18, 3); ctx.fillStyle = '#6b7a4e'; ctx.fillRect(x - 9, y + 1, 18, 1);          // its lip
+    for (let j = 3; j < 34; j++) { const w = Math.round((j - 3) * 7 / 31); ctx.fillStyle = '#8c9660'; ctx.fillRect(x - 9 - w, y + j, 1, 1); ctx.fillStyle = '#080c07'; ctx.fillRect(x - 10 - w, y + j, 1, 1); ctx.fillRect(x + 8 + w, y + j, 1, 1); }          // (a lit edge and a dark one, to part it from the wall behind)
+    ctx.fillStyle = '#5c6a42'; ctx.fillRect(x - 10, y + 1, 20, 3); ctx.fillStyle = '#a4b276'; ctx.fillRect(x - 10, y + 1, 20, 1);          // its lip
     ctx.fillStyle = this.lit ? '#7fffd0' : '#0a100c'; ctx.fillRect(x - 6, y, 12, 2);
     if (this.lit) return;
     for (let k = 0; k < 3; k++) {          // slow, murky bubbles
@@ -191,26 +193,31 @@ class PuzzleBeam {
   }
 }
 
-// THE CARVED STONE beside the vent room's chest: a totem's face over four marks, one for each vent from the left - a flame where it must burn, a closed ring where it must not.  Each mark gleams while its vent burns (teal if it should, red if not).
-// And while the SECOND vent burns, sludge wells up over the chest's lock.
-class PuzzleStele {
-  constructor(x, y, o) { this.x = x; this.y = y; this.pz = o.pz; this.chest = o.chest * 16 + 8; this.s = o.pz.start; this.t = 0; this.dead = false; }
-  get box() { return { x: this.x - 20, y: this.y - 52, w: 40, h: 52 }; }
-  update(g) { this.t++; this.s = candlesNow(g.save.flags, this.pz); this.solved = !!g.save.flags['pzs_' + this.pz.id]; g.fx.light(this.x, this.y - 26, 46, 0.4, [0.5, 0.9, 0.75]); if (this.s & 2 && this.t % 9 === 0) g.fx.emit({ x: this.chest + rand(-9, 9), y: this.y - 16, vx: 0, vy: rand(0.15, 0.4), life: 30, s0: 4, s1: 2, c0: [0.45, 0.65, 0.2], c1: [0.25, 0.35, 0.1], a0: 0.9, a1: 0, kind: 6 }); }
+// THE ANCIENT WALL CARVING of the vent room (carvingart.js): a broken wall in the mire behind the levers, with a niche over each vent - the vent carved in flame where it must burn, asleep and bubbling where it must not.
+// A carved figure wakes while its vent burns (teal if it should, red if not).  It is part of the back wall (drawBack: behind the mire, the vents and the hero).
+// And while the SECOND vent burns, sludge wells up over the chest's lock (draw: after the chest).
+class PuzzleCarving {
+  constructor(x, y, o) { this.at = (o.at || [7, 10, 13, 16]).map(t => t * 16 + 8); this.mid = (this.at[0] + this.at[this.at.length - 1]) / 2; this.x = x; this.y = y; this.pz = o.pz; this.chest = o.chest * 16 + 8; this.s = o.pz.start; this.t = 0; this.dead = false; }
+  get box() { return { x: this.mid - CARVE_W / 2, y: this.y - CARVE_H, w: CARVE_W, h: CARVE_H }; }
+  update(g) {
+    this.t++; this.s = candlesNow(g.save.flags, this.pz); this.solved = !!g.save.flags['pzs_' + this.pz.id];
+    for (const dx of [-62, 62]) g.fx.light(this.mid + dx, this.y - CARVE_EYE, 84, 0.46, [0.55, 0.9, 0.72]);          // (light enough to read it by, before any vent is lit)
+    this.at.forEach((x, i) => { if ((this.s >> i) & 1) g.fx.glow(x, this.y - CARVE_EYE, 24, (this.pz.goal >> i) & 1 ? [0.35, 1, 0.75] : [1, 0.4, 0.18], 0.2 + 0.05 * Math.sin(this.t * 0.09 + i * 2)); });
+    if (this.s & 2 && this.t % 9 === 0) g.fx.emit({ x: this.chest + rand(-9, 9), y: this.y - 16, vx: 0, vy: rand(0.15, 0.4), life: 30, s0: 4, s1: 2, c0: [0.45, 0.65, 0.2], c1: [0.25, 0.35, 0.1], a0: 0.9, a1: 0, kind: 6 });
+  }
+  drawBack(ctx, cx, cy) {
+    const A = carvingArt(this.pz.goal), x = Math.round(this.mid - CARVE_W / 2 - cx), y = Math.round(this.y - CARVE_H - cy);
+    ctx.drawImage(A.wall, x, y);
+    ctx.save();
+    for (let i = 0; i < 4; i++) { if (!((this.s >> i) & 1)) continue; ctx.globalAlpha = 0.82 + 0.18 * Math.sin(this.t * 0.09 + i * 2); ctx.drawImage(((this.pz.goal >> i) & 1 ? A.teal : A.red)[i], x + A.gx[i], y + A.gy); }
+    ctx.restore();
+  }
   draw(ctx, cx, cy) {
-    const x = Math.round(this.x - cx), y = Math.round(this.y - cy);
-    ctx.fillStyle = '#2e3630'; ctx.fillRect(x - 20, y - 28, 40, 28); ctx.fillRect(x - 11, y - 50, 22, 22); ctx.fillStyle = '#4b574c'; ctx.fillRect(x - 20, y - 28, 40, 2); ctx.fillRect(x - 11, y - 50, 22, 2); ctx.fillStyle = '#39433b'; ctx.fillRect(x - 18, y - 24, 36, 20);
-    ctx.fillStyle = '#121814'; ctx.fillRect(x - 7, y - 44, 4, 3); ctx.fillRect(x + 3, y - 44, 4, 3); ctx.fillRect(x - 1, y - 41, 2, 6); ctx.fillRect(x - 6, y - 33, 12, 2);          // the totem's face
-    for (let i = 0; i < 4; i++) {
-      const mx = x - 13 + i * 9, my = y - 14, burns = (this.s >> i) & 1, wanted = (this.pz.goal >> i) & 1;
-      ctx.fillStyle = ctx.strokeStyle = burns ? (wanted ? '#8fffd8' : '#ff7a4a') : '#10160f'; ctx.lineWidth = 1;          // (teal: it burns as it should; red: it should not be burning)
-      if (wanted) { ctx.beginPath(); ctx.moveTo(mx, my - 8); ctx.quadraticCurveTo(mx + 5, my - 1, mx + 3, my + 3); ctx.quadraticCurveTo(mx, my + 6, mx - 3, my + 3); ctx.quadraticCurveTo(mx - 5, my - 1, mx, my - 8); ctx.fill(); }
-      else { ctx.beginPath(); ctx.arc(mx, my, 3.5, 0, Math.PI * 2); ctx.moveTo(mx - 3.5, my); ctx.lineTo(mx + 3.5, my); ctx.stroke(); }
-    }
+    const y = Math.round(this.y - cy);
     if (this.s & 2 && !this.solved) {          // sludge over the lock
       const c = Math.round(this.chest - cx); ctx.fillStyle = '#4d6b22'; ctx.fillRect(c - 12, y - 17, 24, 6); for (const [dx, len] of [[-10, 9], [-3, 13], [5, 7], [9, 11]]) ctx.fillRect(c + dx, y - 12, 3, len); ctx.fillStyle = '#7d9c38'; ctx.fillRect(c - 12, y - 17, 24, 2); ctx.fillRect(c - 15, y - 2, 30, 2);
     }
   }
 }
 
-export const puzzleDress = (x, y, o) => o.kind === 'beam' ? new PuzzleBeam(x, y, o) : new PuzzleStele(x, y, o);
+export const puzzleDress = (x, y, o) => o.kind === 'beam' ? new PuzzleBeam(x, y, o) : new PuzzleCarving(x, y, o);
