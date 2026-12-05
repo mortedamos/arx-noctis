@@ -133,7 +133,7 @@ const SPEC = {
   // THE GLACIAL LATTICE: a beam of light through three lenses (a bit set = CLEAR); 1 and 3 clear and 2 frosted split it onto both side crystals.  Lever 1 toggles lens 1 and frosts 2; lever 2 toggles 2 and 3; lever 3
   // clears 1 and toggles 3.  No start needs more than two pulls, so it starts where two are needed (hardest)
   lz: { kind: 'interior', zone: 11, name: 'The Glacial Lattice', parent: 'fb', look: 'puzzle', w: [24, 24], theme: 'ice', ambient: 0.34, tint: [0.0, 0.03, 0.08], empty: true, puzzle: { look: 'lens', foes: ['wraith', 'frostwyrm', 'skeleton'], count: 3, hardest: true, goal: [0, 2], rules: [{ flip: [0], off: [1] }, { flip: [1, 2] }, { on: [0], flip: [2] }], chest: { kind: 'seal', id: 'lz_chest' } } },
-  lr: { kind: 'cavern', zone: 7, name: 'The Lower Road', sideDoor: { to: 'wv' }, stallDoor: { to: 'shr' }, w: [44, 48], T: 7, deep: 72, water: { pools: 4 }, barrels: [1, 2], abilities: ['djump'], theme: 'swamp', opts: { ...LOOK[7], ambient: 0.34, weather: null, fog: 0.4 }, foes: [['swampthing', 3], ['zombie', 3], ['swampspider', 2], ['ghost', 2], ['bat', 2]] },
+  lr: { kind: 'cavern', zone: 7, name: 'The Lower Road', mapTall: 1, sideDoor: { to: 'wv' }, stallDoor: { to: 'shr' }, w: [44, 48], T: 7, deep: 72, water: { pools: 4 }, barrels: [1, 2], abilities: ['djump'], theme: 'swamp', opts: { ...LOOK[7], ambient: 0.34, weather: null, fog: 0.4 }, foes: [['swampthing', 3], ['zombie', 3], ['swampspider', 2], ['ghost', 2], ['bat', 2]] },
   tw: { kind: 'teleport', zone: 7, name: 'Waystone Boardwalk', outdoor: true, abilities: ['djump'], opts: LOOK[7] },
   w1: { kind: 'corridor', zone: 7, name: 'Mire Edge', w: [88, 102], outdoor: true, abilities: ['djump'], pools: [0, 3], opts: { ...LOOK[7], fog: 0.75 },
     mods: [{ t: 'skull', id: 'skull2' }, { t: 'djLedge', kind: 'hpup', id: 'w1_hp' }, { t: 'cell', gate: 'crack', chest: true, kind: 'key', id: 'key_mire' }, { t: 'tablet', id: 'tab12', near: 'start', text: 'THE MIRE TAKES WHAT THE GRAVE REFUSES. DO NOT STAND STILL.' }],
@@ -363,7 +363,7 @@ const CHAINS = [
 ];
 // SPURS: a room off the side of another, by an open edge on its own at a height of its own (the left of the Belfry's top landing: def.spurExit), not part of any chain
 const SPURS = [{ of: 'h3', id: 'tbf' }, { of: 'h5', id: 'ob' }, { of: 'wf', id: 'tm', need: true }, { of: 'ls', id: 'hp' }];          // (and off the Ossuary, half way down; and off the foot of the Weeping Falls.  need: the map must find room for it there)
-const BESIDE = [{ of: 'k2', id: 'kp' }, { of: 'fb', id: 'lz' }, { of: 'lr', id: 'shr', need: true }];          // (side rooms drawn to the RIGHT of their parent on the map, level with their door)
+const BESIDE = [{ of: 'k2', id: 'kp' }, { of: 'fb', id: 'lz' }, { of: 'lr', id: 'shr', need: true }, { of: 'lr', id: 'wv', need: true, either: true }];          // (side rooms drawn to the RIGHT of their parent on the map, level with their door; either: on whichever side of the parent their door is)
 const UNDER = [{ of: 'wc', id: 'h5' }, { of: 'h5', id: 'dv', dx: 0 }];          // (a room reached by falling into it sits right under its room on the map; and the Drowned Vault under the Ossuary, running on to the right)
 const WALLED = new Set(['h2>an', 'v0>vt']);          // (neighbours on the map with no open edge between them: stone, or - the Hill and the Cart Road - the city gate, whose door joins them)
 const LINKS = CHAINS.flatMap(c => c.slice(1).map((id, i) => [c[i], 'R', id, 'L'])).filter(l => !WALLED.has(l[0] + '>' + l[2])).concat([['vq', 'R', 'v0', 'L']]);          // (the secret hollow joins the hill's left edge)
@@ -2156,13 +2156,19 @@ const MAP_ORDER = [0, 8, 2, 3, 4, 1, 6, 7, 5];          // (the order the branch
 const MAP_ABOVE = ['ot', 'og'];          // (side rooms set ABOVE their parent: the Orloj Tower is a climb, and the Boiler Loft lies atop it)
 function layoutMap(rooms) {
   const ids = ORDER.filter(id => rooms[id] && !rooms[id].hidden), size = {}, zone = {}, parent = {}, anchor = {};
-  for (const id of ids) { size[id] = mapCells(rooms[id]); zone[id] = rooms[id].zone; if (SPEC[id].parent) parent[id] = SPEC[id].parent; }
+  for (const id of ids) { if (SPEC[id].mapTall) rooms[id].mapTall = SPEC[id].mapTall; size[id] = mapCells(rooms[id]); zone[id] = rooms[id].zone; if (SPEC[id].parent) parent[id] = SPEC[id].parent; }
   CHAINS.forEach((c, ci) => { if (ci) { const p = PAIRS.find(q => q.b === c[0]); if (p) anchor[ci] = p.a; } });
   // every room is set level with the doorway before it: the cell row the map draws the way through in (MapScreen, ui.js) - an open edge, or, for rooms joined by a door, where the door stands
   const row = (r, to) => { const e = rooms[r].exits.find(q => q.room === to), d = e ? null : rooms[r].doors.find(q => q.room === to); return e || d ? Math.floor(Math.max(0, Math.min(0.999, (e ? (e.from + e.to) / 2 : d.gy - 2) / rooms[r].h)) * size[r].ch) : null; };
   const steps = {}, step = (prev, id) => { if (!rooms[prev] || !rooms[id]) return; const out = row(prev, id), into = row(id, prev); if (out !== null && into !== null) steps[id] = out - into; };
   CHAINS.forEach((c, ci) => { c.forEach((id, i) => { if (i) step(c[i - 1], id); }); if (ci && MAP_SIDES[ci] === 'beside') step(anchor[ci], c[0]); });
-  const spurs = [...UNDER.map(s => ({ ...s, below: true })), ...SPURS.map(s => ({ ...s, dy: row(s.of, s.id) - row(s.id, s.of) })), ...BESIDE.filter(s => rooms[s.id]).map(s => ({ ...s, right: true, dy: row(s.of, s.id) - row(s.id, s.of) }))];
+  const beside = [], doorIn = s => rooms[s.of].doors.find(q => q.room === s.id);
+  for (const s of BESIDE.filter(s => rooms[s.id])) {
+    const q = { ...s, right: !s.either || !doorIn(s) || doorIn(s).x > rooms[s.of].w / 2, dy: row(s.of, s.id) - row(s.id, s.of) };
+    const twin = beside.find(o => o.of === q.of && o.right === q.right && o.dy === q.dy); if (twin) q.dy += doorIn(q).gy > doorIn(twin).gy ? 1 : -1;          // (two doors on one side that fall in the same cell: the lower door's room is drawn a cell down, the upper's a cell up)
+    beside.push(q);
+  }
+  const spurs = [...UNDER.map(s => ({ ...s, below: true })), ...SPURS.map(s => ({ ...s, dy: row(s.of, s.id) - row(s.id, s.of) })), ...beside];
   // the rooms off a two-floor room stand on the map where their doors are: over it for a door on the upper floor, under it for one on the floor (or where the room's own mapSide says)
   const slots = ids.flatMap(id => { const P = parent[id]; if (!P || !SPEC[P].deck || !rooms[P]) return []; const d = rooms[P].doors.find(q => q.room === id); return d ? [{ id, of: P, side: SPEC[id].mapSide || (d.gy <= rooms[P].h / 2 + 1 ? 'above' : 'below'), at: (d.x + 0.5) / rooms[P].w }] : []; });
   for (const id of ids) { const P = parent[id]; if (!SPEC[id].underDoor || !rooms[P]) continue; const d = rooms[P].doors.find(q => q.room === id); if (d) slots.push({ id, of: P, side: 'below', at: (d.x + 0.5) / rooms[P].w }); }          // (and a small room marked underDoor, right under its door)

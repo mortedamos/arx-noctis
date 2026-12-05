@@ -208,7 +208,7 @@ class Menu {
     if (this.rows) { this.drawRows(ctx, x, y, gap); return; }
     this.items.forEach((it, i) => {
       const sel = i === this.i, label = typeof it.label === 'function' ? it.label() : it.label, yy = y + i * gap, col = it.disabled ? '#4a4258' : sel ? GOLD : PALE;
-      const sc = 1.25, w = textWidth(label, sc, { outline: true }), lx = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x, o = { color: col, outline: '#000', scale: sc };
+      const sc = 1.25, w = textWidth(label, sc, { outline: true, font: this.font }), lx = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x, o = { color: col, outline: '#000', scale: sc, font: this.font };          // (this.font: a menu lettered in a face of its own - the options)
       drawText(ctx, label, lx, yy, o);
       this.hit[i] = align === 'center' ? { x0: x - Math.max(w / 2 + 14, 56), x1: x + Math.max(w / 2 + 14, 56), y0: yy - 2, y1: yy + gap - 3 } : { x0: lx - 14, x1: lx + Math.max(w + 14, 150), y0: yy - 2, y1: yy + gap - 3 };
       if (it.bar) { const v = clamp(it.bar(), 0, 1), bx = lx + 84; for (let k = 0; k < 10; k++) { ctx.fillStyle = '#05030a'; ctx.fillRect(bx + k * 7 - 1, yy - 0.5, 7, 8); ctx.fillStyle = k < Math.round(v * 10) ? col : '#3a3048'; ctx.fillRect(bx + k * 7, yy + 0.5, 5, 6); } }
@@ -342,7 +342,7 @@ export class TitleScreen {
       const top = 38, view = H - top - 30; drawCreditLines(ctx, c, top, view); ctx.fillStyle = 'rgba(10,10,28,0.9)'; ctx.fillRect(0, top - 6, W, 6);
       drawText(ctx, Input.touchOn ? 'UP / DOWN SCROLL     TAP TO GO BACK' : 'UP / DOWN SCROLL     ESC BACK', W / 2, H - 14, { align: 'center', color: DIM });
     }
-    else if (this.mode === 'options') { panel(ctx, 60, 66, W - 120, 148); drawText(ctx, 'OPTIONS', W / 2, 73, { align: 'center', scale: 1.5, color: GOLD, outline: '#000' }); this.opts.draw(ctx, 84, 92, 14, 'left'); }
+    else if (this.mode === 'options') { panel(ctx, 60, 66, W - 120, 148); drawText(ctx, 'OPTIONS', W / 2, 73, { align: 'center', scale: 1.5, color: GOLD, outline: '#000', font: PLAIN }); this.opts.draw(ctx, 84, 92, this.opts.gap, 'left'); }
     else if (this.mode === 'seed') {
       panel(ctx, 40, 6, W - 80, 188);
       drawText(ctx, 'BEGIN A NEW GAME', 148, 23, { color: GOLD, outline: '#000', scale: 1.35 });          // the first way: just begin (the key beside these words)
@@ -367,24 +367,30 @@ export class TitleScreen {
   }
 }
 
+// THE OPTIONS AND CONTROLS SCREENS are lettered like the Lady's speech (the 'hand' face, in mixed case): the easiest of the game's faces to read.  (Without that face they fall back to capitals.  Its capital Q looks like a crossed O: write q.)
+const PLAIN = 'hand';
 function optionsMenu(onBack) {
-  return new Menu([
-    { label: 'MUSIC', bar: () => A.settings.music, adjust: d => A.setVolume('music', A.settings.music + d * 0.1) },
-    { label: 'SOUND', bar: () => A.settings.sfx, adjust: d => { A.setVolume('sfx', A.settings.sfx + d * 0.1); A.sfx('select'); } },
-    { label: 'MUTE', val: () => (A.settings.muted ? 'ON' : 'OFF'), action: () => A.toggleMute() },
-    { label: 'BOSS HINTS', val: () => (A.settings.hints ? 'ON' : 'OFF'), action: () => { A.settings.hints = !A.settings.hints; A.save(); } },
-    { label: 'WHITE CLOAK', val: () => (A.settings.cloak ? 'ON' : 'OFF'), action: () => { A.settings.cloak = !A.settings.cloak; A.save(); } },
-    { label: 'GLOW', val: () => (A.settings.glow !== false ? 'ON' : 'OFF'), action: () => { A.settings.glow = A.settings.glow === false; A.save(); } },          // (bloom, heat shimmer and chromatic flash: see post.js)
-    { label: 'TOUCH PAD', val: () => (Touch.on ? 'ON' : 'OFF'), action: () => Touch.show(!Touch.on, true) },
-    { label: 'BACK', action: onBack },
+  const onOff = v => (v ? 'On' : 'Off'), menu = new Menu([
+    { label: 'Music', bar: () => A.settings.music, adjust: d => A.setVolume('music', A.settings.music + d * 0.1) },
+    { label: 'Sound', bar: () => A.settings.sfx, adjust: d => { A.setVolume('sfx', A.settings.sfx + d * 0.1); A.sfx('select'); } },
+    { label: 'Mute', val: () => onOff(A.settings.muted), action: () => A.toggleMute() },
+    { label: 'Boss hints', val: () => onOff(A.settings.hints), action: () => { A.settings.hints = !A.settings.hints; A.save(); } },
+    { label: 'White cloak', val: () => onOff(A.settings.cloak), action: () => { A.settings.cloak = !A.settings.cloak; A.save(); } },
+    { label: 'Glow', val: () => onOff(A.settings.glow !== false), action: () => { A.settings.glow = A.settings.glow === false; A.save(); } },          // (bloom, heat shimmer and chromatic flash: see post.js)
+    { label: 'Touch pad', val: () => onOff(Touch.on), action: () => Touch.show(!Touch.on, true) },
+    ...(Touch.canBuzz ? [{ label: 'Vibration', val: () => onOff(A.settings.buzz !== false), action: () => { A.settings.buzz = A.settings.buzz === false; A.save(); Touch.buzz(); } }] : []),          // (the buzz of the touch buttons; turned on, it is felt at once)
+    { label: 'Back', action: onBack },
   ]);
+  menu.font = PLAIN; menu.gap = menu.items.length > 8 ? 13 : 14; return menu;          // (with the ninth row, on a phone that can vibrate, the rows close up a little to stay in the box)
 }
 export function controlsScreen(ctx) {
-  panel(ctx, 36, 14, W - 72, H - 28, 0.96); drawText(ctx, 'CONTROLS', W / 2, 22, { align: 'center', color: GOLD, scale: 2 });
-  const rows = Input.touchOn ? [['MOVE', 'SLIDE A THUMB ROUND THE PAD'], ['JUMP', 'JUMP  (AGAIN IN THE AIR = DOUBLE)'], ['ATTACK', 'HIT  (TAP AGAIN TO CHAIN A COMBO)'], ['DUCK', 'HOLD THE PAD DOWN  (HIT WHILE DUCKING)'], ['DROP DOWN', 'PAD DOWN + JUMP (THIN PLATFORMS)'], ['DASH', 'DASH'], ['USE SELECTED', 'ITEM  (SPELL OR ITEM)'], ['SELECT', 'ARROWS BESIDE ITEM / TOP BOX'], ['USE / DOOR', 'PAD UP'], ['MAP', 'MAP'], ['PAUSE', 'MENU'], ['FULL SCREEN', 'THE SQUARE AT THE TOP']] : [['MOVE', 'ARROWS / WASD'], ['JUMP', 'SPACE / Z / K (AGAIN = DOUBLE)'], ['ATTACK', 'X / J  (TAP AGAIN TO CHAIN A COMBO)'], ['DUCK', 'HOLD DOWN / S  (ATTACK WHILE DUCKING)'], ['DROP DOWN', 'DOWN / S + JUMP (THIN PLATFORMS)'], ['DASH', 'SHIFT / L'], ['USE SELECTED', 'C / I  (SPELL OR ITEM)'], ['SELECT', 'Q / V  (THE BOX AT THE TOP)'], ['USE / DOOR', 'UP / W / E'], ['MAP', 'M / TAB'], ['PAUSE', 'ESC / P / ENTER'], ['MUTE', 'N']];
-  const fit = Math.min(1, ...rows.map(([, t]) => (W - 44 - 148) / textWidth(t, 1)));          // (the words on the right are all set a little smaller if the longest of them would run out of the box)
-  rows.forEach(([a, b], i) => { drawText(ctx, a, 50, 46 + i * 11, { color: PALE }); drawText(ctx, b, 148, 46 + i * 11 + (1 - fit) * 1.5, { color: '#b5a47a', scale: fit }); });
-  drawText(ctx, Input.touchOn ? 'TAP ANYWHERE TO RETURN' : 'GAMEPAD WORKS TOO.   ANY KEY TO RETURN', W / 2, H - 28, { align: 'center', color: DIM });
+  panel(ctx, 36, 14, W - 72, H - 28, 0.96); drawText(ctx, 'CONTROLS', W / 2, 22, { align: 'center', color: GOLD, scale: 2, font: PLAIN });          // (the headings in capitals, as on the credits: this face's mixed case makes a heading look all small)
+  const rows = Input.touchOn ? [['Move', 'Slide a thumb round the pad'], ['Jump', 'Jump  (again in the air = double)'], ['Attack', 'Hit  (tap again to chain a combo)'], ['Duck', 'Hold the pad down  (hit while ducking)'], ['Drop down', 'Pad down + Jump  (thin platforms)'], ['Dash', 'Dash'], ['Use selected', 'Item  (spell or item)'], ['Select', 'Arrows beside Item / the top box'], ['Use / Door', 'Pad up'], ['Map', 'Map'], ['Pause', 'Menu'], ['Full screen', 'The square at the top']] : [['Move', 'Arrows / WASD'], ['Jump', 'Space / Z / K  (again = double)'], ['Attack', 'X / J  (tap again to chain a combo)'], ['Duck', 'Hold Down / S  (attack while ducking)'], ['Drop down', 'Down / S + Jump  (thin platforms)'], ['Dash', 'Shift / L'], ['Use selected', 'C / I  (spell or item)'], ['Select', 'q / V  (the box at the top)'], ['Use / Door', 'Up / W / E'], ['Map', 'M / Tab'], ['Pause', 'Esc / P / Enter'], ['Mute', 'N']];
+  const fit = Math.min(1, ...rows.map(([, t]) => (W - 44 - 148) / textWidth(t, 1, PLAIN)));          // (the words on the right are all set a little smaller if the longest of them would run out of the box)
+  rows.forEach(([a, b], i) => { drawText(ctx, a, 50, 46 + i * 11, { color: PALE, font: PLAIN }); drawText(ctx, b, 148, 46 + i * 11 + (1 - fit) * 1.5, { color: '#b5a47a', scale: fit, font: PLAIN });
+    if (a !== 'Dash') return;          // (the dash must be found before it works: a quieter note beside it, set as small as it needs to be to stay in the box)
+    const note = '(once you have the quicksilver step)', x = 148 + textWidth(b, 1, PLAIN) * fit + 6, k = Math.min(fit, (W - 44 - x) / textWidth(note, 1, PLAIN)); drawText(ctx, note, x, 46 + i * 11 + (1 - k) * 3.5, { color: '#8f84a8', scale: k, font: PLAIN }); });
+  drawText(ctx, Input.touchOn ? 'Tap anywhere to return' : 'A gamepad works too.   Any key to return', W / 2, H - 28, { align: 'center', color: DIM, font: PLAIN });
 }
 
 // what the hero has found, for the pause screen: the four powers (dim and unnamed until found), the Magic Shoes and the other relics once found, and the keys he carries
@@ -472,7 +478,7 @@ export class PauseMenu {
       if (this.note) drawText(ctx, this.note.text, cx, 199, { align: 'center', color: this.note.bad ? '#e08a6a' : '#9ad8a0' });          // (what QUICK SAVE / QUICK LOAD answered)
       else if (foundItems(g).length) drawText(ctx, 'LEFT: LOOK AT WHAT YOU HAVE FOUND', cx, 199, { align: 'center', color: '#6a6078' });
       }
-    } else if (this.mode === 'options') { panel(ctx, 70, 40, W - 140, 150); drawText(ctx, 'OPTIONS', W / 2, 47, { align: 'center', scale: 1.5, color: GOLD, outline: '#000' }); this.opts.draw(ctx, 94, 68, 14, 'left'); }
+    } else if (this.mode === 'options') { panel(ctx, 70, 40, W - 140, 150); drawText(ctx, 'OPTIONS', W / 2, 47, { align: 'center', scale: 1.5, color: GOLD, outline: '#000', font: PLAIN }); this.opts.draw(ctx, 94, 68, this.opts.gap, 'left'); }
     else if (this.mode === 'bestiary') this.best.draw(ctx);
     else if (this.mode === 'letters') this.book.draw(ctx);
     else controlsScreen(ctx);

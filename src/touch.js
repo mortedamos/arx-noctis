@@ -5,10 +5,14 @@
 //   * the buttons along the top: MAP, MENU (pause), full screen.  In menus only the D-pad, OK and BACK show; tapping a menu item picks it, and tapping the item box in the corner changes the item.
 //     In every menu (and on the title screen, in talk, in the shop - wherever he is not walking about) the two big buttons are lettered OK and BACK; on the title screen there is no MENU.
 // Every button holds the same named actions a key would (Input.touchHold / touchRelease), so the game does not know the difference.
+// A press is also FELT: a very short buzz as a button takes hold, and as the D-pad takes up a direction (Options > VIBRATION turns it off).  Only phones that let a page vibrate: Android - an iPhone gives web pages no vibration, and gets no such row.
 import { Input, ownKeys } from './input.js';
+import { Audio_ as A } from './audio.js';
 import { isNative } from './native.js';
 
 const W = 384, H = 216;
+const BUZZ_MS = 12;          // (a tick, no more)
+const WOBBLE_MS = 250;       // (a sliding thumb that sits on the edge of a direction drops it and takes it up again: that is not a new press, and does not buzz)
 const CSS = `
 #touch { position: fixed; inset: 0; z-index: 4; pointer-events: none; display: none; --u: clamp(38px, min(15vmin, 8.2vw), 96px);
   font-family: Georgia, 'Times New Roman', serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: none; -webkit-tap-highlight-color: transparent; }
@@ -39,6 +43,7 @@ export const Touch = {
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     this.build();
     const coarse = matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(pointer: fine)').matches);
+    this.canBuzz = typeof navigator.vibrate === 'function' && (this.forced || coarse);          // (a desktop browser has the function too, but nothing to shake)
     this.show(!off && (this.forced || coarse));
     if (!off) {
       addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && !this.on) this.show(true); }, true);                                 // a first touch brings the pad up
@@ -92,6 +97,7 @@ export const Touch = {
     if (!v) { for (const f of this.rels) f(); Input.releaseTouch(); } this.mode = ''; if (this.game && this.game.resize) this.game.resize();
   },
   blip(a) { Input.touchHold(a); setTimeout(() => Input.touchRelease(a), 70); },
+  buzz() { if (A.settings.buzz === false) return; try { if (navigator.vibrate) navigator.vibrate(BUZZ_MS); } catch {} },          // (Chrome gives nothing until the page has had one whole tap: the very first press of all may be silent)
 
   // called every step: which buttons make sense right now (the whole set while playing; just pad, OK and BACK in menus), and what they are lettered
   sync(g) {
@@ -114,7 +120,7 @@ export const Touch = {
       const e = el('div', 'tb ' + cls, label); let id = null; e.style.height = `calc(var(--u) * ${size})`; e.style.width = `calc(var(--u) * ${wide})`;
       for (const k in pos) e.style[k] = typeof pos[k] === 'string' ? pos[k] : k === 'left' ?`calc(env(safe-area-inset-left, 0px) + var(--u) * ${pos[k]})` : k === 'right' ? `calc(env(safe-area-inset-right, 0px) + var(--u) * ${pos[k]})` : k === 'bottom' ? `calc(env(safe-area-inset-bottom, 0px) + var(--u) * ${pos[k]})` : pos[k];
       const down = ev => { ev.preventDefault(); if (id !== null) up(null); id = ev.pointerId;          // (a lift that never came: the new touch takes over)
-        try { e.setPointerCapture(id); } catch {} e.classList.add('on'); for (const a of acts) Input.touchHold(a); };
+        try { e.setPointerCapture(id); } catch {} e.classList.add('on'); this.buzz(); for (const a of acts) Input.touchHold(a); };
       const up = ev => { if (ev && ev.pointerId !== id) return; if (id === null) return; id = null; e.classList.remove('on'); for (const a of acts) Input.touchRelease(a); };
       e.addEventListener('pointerdown', down); e.addEventListener('pointerup', up); e.addEventListener('pointercancel', up); e.addEventListener('lostpointercapture', up); addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true); this.rels.push(() => up(null));
       root.appendChild(e); this.btns.push({ el: e, modes }); return e;
@@ -141,11 +147,19 @@ export const Touch = {
     const pad = el('div', 'dpad'), arrows = { up: el('i', 'u'), down: el('i', 'd'), left: el('i', 'l'), right: el('i', 'r') };          // (drawn by the stylesheet above: see the note on i::before)
     pad.appendChild(el('b')); for (const k in arrows) pad.appendChild(arrows[k]); root.appendChild(pad); this.btns.push({ el: pad, modes: ALL });
     const ACTS = { left: ['left'], right: ['right'], up: ['up', 'interact'], down: ['down'] }, held = { left: false, right: false, up: false, down: false }; let pid = null;
-    const set = d => { for (const k in held) if (held[k] !== !!d[k]) { held[k] = !!d[k]; arrows[k].classList.toggle('on', held[k]); for (const a of ACTS[k]) held[k] ? Input.touchHold(a) : Input.touchRelease(a); } };
-    const read = ev => { const r = pad.getBoundingClientRect(), dx = (ev.clientX - (r.left + r.width / 2)) / (r.width / 2), dy = (ev.clientY - (r.top + r.height / 2)) / (r.height / 2); set({ left: dx < -0.28, right: dx > 0.28, up: dy < -0.42, down: dy > 0.42 }); };
+    const lost = {};          // (when each direction was last let go: see WOBBLE_MS)
+    const set = (d, sliding = false) => {
+      let pressed = false; const now = performance.now();
+      for (const k in held) if (held[k] !== !!d[k]) {
+        held[k] = !!d[k]; arrows[k].classList.toggle('on', held[k]); for (const a of ACTS[k]) held[k] ? Input.touchHold(a) : Input.touchRelease(a);
+        if (!held[k]) lost[k] = now; else if (!sliding || !(now - lost[k] < WOBBLE_MS)) pressed = true;
+      }
+      if (pressed) this.buzz();          // (one buzz, even when the thumb lands on a corner and takes up two directions at once)
+    };
+    const read = (ev, sliding) => { const r = pad.getBoundingClientRect(), dx = (ev.clientX - (r.left + r.width / 2)) / (r.width / 2), dy = (ev.clientY - (r.top + r.height / 2)) / (r.height / 2); set({ left: dx < -0.28, right: dx > 0.28, up: dy < -0.42, down: dy > 0.42 }, sliding); };
     pad.addEventListener('pointerdown', ev => { ev.preventDefault(); if (pid !== null) { pid = null; set({}); } pid = ev.pointerId;          // (a lift that never came: the new touch takes over)
-       try { pad.setPointerCapture(pid); } catch {} read(ev); });
-    pad.addEventListener('pointermove', ev => { if (ev.pointerId === pid) read(ev); });
+       try { pad.setPointerCapture(pid); } catch {} read(ev, false); });
+    pad.addEventListener('pointermove', ev => { if (ev.pointerId === pid) read(ev, true); });
     const end = ev => { if (ev && ev.pointerId !== pid) return; pid = null; set({}); };
     pad.addEventListener('pointerup', end); pad.addEventListener('pointercancel', end); pad.addEventListener('lostpointercapture', end); addEventListener('pointerup', end, true); addEventListener('pointercancel', end, true); this.rels.push(() => end(null));          // (the lift counts wherever it happens, not only over the pad)
   },

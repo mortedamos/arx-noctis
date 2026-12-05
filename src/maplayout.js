@@ -8,7 +8,7 @@
 //   * A side room with a PLACE of its own (`slots`: the rooms off a two-floor room, and those marked `exact`) goes right above or below its parent, under or over its door, and the parent's strip is only laid where that place is free.
 import { clamp } from './util.js';
 
-export const mapCells = r => ({ cw: clamp(Math.round(r.w / 24), 1, 7), ch: clamp(Math.round(r.h / 14), 1, 7) });          // (a room is one cell across per 24 tiles and one up per 14: at least 1, at most 7 and 7 - the long ways down)
+export const mapCells = r => ({ cw: clamp(Math.round(r.w / 24), 1, 7), ch: clamp(Math.round(r.h / 14) + (r.mapTall || 0), 1, 7) });          // (a room is one cell across per 24 tiles and one up per 14: at least 1, at most 7 and 7 - the long ways down.  mapTall: drawn that much taller, to close a gap: the Lower Road)
 
 // ids: the rooms to put on the map, in a fixed order; size[id] = { cw, ch }; zone[id]; chains: [[ids]] (the first is the main row); anchor[i] = the room chain i is entered from;
 // parent[id] = the room a side room hangs from; sides[i] = 'beside' | 'below' | 'above' for chain i; order = the chain indices in the order to place them; steps[id] = how many cells id's top lies below
