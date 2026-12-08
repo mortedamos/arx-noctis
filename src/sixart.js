@@ -1,18 +1,18 @@
-// THE SIX: the men of the war, drawn dot by dot (facing right), standing or walking.  As tall as the hero; gaunt, rimed with frost, their faces lost in shadow with two cold points far back in them,
-// their legs giving out into the snow.  (six.js walks them.)
+// THE SIX: the men of the war, drawn dot by dot (facing right), hanging in the air or gliding.  A head shorter than they were in life beside him; gaunt, ragged, their faces lost in shadow with two cold points far back in
+// them.  They are ghosts as the Lady is, and fainter: washed to moonlit blue, seen through, and from the waist down hardly there at all.  (six.js floats them.)
 const hs = (a, b) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-const FEET = 75, AX = 20, HIP = 53;          // (the grid the men are described on: floor row, middle column, and the height their bodies bob from)
-const K = 0.64, KH = 0.8;                    // (shrunk to the hero's height: bodies at K, heads left a little larger at KH)
-export const SIX_W = 34, SIX_H = 54, SIX_AX = 16, SIX_FEET = 51, WALK_FRAMES = 8;
+const FEET = 75, AX = 20;          // (the grid the men are described on: the row their feet would stand on, and the middle column)
+const K = 0.56, KH = 0.7;                    // (bodies at K, heads left a little larger at KH: seven eighths of the hero's height)
+export const SIX_W = 34, SIX_H = 54, SIX_AX = 16, SIX_FEET = 51, SWAY_FRAMES = 8;
 const CLOTH = 1, FACE = 2, STEEL = 3, WOOD = 4, FLAG = 5;
 class Grid {
-  constructor(walk) { this.c = new Array(SIX_W * SIX_H).fill(null); this.t = new Uint8Array(SIX_W * SIX_H); this.k = K; this.px = AX; this.py = FEET; this.ox = SIX_AX; this.oy = SIX_FEET; this.walk = walk; this.bob = walk === null ? 0 : Math.abs(Math.sin(walk * Math.PI * 2)) > 0.7 ? 1 : 0; }
+  constructor(phase, glide) { this.c = new Array(SIX_W * SIX_H).fill(null); this.t = new Uint8Array(SIX_W * SIX_H); this.k = K; this.px = AX; this.py = FEET; this.ox = SIX_AX; this.oy = SIX_FEET; this.phase = phase; this.glide = glide; }          // (phase 0..1: where the slow stir of their rags has got to; glide: under way, so everything loose trails behind)
   X(x) { return this.ox + (x - this.px) * this.k; }
-  Y(y) { return this.oy + (y - this.py) * this.k - (y < HIP ? this.bob : 0); }
+  Y(y) { return this.oy + (y - this.py) * this.k; }
   put(x, y, col, tag = CLOTH) { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= SIX_W || y >= SIX_H) return; const i = y * SIX_W + x; this.c[i] = typeof col === 'string' ? rgb(col) : col; this.t[i] = tag; }
   set(x, y, col, tag = CLOTH) { this.put(this.X(x), this.Y(y), col, tag); }
-  head(fn) { const o = [this.k, this.px, this.py, this.ox, this.oy, this.bob]; this.ox = this.X(AX + 1); this.oy = this.Y(24); this.px = AX + 1; this.py = 24; this.k = KH; this.bob = 0; fn(); [this.k, this.px, this.py, this.ox, this.oy, this.bob] = o; }
+  head(fn) { const o = [this.k, this.px, this.py, this.ox, this.oy]; this.ox = this.X(AX + 1); this.oy = this.Y(24); this.px = AX + 1; this.py = 24; this.k = KH; fn(); [this.k, this.px, this.py, this.ox, this.oy] = o; }
   has(x, y) { return x >= 0 && y >= 0 && x < SIX_W && y < SIX_H && this.t[y * SIX_W + x] > 0; }
 }
 function poly(b, pts0, shade, tag = CLOTH) {
@@ -34,24 +34,23 @@ const SLATE = ['#07090f', '#121723', '#202838', '#333f54', '#4e5e78'], UMBER = [
 const IRON = ['#0c0e12', '#232830', '#40474f', '#656d76', '#98a0aa'], POLE = ['#120d08', '#2a1e12', '#46341f'];
 const steel = (base = 2.2) => (x, y, u, v) => ramp(IRON, base + (u - 0.55) * 2.4 - v * 0.7 + (hs(x * 3, y) - 0.5), x, y);
 
-// the legs: set apart when he stands (stride, hunch: his own way of standing), swinging past one another when he walks
+// the legs only hang: close together, the toes let fall, stirring a little, and trailing out behind when he is under way (stride, hunch: his own way of hanging there)
 function legs(b, R, stride, hunch) {
-  const leg = (hip, knee, foot, lift, base) => {
-    const ky = 66 - lift * 0.5, fy = FEET - 1 - lift;
-    poly(b, [[hip, 52], [hip + 4, 52], [knee + 3, ky], [knee, ky]], cloth(R, base, 5)); poly(b, [[knee, ky], [knee + 3, ky], [foot + 3.4, fy], [foot - 0.4, fy]], cloth(UMBER, base - 0.2, 4)); line(b, [[foot, fy], [foot + 6, fy]], UMBER[1], 2);
-    for (let y = 67; y < fy - 1; y += 3) { const x = knee + (foot - knee) * (y - ky) / Math.max(1, fy - ky); line(b, [[x, y], [x + 3, y - 1]], UMBER[3]); }
-  };
-  if (b.walk === null) { leg(AX - 5 + hunch, AX - 5 - stride, AX - 5 - stride, 0, 1.3); leg(AX + 1 + hunch, AX + 1 + stride, AX + 1 + stride, 0, 2.1); return; }
-  for (const [off, hip, base] of [[0, AX - 4, 1.3], [0.5, AX - 1, 2.1]]) { const a = (b.walk + off) * Math.PI * 2, foot = AX - 2 + Math.cos(a) * 8, lift = Math.max(0, -Math.sin(a)) * 5; leg(hip + hunch, (hip + foot) / 2 + lift * 0.5, foot, lift, base); }
+  const trail = b.glide ? 8 : 2;
+  for (const [off, hip, base, far] of [[0.3, AX - 4, 1.3, 1], [0, AX - 1, 2.1, 0.65]]) {
+    const x = hip + hunch, s = Math.sin((b.phase + off) * Math.PI * 2), knee = x - trail * 0.35 * far + s * 0.4, foot = x - (trail + stride * 0.6) * far + s * 1.3, ky = 65, fy = FEET - 4;
+    poly(b, [[x, 52], [x + 4, 52], [knee + 3, ky], [knee, ky]], cloth(R, base, 5)); poly(b, [[knee, ky], [knee + 3, ky], [foot + 3.4, fy], [foot - 0.4, fy]], cloth(UMBER, base - 0.2, 4)); line(b, [[foot + 1, fy], [foot + 2, fy + 4]], UMBER[1], 2);
+    for (let y = 67; y < fy - 1; y += 3) { const u = knee + (foot - knee) * (y - ky) / Math.max(1, fy - ky); line(b, [[u, y], [u + 3, y - 1]], UMBER[3]); }
+  }
 }
 function body(b, R, lean, long = 58, ragged = 1) {
-  const hem = [], N = 9; for (let i = 0; i <= N; i++) hem.push([AX + 8 - i * 16 / N, long + (i % 2 ? -2 - hs(i, long) * 5 * ragged : 1)]);
+  const hem = [], N = 9, back = (b.glide ? 3.5 : 0) + Math.sin(b.phase * Math.PI * 2) * 0.8; for (let i = 0; i <= N; i++) hem.push([AX + 8 - i * 16 / N - back * (0.4 + 0.6 * i / N), long + (i % 2 ? -2 - hs(i, long) * 5 * ragged : 1)]);
   poly(b, [[AX - 7 + lean, 28], [AX - 2 + lean, 25], [AX + 4 + lean, 25], [AX + 8 + lean, 29], [AX + 5, 40], [AX + 7, 49], ...hem, [AX - 7, 48], [AX - 5, 40]], cloth(R, 2.0));
   line(b, [[AX - 6, 44], [AX + 6, 44]], UMBER[0], 2); line(b, [[AX - 6, 44], [AX + 6, 44]], UMBER[3]); b.set(AX + 3, 44, IRON[4], STEEL);
   for (let x = -3; x <= 4; x += 3) for (let y = 30; y < 43; y += 2) b.set(AX + x + lean * (43 - y) / 18, y, R[1]);          // quilting
 }
 function cloak(b, R, lean, low = 62) {
-  const hem = [], sway = b.walk === null ? 0 : Math.sin(b.walk * Math.PI * 4) * 1.2; for (let i = 0; i < 8; i++) hem.push([AX - 14 + i * 1.8 - sway * (1 - i / 8), (i % 2 ? low - 11 : low) + hs(i, low) * 5 - i * 0.7]);
+  const hem = [], sway = Math.sin(b.phase * Math.PI * 2) * 1.6 + (b.glide ? 4.5 : 0); for (let i = 0; i < 8; i++) hem.push([AX - 14 + i * 1.8 - sway * (1 - i / 8), (i % 2 ? low - 11 : low) + hs(i, low) * 5 - i * 0.7 - (b.glide ? 4 * (1 - i / 8) : 0)]);
   poly(b, [[AX - 4 + lean, 26], [AX - 9 + lean, 31], [AX - 11, 44], ...hem, [AX - 1, 46], [AX + 1 + lean, 28]], cloth(R, 1.2, 13));
 }
 // the head: a shadow with two cold points far back in it; a chin, and (some) a frozen beard
@@ -92,7 +91,7 @@ const MEN = [
     arm(b, [[AX + 4, 33], [AX + 9, 37], [AX + 6, 35]], ASHC); },
   // the ensign, carrying what is left of a banner with nothing on it
   b => { line(b, [[AX - 6, 2], [AX + 6, 52]], POLE[2], 2, WOOD);
-    poly(b, [[AX - 6, 2], [AX - 19, 5], [AX - 16, 9], [AX - 20, 15], [AX - 13, 14], [AX - 17, 24], [AX - 10, 18], [AX - 11, 30], [AX - 5, 20], [AX - 2, 19]], (x, y, u, v) => (hs(Math.floor(x / 2), Math.floor(y / 2)) < 0.09 ? null : ramp(RUST, 2.3 + Math.sin(x * 0.9 + y * 0.4 + (b.walk === null ? 0 : b.walk * Math.PI * 2)) * 1.1 - v, x, y)), FLAG);
+    poly(b, [[AX - 6, 2], [AX - 19, 5], [AX - 16, 9], [AX - 20, 15], [AX - 13, 14], [AX - 17, 24], [AX - 10, 18], [AX - 11, 30], [AX - 5, 20], [AX - 2, 19]], (x, y, u, v) => (hs(Math.floor(x / 2), Math.floor(y / 2)) < 0.09 ? null : ramp(RUST, 2.3 + Math.sin(x * 0.9 + y * 0.4 + b.phase * Math.PI * 2) * 1.1 - v, x, y)), FLAG);
     cloak(b, MOSS, 0, 64); legs(b, SLATE, 3, 0); body(b, RUST, 0, 56); b.head(() => { face(b, AX, 15, 6);
     poly(b, [[AX - 5, 21], [AX - 4, 12], [AX, 9], [AX + 4, 12], [AX + 5, 15], [AX - 1, 15], [AX - 2, 22]], cloth(ASHC, 2.3, 7)); line(b, [[AX - 4, 15], [AX + 6, 15]], IRON[2], 1, STEEL); });
     arm(b, [[AX + 1, 29], [AX + 4, 37], [AX + 2, 35]], RUST); },
@@ -100,22 +99,30 @@ const MEN = [
 export const SIX_COUNT = MEN.length;
 
 const mix = (a, c, k) => [a[0] + (c[0] - a[0]) * k, a[1] + (c[1] - a[1]) * k, a[2] + (c[2] - a[2]) * k];
-function paint(n, walk) {
-  const b = new Grid(walk); MEN[n](b);
+const WAIST = 23, GONE = 25;          // (picture rows: where they begin to fade out, and over how many)
+// HER GHOST'S WASH (talkface.js): each colour drawn most of the way to a moonlit blue of its own brightness
+const washed = (col, k, much) => { const t = [12 + 172 * k, 24 + 204 * k, 46 + 240 * k]; return mix(col, t.map(v => Math.min(255, v)), much); };
+function paint(n, phase, glide) {
+  const b = new Grid(phase, glide); MEN[n](b);
   const c = document.createElement('canvas'); c.width = SIX_W; c.height = SIX_H; const g = c.getContext('2d'), img = g.createImageData(SIX_W, SIX_H), p = img.data;
   const put = (x, y, col, a) => { const i = (y * SIX_W + x) * 4; p[i] = col[0]; p[i + 1] = col[1]; p[i + 2] = col[2]; p[i + 3] = a * 255; };
+  const here = y => { const q = Math.max(0, Math.min(1, (y - WAIST) / GONE)); return Math.pow(1 - q, 1.5) + 0.015; };          // (how much of him is left at this height: the lower half goes, smoothly, into nothing)
+  c.eyes = [];          // (where the two cold points are: six.js keeps them alight when the rest has all but gone)
   for (let y = 0; y < SIX_H; y++) for (let x = 0; x < SIX_W; x++) {
     const i = y * SIX_W + x, tag = b.t[i];
-    if (!tag) { if (b.has(x - 1, y) || b.has(x + 1, y) || b.has(x, y - 1) || b.has(x, y + 1)) put(x, y, [3, 5, 12], y > 42 ? 0.15 : 0.55); continue; }
-    let col = b.c[i], a = 0.95;
+    if (!tag) { if (b.has(x - 1, y) || b.has(x + 1, y) || b.has(x, y - 1) || b.has(x, y + 1)) put(x, y, [128, 178, 238], 0.17 * here(y)); continue; }          // (a faint breath of light round him, no dark line)
+    let col = b.c[i];
+    const L = (0.3 * col[0] + 0.59 * col[1] + 0.11 * col[2]) / 255, eye = tag === FACE && col[2] > 200 && col[0] < 160;
     const front = !b.has(x + 1, y) && b.has(x - 1, y), top = !b.has(x, y - 1) && b.has(x, y + 1);
-    if (tag !== FACE) { if (top && hs(x, y * 5) < 0.75) col = mix(col, [205, 226, 246], 0.75); else if (front) col = mix(col, [128, 166, 212], 0.6); else if (!b.has(x - 1, y)) col = mix(col, [3, 4, 10], 0.4); else if (hs(x * 7.1, y * 3.3) < 0.035) col = mix(col, [190, 214, 240], 0.55); }
-    const gone = Math.max(0, (y - 38) / 13); if (gone > 0) { a *= 1 - gone * 0.55; if (hs(x, y * 2.7) < gone * 0.45) continue; col = mix(col, [150, 180, 214], gone * 0.35); }          // (the legs give out into the snow)
-    put(x, y, col, a);
-    if (!b.has(x, y + 1) && y < 34 && tag !== FACE && hs(x, y) < 0.1) { const len = 1 + Math.floor(hs(y, x) * 2); for (let k = 1; k <= len; k++) if (y + k < SIX_H && !b.has(x, y + k)) put(x, y + k, [170, 204, 236], 0.75 - k * 0.15); }          // ice hanging
+    let a = Math.min(0.9, 0.5 + 0.9 * L);          // (the dark of him is the thinnest, as the dark about her is)
+    if (eye) { put(x, y, [205, 238, 255], 1); c.eyes.push([x, y]); continue; }
+    if (tag === FACE) { col = washed(col, 0.12 + L, 0.35); a = L < 0.1 ? 0.7 : a; }          // (the hollow of the face stays dark, and holds together)
+    else { col = washed(col, 0.42 + 1.05 * L, 0.76); if (top && hs(x, y * 5) < 0.75) { col = mix(col, [214, 236, 255], 0.7); a = Math.max(a, 0.78); } else if (front) { col = mix(col, [150, 196, 244], 0.65); a = Math.max(a, 0.7); } }
+    put(x, y, col, a * here(y));
+    if (!b.has(x, y + 1) && y < 30 && tag !== FACE && hs(x, y) < 0.1) { const len = 1 + Math.floor(hs(y, x) * 2); for (let k = 1; k <= len; k++) if (y + k < SIX_H && !b.has(x, y + k)) put(x, y + k, [170, 204, 236], 0.6 - k * 0.15); }          // ice hanging
   }
   g.putImageData(img, 0, 0); return c;
 }
-// man n (0..5), standing (walk = -1) or at walking frame 0..WALK_FRAMES-1.  Painted when first asked for.
+// man n (0..5), at frame 0..SWAY_FRAMES-1 of the stir of his rags; glide: under way.  Painted when first asked for.
 const kept = new Map();
-export function soldier(n, walk = -1) { const key = n * 16 + walk + 1; let c = kept.get(key); if (!c) { c = paint(n, walk < 0 ? null : walk / WALK_FRAMES); kept.set(key, c); } return c; }
+export function soldier(n, frame = 0, glide = false) { const key = (n * 16 + frame) * 2 + (glide ? 1 : 0); let c = kept.get(key); if (!c) { c = paint(n, frame / SWAY_FRAMES, glide); kept.set(key, c); } return c; }
