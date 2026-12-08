@@ -4,6 +4,7 @@ import { IMG, SHEET, drawSheet } from './assets.js';
 import { drawClouds } from './clouds.js';
 import { drawAloftSky, drawRoofs } from './aloft.js';
 import { LIBRARY_THEME, ICE_THEME, BLACK_ICE_THEME, bookTile, drawIceBlock, drawFloorBlock, drawLibrary, drawIceCave, drawForeground } from './newzones.js';
+import { drawCharnelVault, dressCharnel } from './charnelvault.js';
 import { masonryTile, grain } from './masonry.js';
 export { drawForeground };
 
@@ -725,6 +726,7 @@ export function drawBackground(g, room, camX, camY, t) {
   const th = room.theme;
   if (room.disco) { drawDisco(g, room, camX, camY, t); return; }
   if (room.ballroom) { drawBallroom(g, room, camX, camY, t); return; }
+  if (room.charnel) { drawCharnelVault(g, room, camX, camY, t); return; }          // (the vault under the Library, that turns into a crypt: charnelvault.js)
   if (th === 'library') { drawLibrary(g, room, camX, camY, t); return; }          // (towers too: the shelves run up the shaft)
   if (th === 'ice') { drawIceCave(g, room, camX, camY, t); if (room.blackIce) { g.fillStyle = 'rgba(1,2,8,0.72)'; g.fillRect(0, 0, W, H); } return; }          // (the same caverns, all but lost in the dark)
   if (th === 'clockwork') { drawGears(g, room, camX, camY, t); return; }
@@ -840,7 +842,9 @@ export class Room {
   // the ground of one tile (kind: 'solid' or 'plat'), in the room's theme.  With def.iceFrom the cold takes over from there down: frost on the rock, thicker row by row, and past three quarters of def.iceSpan the ice itself
   ground(g, kind, tx, ty, nbs, depth) {
     const f = this.iceFrom === undefined ? 0 : (ty - this.iceFrom) / this.iceSpan, icy = f >= 0.75;          // (the ice starts on a clean row: single tiles of one among the other look like holes)
-    (this.blackIce ? BLACK_ICE_THEME : icy ? THEME.ice : THEME[this.theme])[kind](g, tx, ty, nbs, depth);
+    const crypt = this.cryptFrom !== undefined && tx >= this.cryptFrom + Math.round((hash1(ty * 7.77 + 3) - 0.5) * 4);          // (def.cryptFrom, the Charnel Stacks: from that column on - the join a little ragged - the ground is the Crypts' own stone)
+    if (crypt && kind === 'solid') for (const [x, w, y1, lintel] of this.cryptWalls || []) if (tx >= x && tx < x + w && ty < y1) depth = lintel && ty === y1 - 1 ? 0 : 1;          // (a tall wall shows its courses all the way up - in the deep fill it was a flat dark bar - with a mossy slab over the way through)
+    (this.blackIce ? BLACK_ICE_THEME : icy ? THEME.ice : crypt ? THEME.underworks : THEME[this.theme])[kind](g, tx, ty, nbs, depth);
     if (f > 0 && !icy) frost(g, tx, ty, Math.max(0.05, f + (hash1(tx * 4.13 + ty * 9.57) - 0.5) * 0.2), kind === 'plat' || depth === 0, kind === 'plat' ? 10 : T);
   }
   isBony(tx, ty) { return !!this.boneWalls && (this.boneEnd === undefined || hash1(tx * 3.17 + ty * 7.77) < (this.boneEnd + 6 - tx) / 12); }
@@ -873,6 +877,7 @@ export class Room {
     }
     for (const pass of [0, 1, 2]) { for (const [tx, ty, open] of heaps) boneHeap(g, tx, ty, open, pass); if (pass) for (const [tx, ty] of rafts) boneRaft(g, tx, ty, pass); }
     if (this.overgrown) overgrow(g, this);
+    if (this.charnel) dressCharnel(g, this);
     this.dirty = false;
   }
   // The platforms that crates, carts or lamps stand across (see decor.js platesOver): the room's picture leaves them out, and they are drawn here, after the scenery, so a platform is never hidden behind it.

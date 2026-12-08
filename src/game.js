@@ -32,7 +32,7 @@ import { isBanner, bannerHem, stirBanner } from './banner.js';
 import { CityCloth } from './cityflags.js';
 import { Cobwebs } from './cobwebs.js';
 import { Ballroom } from './ballroom.js';
-import { Six, SIX_ROOM, SIX_FLAG } from './six.js';
+import { Six, Shade, SIX_ROOM, SIX_FLAG } from './six.js';
 import { BellPull, SecretPortrait } from './sitters.js';
 import { Ferry } from './ferry.js';
 import { VULN, STAGGER_T, MELT_T, drawStagger } from './vuln.js';
@@ -125,7 +125,7 @@ export class Game {
     if ((document.hidden || !document.hasFocus()) && !this.noAutoPause) A.focusLost();      // opened in a background window: start silent until it is focused
     this.state = 'title'; this.frame = 0; this.kills = 0; this.attackCounter = 0; this.hitstop = 0; this.shakeT = 0; this.shakeA = 0; this.slow = 0; this.save = null;
     this.enemies = []; this.projectiles = []; this.pickups = []; this.props = []; this.popups = []; this.flames = []; this.camera = { x: 0, y: 0 };
-    this.bannerObj = null; this.dialog = null; this.boss = null; this.cutscene = null; this.trans = null; this.delayed = []; this.fade = 0; this.playerFrozen = false; this.zone = 0; this.room = null; this.ball = null; this.six = null; this.ferry = null; this.wispTo = null;
+    this.bannerObj = null; this.dialog = null; this.boss = null; this.cutscene = null; this.trans = null; this.delayed = []; this.fade = 0; this.playerFrozen = false; this.zone = 0; this.room = null; this.ball = null; this.six = null; this.shade = null; this.ferry = null; this.wispTo = null;
     this.info = { ABILITIES, UPGRADES };          // (what the pause screen reads out about each thing you have found)
     this.cloth = new CityCloth(); this.webs = new Cobwebs(); this.ghost = new Ghost(this); this.player = new Player(this, 0, 0); this.toTitle(true);
   }
@@ -204,6 +204,12 @@ export class Game {
   }
   // the flow of the room's water has changed (a boss heaves the tide): hand the new speeds to the water shader
   syncFlow() { this.fx.setFlows(this.waterList().map(o => o.v)); }
+  // the man a broken skull belonged to (six.js): he rises where it lay, or a pace beyond it so that the hero does not stand in front of him - less than a pace if a wall is there (a low step is nothing to one who floats)
+  skullShade(n, x, y) {
+    const p = this.player, dir = Math.sign(x - p.x) || p.dir, clear = at => ![at - 6, at + 6].some(a => [y - 24, y - 40].some(b => this.room.solid(Math.floor(a / T), Math.floor(b / T))));
+    x = [36, 26].filter(d => d > Math.abs(x - p.x)).map(d => p.x + dir * d).find(clear) ?? x;
+    if (this.six && this.six.phase === 'walk') this.six.summon(n, x, y); else this.shade = new Shade(this, n, x, y);
+  }
   // the six hidden skulls: how many are broken, and what the sixth does
   skullsBroken() { let n = 0; for (let i = 1; i <= SKULL_COUNT; i++) if (this.save.flags['skull' + i]) n++; return n; }
   skullsDone() { this.save.flags.skulls_done = true; this.after(50, () => { A.sfx('boom'); this.shake(5, 40); this.fx.flash([0.7, 0.6, 0.9], 0.3); this.banner('THE SIXTH SKULL', 'FAR AWAY, STONE GRINDS ON STONE', 220, { y: 52, color: '#cfc2a0' }); }); }
@@ -258,7 +264,7 @@ export class Game {
 
   // -------------------------------------------------------------------------------- state changes
   toTitle(first = false) {
-    this.state = 'title'; this.save = null; this.boss = null; this.cutscene = null; this.playerFrozen = false; this.trans = null; this.room = null; this.ball = null; this.six = null; this.ferry = null; this.wispTo = null; this.title = new TitleScreen(this);
+    this.state = 'title'; this.save = null; this.boss = null; this.cutscene = null; this.playerFrozen = false; this.trans = null; this.room = null; this.ball = null; this.six = null; this.shade = null; this.ferry = null; this.wispTo = null; this.title = new TitleScreen(this);
     A.setIndoor(false, true); this.fx.reset(); this.fx.setAmbient(0.0, [0, 0, 0], 0.5); this.fx.setAmbientFx('rain'); this.fx.setStorm(true, 0.004); this.fx.setCamera(0, 0); this.fx.setShake(0, 0); A.play('title', { fade: 1.5 });
     this.loadingWorld = null; this.prebuild(); this.fx.rainCount = 0.26;          // (half as much rain behind the title)
   }
@@ -378,7 +384,7 @@ export class Game {
     this.room.pitFade = def.pitFade ? { ...def.pitFade, on: true, m: 0, d: 0, base: this.fx.ambBase } : null;          // (a room whose music and light fade as you cross it)
     this.ferry = def.ferry ? new Ferry(this, def, pos) : null;          // (the raft on the Black Water: it stands where moving platforms would, and carries him as they do)
     this.room.movers = this.ferry || (def.movers ? new Movers(def.movers) : null); this.icicles = (def.icicleTraps || []).map(d => new Icicle(d)); this.jets = def.jets && !(def.jetsBoss && this.save && this.save.flags['boss_' + id]) ? def.jets.map(d => new SteamJet(d)) : [];          // (steam jets: in a boss's room they are only there while the boss lives)
-    this.sitStirred = false; this.player.ride = null; this.player.diving = false; this.graves = this.room.decos.filter(d => d.t === 'grave'); this.ghost.snap(); this.ball = null; this.wispTo = null; this.six = id === SIX_ROOM && !S.flags[SIX_FLAG] ? new Six(this, def) : null;          // (the six men who walk the Glacier Road with him, once: six.js)
+    this.sitStirred = false; this.player.ride = null; this.player.diving = false; this.graves = this.room.decos.filter(d => d.t === 'grave'); this.ghost.snap(); this.ball = null; this.wispTo = null; this.shade = null; this.six = id === SIX_ROOM && !S.flags[SIX_FLAG] ? new Six(this, def) : null;          // (the six men who walk the Glacier Road with him, once: six.js)
     if (def.disco) { this.room.discoState = { mode: S.flags.disco_done ? 'gone' : 'party', t0: 0 }; A.preload('record_scratch'); }
     const bossDone = !!S.flags['boss_' + id];
     for (let si = 0; si < def.spawns.length; si++) {
@@ -838,7 +844,7 @@ export class Game {
     if (this.room.pitFade && this.room.pitFade.on) this.stepPitFade();          // (the Last Dark: the music and the light go out as the hero crosses the pit)
     S.time += 1 / 60; if (S.flags.got_athanor && S.mp < S.maxMp) { S.mpAcc = (S.mpAcc || 0) + 1.75 / 540; if (S.mpAcc >= 1) { S.mpAcc -= 1; p.gainMp(1); } }          // (the Athanor: one point of mana every 5.1 seconds, for ever - 75% quicker than its first nine)
     fx.clearLights(); if (this.room && this.room.maskDirty) { this.room.maskDirty = false; fx.setShadowMask(this.room); }
-    this.checkVillageScene(); this.checkOpening(); this.discoStep(); this.stepChase(); this.ladyNotes(); if (this.ball) this.ball.update(); if (this.six) this.six.update();
+    this.checkVillageScene(); this.checkOpening(); this.discoStep(); this.stepChase(); this.ladyNotes(); if (this.ball) this.ball.update(); if (this.six) this.six.update(); if (this.shade) { this.shade.update(); if (this.shade.over) this.shade = null; }
     if (S.flags.guide && !this.boss && !this.cutscene && !this.playerFrozen && !this.trans && !this.well && !(this.ball && (this.ball.holds || !S.flags.ball_freed)) && !(this.six && this.six.busy) && !p.dead && p.onGround && (this.guideT = (this.guideT || 0) + 1) > 150) this.ladyGuides();          // (after the sigil and the master's last words)
     if (this.room.movers) { this.room.movers.step(false, this); for (const m of this.room.movers.list) fx.light(m.x, m.y + 6, 70, 0.5, m.d.light || [1, 0.8, 0.45]); }          // the brass platforms glide, and glow a little
     if (this.icicles && this.icicles.length > 14) this.icicles = this.icicles.filter(i => !i.dead); for (const ic of this.icicles || []) ic.step(this); for (const j of this.jets || []) j.step(this);                          // loose icicles: shiver when the hero comes close, then drop
@@ -1006,6 +1012,7 @@ export class Game {
     for (const e of this.enemies) if (!e.isBoss) e.draw(ctx, cx, cy);
     for (const e of this.enemies) if (e.isBoss) { e.drawWarn(ctx, cx, cy); this.drawBossBody(ctx, e, cx, cy); }     // danger zones go under the boss
     for (const e of this.enemies) if (e.freezeT > 0) drawIce(ctx, e, cx, cy, t);                       // Frost enchant: frozen foes sit in ice
+    if (this.shade) this.shade.draw(ctx, cx, cy);
     if (this.six) this.six.draw(ctx, cx, cy);                                                        // (the Six, behind him)
     if (this.ball) this.ball.draw(ctx, cx, cy);                                                      // (the pieces of the thing that held her, as it breaks)
     this.ghost.draw(ctx, cx, cy);                                                                    // (she floats a little behind the hero - and is only seen in a blue light)

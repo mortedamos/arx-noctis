@@ -374,6 +374,10 @@ This gate is opened from the other side.
 [tablet tabparapet]
 This gate is opened from the other side.
 
+; in the Charnel Stacks (between the Library and the Crypts), at the Crypts' end
+[tablet tabcharnel]
+What the shelves could not hold, the dead have kept.
+
 ; on the Parapets: in the Watch Room
 [tablet tabwatch]
 The Lady: Look how small it all is from here. I used to think nothing could reach anyone this high.
@@ -482,7 +486,7 @@ The Moonlit Chapel of Arx Noctis - the door at the foot of the Ossuary. It opens
 
 ; (the signpost in the middle of the floor at the foot of the Weeping Falls, past the Mire Mother)
 [sign falls]
-The Weeping Falls - to the left, the waystone. To the right, the shrine, and past it the ferry.
+The Weeping Falls - to the left, the waystone. To the right, the shrine.
 
 ; (the signpost in the middle of the floor at the foot of the Deep Shelves, past the Librarian)
 [sign shelves]

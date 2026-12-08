@@ -234,7 +234,7 @@ export class BookPull {
 }
 
 // ------------------------------------------------------------------------------------------------ SKULLS (a secret: six of them are hidden about the castle)
-// A little skull - the head of the skeleton sprite - tucked into an out-of-the-way corner.  The sword breaks it, and nothing at all seems to happen... until the sixth: then a door that was shut opens somewhere (flag skulls_done).
+// A little skull - the head of the skeleton sprite - tucked into an out-of-the-way corner.  The sword breaks it, and the man it belonged to stands there for a moment (six.js Shade); nothing else seems to happen... until the sixth: then a door that was shut opens somewhere (flag skulls_done).
 export const SKULL_COUNT = 6;
 export class Skull {
   constructor(x, y, o = {}) { this.x = x; this.y = y; this.id = o.id; this.dead = false; this.t = 0; this.broken = 0; }
@@ -242,7 +242,7 @@ export class Skull {
   hit(g) {
     if (this.dead || this.broken) return false; this.broken = 1; const bone = [[0.92, 0.88, 0.78], [0.5, 0.45, 0.4]]; A.sfx('bone'); g.shake(1, 3);
     g.fx.burst(this.x, this.y - 6, 8, bone, { speed: 1.4, s0: 6 }); g.fx.sparks(this.x, this.y - 6, 7, bone, 2.2, { gy: 0.22 });
-    g.save.flags[this.id] = true; if (g.skullsBroken() >= SKULL_COUNT) g.skullsDone(); return true;
+    g.save.flags[this.id] = true; g.skullShade(Number(this.id.slice(5)) - 1, this.x, this.y); if (g.skullsBroken() >= SKULL_COUNT) g.skullsDone(); return true;          // ('skull3' -> the third of the six men)
   }
   update(g) { this.t++; if (this.broken) { if (++this.broken > 50) this.dead = true; } else breakSparkle(g, this.t, this.box, [190, 215, 255]); }
   draw(ctx, cx, cy) {

@@ -221,6 +221,7 @@ export function arrangeCandelabras(def) {
     if (def.rivers && def.rivers.some(c => y * 16 >= c.y && x * 16 >= c.x0 && x * 16 <= c.x1)) continue;          // (never under water)
     if (inWater(def, x * 16 + 8, y * 16)) continue;          // (nor standing in a stream, a flood or a pool)
     if (T(x, y - 1) !== 0 || T(x, y - 2) !== 0 || T(x, y - 3) !== 0) continue;
+    if (v === TILE.PLAT && (def.nooks || []).some(([a, z]) => x >= a && x <= z)) continue;          // (never on a nook's plank: that is where one stands to break in)
     if (![x - 1, x + 1].every(xx => { const u = T(xx, y); return u === TILE.SOLID || u === TILE.PLAT; })) continue;
     spots.push({ x, y, wall: isSolid(T(x - 1, y - 1)) || isSolid(T(x + 1, y - 1)) || isSolid(T(x - 2, y - 1)) || isSolid(T(x + 2, y - 1)) });
   }

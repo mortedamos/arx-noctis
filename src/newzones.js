@@ -95,6 +95,27 @@ function softened(img, px) {
   const blur = canvasOf(w * 3, h * 3), q = blur.getContext('2d'); q.filter = 'blur(' + px + 'px)'; q.drawImage(big, 0, 0); q.filter = 'none';
   const out = canvasOf(w, h); out.getContext('2d').drawImage(blur, -w, -h); return out;
 }
+// A stretch of shelf that is not in order, x0 .. x0 + w, standing on the board at `floor`: books slumped against their neighbour, or lying in a stack, or a stack whose top one has slipped askew, or a leaning pile.
+function untidy(m, x0, w, floor, seed) {
+  let k = 0; const rnd = () => hash1(seed * 12.9898 + (++k) * 37.719), colour = () => SPINES[(rnd() * SPINES.length) | 0], box = (x, y, bw, bh, c) => { m.fillStyle = c; m.fillRect(Math.round(x), Math.round(y), bw, bh); };
+  const flat = (x, y, len, thick, c) => { box(x, y - thick, len, thick, c); box(x, y - thick, len, 1, 'rgba(255,255,255,0.16)'); box(x, y - 1, len, 1, 'rgba(0,0,0,0.4)'); if (rnd() < 0.5) box(x + 2, y - thick + 1, len - 3, thick - 2, '#8d7c5c'); else box(x + 3, y - thick + 1, 1, thick - 2, 'rgba(230,200,120,0.55)'); };          // (a book on its side: its leaves at one end, or a gilt band)
+  const roll = rnd(), kind = roll < 0.4 ? 0 : roll < 0.65 ? 2 : roll < 0.85 ? 3 : 1;          // (slumped most often, then askew, then a leaning pile, then plain flat)
+  if (kind === 0) {          // two or three slumped to the right, against the first book still standing
+    const slope = 0.28 + rnd() * 0.3; let right = x0 + w;
+    for (let n = 2 + (rnd() < 0.45 ? 1 : 0); n > 0; n--) {
+      const bw = 4 + ((rnd() * 2) | 0), hh = 18 + ((rnd() * 7) | 0), foot = right - bw - Math.round(slope * hh), c = colour();
+      if (foot < x0) break;
+      for (let j = 0; j < hh; j++) { const x = foot + Math.round(j * slope), y = floor - j - 1; box(x, y, bw, 1, c); box(x, y, 1, 1, 'rgba(255,255,255,0.15)'); box(x + bw - 1, y, 1, 1, 'rgba(0,0,0,0.38)'); if (j === hh - 5) box(x, y, bw, 1, 'rgba(230,200,120,0.5)'); }
+      right -= bw + 1;
+    }
+  } else if (kind === 3) {          // a pile that leans: each book set a little further over than the one under it
+    const step = (rnd() < 0.5 ? -1 : 1) * (0.9 + rnd() * 0.8); let y = floor;
+    for (let n = 5 + ((rnd() * 3) | 0), i = 0; i < n; i++) { const len = 13 + ((rnd() * 5) | 0); flat(x0 + 6 + (step < 0 ? 6 : 0) + step * i, y, len, 3, colour()); y -= 3; }
+  } else {          // a few lying flat; (kind 2) with one more on top that has slipped askew
+    let y = floor; for (let n = 2 + ((rnd() * 3) | 0); n > 0; n--) { const thick = 3 + ((rnd() * 2) | 0); flat(x0 + 3 + ((rnd() * 5) | 0), y, 15 + ((rnd() * 7) | 0), thick, colour()); y -= thick; }
+    if (kind === 2) { const len = 15 + ((rnd() * 5) | 0), tilt = 0.22 + rnd() * 0.18, down = rnd() < 0.5, c = colour(); for (let i = 0; i < len; i++) { const x = x0 + 6 + i, yy = y - 4 - Math.round((down ? len - 1 - i : i) * tilt); box(x, yy, 1, 4, c); box(x, yy, 1, 1, 'rgba(255,255,255,0.18)'); box(x, yy + 3, 1, 1, 'rgba(0,0,0,0.38)'); } }
+  }
+}
 function libraryStrips() {
   if (LIB) return LIB;
   // far: a wall of tall gothic windows with cold moonlight, between stone piers
@@ -105,17 +126,21 @@ function libraryStrips() {
     const gl = f.createLinearGradient(0, 20, 0, 190); gl.addColorStop(0, 'rgba(120,150,210,0.45)'); gl.addColorStop(1, 'rgba(70,90,150,0.18)'); f.fillStyle = gl; f.beginPath(); f.moveTo(x + 12, 190); f.lineTo(x + 12, 72); f.quadraticCurveTo(x + 12, 34, x + 40, 24); f.quadraticCurveTo(x + 68, 34, x + 68, 72); f.lineTo(x + 68, 190); f.fill();
     f.fillStyle = '#0a0806'; f.fillRect(x + 38, 24, 4, 168); for (const yy of [70, 110, 150]) f.fillRect(x + 12, yy, 56, 3);
   }
-  // mid: the shelves - five rows of spines in a dark oak frame, a pointed arch of wood over each bay
-  const mid = canvasOf(320, 192), m = mid.getContext('2d');
-  m.fillStyle = '#160f0a'; m.fillRect(0, 0, 320, 192);
-  for (let bay = 0; bay < 2; bay++) {
-    const bx = bay * 160 + 6, bw = 148; m.fillStyle = '#2a1a0e'; m.fillRect(bx, 0, bw, 192); m.fillStyle = '#3a2614'; m.fillRect(bx, 0, 4, 192); m.fillRect(bx + bw - 4, 0, 4, 192);
-    for (let row = 0; row < 5; row++) {
-      const ry = 8 + row * 36; m.fillStyle = '#0e0905'; m.fillRect(bx + 4, ry, bw - 8, 30);
+  // mid: the shelves - five rows of spines in a dark oak frame, a pointed arch of wood over each bay.  Most shelves stand in their rows; here and there (about one shelf in three) somebody has been at them (untidy).
+  // The bindings repeat every two bays as they always did; the untidiness only every four bays and two heights, so that the same slumped book is never seen twice at once.
+  const mid = canvasOf(640, 384), m = mid.getContext('2d');
+  m.fillStyle = '#160f0a'; m.fillRect(0, 0, 640, 384);
+  for (let across = 0; across < 4; across++) {
+    const bay = across % 2, bx = across * 160 + 6, bw = 148; m.fillStyle = '#2a1a0e'; m.fillRect(bx, 0, bw, 384); m.fillStyle = '#3a2614'; m.fillRect(bx, 0, 4, 384); m.fillRect(bx + bw - 4, 0, 4, 384);
+    for (let up = 0; up < 10; up++) {
+      const row = up % 5, ry = Math.floor(up / 5) * 192 + 8 + row * 36; m.fillStyle = '#0e0905'; m.fillRect(bx + 4, ry, bw - 8, 30);
+      const seed = across * 41 + up * 7, odd = hash1(seed * 1.31 + 5) < 0.34 ? { x: bx + 14 + ((hash1(seed * 2.17 + 1) * (bw - 56)) | 0), w: 28 } : null;          // (the stretch of this shelf that is out of order, if any)
       for (let px = bx + 6, i = 0; px < bx + bw - 8; i++) { const w = 3 + ((hash1(bay * 9 + row * 3.1 + i) * 4) | 0), hh = 18 + ((hash1(row * 7.7 + i * 1.3 + bay) * 11) | 0), lean = hash1(i * 2.9 + row) > 0.93;
+        if (odd && px < odd.x + odd.w && px + w > odd.x) { px = odd.x + odd.w; continue; }
         if (hash1(i * 6.1 + row * 2.3 + bay * 5) > 0.9) { px += 5; continue; }
         m.fillStyle = SPINES[((hash1(bay * 4 + row * 5.3 + i * 1.9) * SPINES.length) | 0) % SPINES.length]; m.fillRect(px, ry + 30 - hh, w, hh); m.fillStyle = 'rgba(255,255,255,0.14)'; m.fillRect(px, ry + 30 - hh, 1, hh); m.fillStyle = 'rgba(0,0,0,0.35)'; m.fillRect(px + w - 1, ry + 30 - hh, 1, hh);
         if (lean) { m.fillStyle = '#0e0905'; m.fillRect(px + w, ry + 30 - hh, 2, 4); } m.fillStyle = 'rgba(230,200,120,0.5)'; m.fillRect(px, ry + 30 - hh + 4, w, 1); px += w + (lean ? 2 : 0); }
+      if (odd) untidy(m, odd.x, odd.w, ry + 30, seed);
       m.fillStyle = '#4a3018'; m.fillRect(bx + 2, ry + 30, bw - 4, 4); m.fillStyle = '#6a4626'; m.fillRect(bx + 2, ry + 30, bw - 4, 1);
     }
   }
@@ -208,7 +233,7 @@ function paintIceCave(g, room, camX, camY, t) {
 // These two backgrounds are built from several full-picture layers (a gradient, an aurora, two scrolling strips, a dark veil).  Done straight onto the game canvas, which is several times larger than the picture
 // (it is scaled up for sharpness), every layer costs a full-screen blend; so they are painted onto a picture-sized buffer instead and that is stamped on once - the same look, a fraction of the work.
 let BG = null;
-function viaBuffer(g, paint, room, camX, camY, t) {
+export function viaBuffer(g, paint, room, camX, camY, t) {
   if (!BG) BG = canvasOf(W, H); const b = BG.getContext('2d'); b.clearRect(0, 0, W, H); paint(b, room, camX, camY, t);
   const sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.drawImage(BG, 0, 0, W, H); g.imageSmoothingEnabled = sm;
 }
@@ -218,7 +243,7 @@ export const drawIceCave = (g, room, camX, camY, t) => viaBuffer(g, paintIceCave
 // ---------------------------------------------------------------------------------------------- a foreground pass: out-of-focus shapes close to the lens, sliding past faster than the ground, drawn over the hero
 // (kept to the edges of the picture so that nothing you need to see is ever behind them)
 export function drawForeground(g, room, camX, camY, t) {
-  const th = room.theme; if (th !== 'library' && th !== 'ice') return;
+  const th = room.theme; if ((th !== 'library' && th !== 'ice') || room.charnel) return;          // (the Charnel Stacks have no bookcases at the lens: half the room is crypt)
   g.save();
   if (th === 'ice') {                                                          // icicles close to the lens, hanging from the top edge
     const span = 120, par = 1.7, off = -(((camX * par) % span) + span) % span;

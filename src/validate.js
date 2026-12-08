@@ -109,7 +109,7 @@ export function simulateChain(of, o) {
     if (dashT > 0) { dashT--; e.vx = dir * DASH_V; e.vy = 0; if (dashT === 0) e.vx = dir * 2.2; }
     else { e.vx = approach(e.vx, dir * RUN, AIRACC); e.vy = Math.min(e.vy + GRAV, MAXFALL); }
     moveX(e, room); moveY(e, room); maxX = Math.max(maxX, e.x); if (o.trace && step % 12 === 0) o.trace.push([step, Math.round(e.x), Math.round(e.y), Math.round(e.vy * 10) / 10, dashT]);
-    if (o.stopX && e.x >= o.stopX && e.y < o.stopY) return { x: e.x, y: e.y, step, maxX, over: true };          // (far enough, and still above the floor: it has crossed)
+    if (o.stopX && (dir > 0 ? e.x >= o.stopX : e.x <= o.stopX) && e.y < o.stopY) return { x: e.x, y: e.y, step, maxX, over: true };          // (far enough, and still above the floor: it has crossed)
     if (e.onGround && step > 3) return { x: e.x, y: e.y, step, maxX };
     if (e.y > room.ph + 40 || inSpikes(room, e)) return null;
   }
