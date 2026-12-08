@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { W, H, rand, clamp, noise1, TAU } from './util.js';
 import { Cloak } from './cloak.js';
 import { Shafts } from './shafts.js';
+import { SkyClouds } from './skyclouds.js';
 import { Post } from './post.js';
 import { Slashes } from './slash.js';
 import { FlameBlades } from './flameblade.js';
@@ -393,6 +394,7 @@ export class FX {
     this.focus = null;                              // the hero's position {x, y}: wisps will not let it come near
     this.cloak = new Cloak(this.scene);          // the hero's white cloak (see cloak.js)
     this.shafts = new Shafts(this.scene);        // moonlight through the tall windows (see shafts.js)
+    this.skyClouds = new SkyClouds(this.scene);  // cloud drifting across, high in the open air (see skyclouds.js)
     this.slashes = new Slashes(this.scene);      // the sword swipes (see slash.js)
     this.blades = new FlameBlades(this.scene);   // flaming blades (see flameblade.js)
     this.salt = new SaltGrains(this.scene);      // thrown salt and the beds it lies in (see salt.js)
@@ -424,7 +426,7 @@ export class FX {
   // wipe everything (used when changing rooms)
   reset() {
     this.water = []; this.waterU.uN.value = 0; this.waterMesh.visible = false;
-    this.slashes.reset(); this.salt.reset(); this.ash.reset(); this.chips.reset(); this.blades.reset(); this.shafts.reset(); this.ripples.length = 0;
+    this.slashes.reset(); this.salt.reset(); this.ash.reset(); this.chips.reset(); this.blades.reset(); this.shafts.reset(); this.skyClouds.reset(); this.ripples.length = 0;
     this.add.n = 0; this.alpha.n = 0; this.gusts.length = 0; this.wisps.set(0); this.lights.length = 0; this.pendingThunder.length = 0; this.flashA = 0; this.hurt = 0;
     for (const q of this.quads) { q.m.visible = false; this.quadPool.push(q.m); } this.quads.length = 0;
     for (const b of this.bolts) { for (const m of b.parts) { this.scene.remove(m); m.material.dispose(); } for (const g of b.geos) g.dispose(); } this.bolts.length = 0;
@@ -681,6 +683,7 @@ export class FX {
     { const R = this.rainU; R.uCount.value = this.rainCount === undefined ? 0.52 : this.rainCount; R.uAmt.value += ((this.ambient === 'rain' ? (this.rainK === undefined ? 1 : this.rainK) : 0) - R.uAmt.value) * 0.06; this.rainMesh.visible = R.uAmt.value > 0.01; if (this.rainMesh.visible) R.uTime.value = this.time; }          // (rain: one full-screen shader, fading in and out)
     if (this.waterMesh.visible) { this.pickWater(); this.waterU.uCam.value.set(this.camX + this.shakeX, this.camY + this.shakeY); this.waterU.uTime.value = this.time; }
     this.add.mat.uniforms.uTime.value = this.time; this.alpha.mat.uniforms.uTime.value = this.time; this.blades.tick(this.time);
+    this.skyClouds.tick(this.time, this.camX, this.camY, W, H);
     this.add.upload(); this.alpha.upload(); this.salt.upload(); this.ash.upload(); this.chips.upload();
     for (const q of this.quads) {
       const t = q.hold ? 0.5 : clamp(q.life / q.max, 0, 1), m = q.m, uu = m.userData.mat.uniforms;

@@ -2318,7 +2318,7 @@ function genUpperHall(id, spec, r) {
 
 // ------------------------------------------------------------------------------------------------ THE PINNACLE (on the roof of the High Tower: the highest place in the castle)
 // Two screens wide and three high, open to the storm, in the Parapets' look and with their music.  A spire stands in the middle of the roof, and planks go up round it and out over the drop to the little floor at its head,
-// where a Tinctura Exaltationis waits.  The double jump is all it asks.  A fall lands him on the roof again: only the climb is lost.  The view behind sinks and shrinks as he goes up (world.js drawVista, def.aloft).
+// where a Tinctura Exaltationis waits.  The double jump is all it asks.  A fall lands him on the roof again: only the climb is lost.  The view behind sinks as he goes up (world.js drawVista, def.aloft), and cloud drifts across him (skyclouds.js).
 const PIN = { w: 48, h: 42, floor: 40, spire: 22, door: 40, top: 7 };
 const PIN_STEPS = [[29, 5, 36], [36, 5, 32], [28, 4, 28], [18, 4, 25], [8, 4, 21], [2, 4, 17], [11, 4, 14], [20, 4, 11], [29, 4, 9]];          // [column, length, row], from the roof up
 function genPinnacle(id, spec, r) {

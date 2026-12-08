@@ -1,5 +1,5 @@
 // HIGH ABOVE THE WORLD: the paintings of the Pinnacle, the room on top of the High Tower (levelgen genPinnacle).  The spire he climbs, the pennants streaming from it in the wind, the moon grown large, and far under his
-// feet the roofs of Arx Noctis.  (The land beyond them is the Parapets' own view, drawn by world.js drawVista, which sinks it and shrinks it as he climbs.)  Everything is painted once, one dot to a game pixel.
+// feet the roofs of Arx Noctis.  (The land beyond them is the Parapets' own view, drawn by world.js drawVista, which sinks it as he climbs.  The cloud that drifts across him is skyclouds.js.)  Everything is painted once, one dot to a game pixel.
 import { W, H, hash1 } from './util.js';
 import { masonry, grain, chipEdges } from './masonry.js';
 import { sigilArt } from './sigil.js';
@@ -63,12 +63,14 @@ export function drawPennant(g, x, y, t, d) {
 }
 
 // ------------------------------------------------------------------------------------------------ THE MOON, grown large (he is that much nearer)
+const MOON_SIZE = 52;
 let MOON = null;
 function moonArt() {
   if (MOON) return MOON;
-  const S = 64; MOON = canvas(S, S); const g = MOON.getContext('2d'), img = g.createImageData(S, S), a = img.data;
+  const S = MOON_SIZE; MOON = canvas(S, S); const g = MOON.getContext('2d'), img = g.createImageData(S, S), a = img.data;
   const TONES = [[232, 244, 240], [206, 228, 226], [170, 200, 206], [134, 168, 182]];
   const seas = [[22, 22, 11], [38, 30, 9], [27, 43, 7], [44, 45, 5], [17, 36, 5], [40, 15, 4]];
+  for (const sea of seas) for (let j = 0; j < 3; j++) sea[j] *= S / 64;          // (the seas were laid out for a disc 64 across)
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
     const dx = x + 0.5 - S / 2, dy = y + 0.5 - S / 2, r = Math.hypot(dx, dy); if (r > S / 2 - 1) continue;
     let tone = (dx + dy) / S > 0.28 ? 1 : 0;          // (a little darker down and to the right)
@@ -79,16 +81,16 @@ function moonArt() {
   }
   g.putImageData(img, 0, 0); return MOON;
 }
-// the sky itself: night blue, stars that show better the higher he is, and the moon.  up: 0 at the foot of the room .. 1 at its top
-export function drawAloftSky(g, up, camX, t) {
+// the sky itself: night blue, stars and the moon.  None of it changes with his height: it is all too far off for that
+export function drawAloftSky(g, camX, t) {
   const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#060917'); sky.addColorStop(0.62, '#131c38'); sky.addColorStop(1, '#26345a'); g.fillStyle = sky; g.fillRect(0, 0, W, H);
   for (let i = 0; i < 90; i++) {
     const x = Math.round((((hash1(i * 7.13) * (W + 80) - camX * 0.006) % (W + 80)) + W + 80) % (W + 80) - 40), y = Math.round(hash1(i * 3.71 + 5) * 150), tw = 0.55 + 0.45 * Math.sin(t * 0.03 + i * 2.7);
-    g.fillStyle = 'rgba(220,230,255,' + ((0.18 + 0.55 * up) * tw * (i % 7 ? 0.7 : 1)).toFixed(3) + ')'; g.fillRect(x, y, 1, 1); if (i % 17 === 0) { g.fillRect(x - 1, y, 3, 1); g.fillRect(x, y - 1, 1, 3); }
+    g.fillStyle = 'rgba(220,230,255,' + (0.55 * tw * (i % 7 ? 0.7 : 1)).toFixed(3) + ')'; g.fillRect(x, y, 1, 1); if (i % 17 === 0) { g.fillRect(x - 1, y, 3, 1); g.fillRect(x, y - 1, 1, 3); }
   }
-  const size = Math.round(40 + 24 * up), mx = Math.round(W - 92 - camX * 0.01), my = Math.round(38 + 10 * up);
+  const size = MOON_SIZE, mx = Math.round(W - 92 - camX * 0.01), my = 42;
   const halo = g.createRadialGradient(mx, my, size * 0.4, mx, my, size * 1.7); halo.addColorStop(0, 'rgba(170,210,235,0.34)'); halo.addColorStop(1, 'rgba(170,210,235,0)'); g.fillStyle = halo; g.fillRect(mx - size * 2, my - size * 2, size * 4, size * 4);
-  const sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.drawImage(moonArt(), Math.round(mx - size / 2), Math.round(my - size / 2), size, size); g.imageSmoothingEnabled = sm;
+  const sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.drawImage(moonArt(), Math.round(mx - size / 2), Math.round(my - size / 2)); g.imageSmoothingEnabled = sm;
 }
 
 // ------------------------------------------------------------------------------------------------ THE ROOFS OF THE CASTLE, far under his feet

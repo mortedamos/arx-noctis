@@ -495,48 +495,48 @@ function paintBridgeTower(g, fx, fy) {
 // the night, drawn small and slow-scrolling so that they lie far below; the river, the bridge, the fires and the mist are drawn here.  The horizon stands high: this is a view DOWN.
 let VISTA = null;
 const vistaArt = () => VISTA || (VISTA = { peaks: tinted(IMG.cemetery_mountains, [1.1, 1.5, 1.85]), town: tinted(IMG.town_mid, [0.62, 0.66, 0.95]), graves: tinted(IMG.cemetery_graveyard, [1.3, 1.6, 1.9]), mire: tinted(IMG.swamp_trees, [0.75, 1.15, 1.0]) });
-// (room.aloft - the Pinnacle, on top of the High Tower: a taller sky with a greater moon, and as he climbs the land sinks away below him and grows small (up: 0 at the foot of the room .. 1 at its top), the roofs of the
-// castle drop out of sight and a bank of cloud passes UNDER him: aloft.js)
+// (room.aloft - the Pinnacle, on top of the High Tower: a taller sky with a greater moon, and as he climbs the land sinks away below him (up: 0 at the foot of the room .. 1 at its top), the roofs of the castle drop
+// out of sight and a bank of cloud passes UNDER him: aloft.js.  `up` only ever MOVES things: nothing grows, shrinks or brightens with it, or the whole view pulses each time he jumps.  Cloud drifts across him too: skyclouds.js)
 function drawVista(g, room, camX, camY, t) {
-  const aloft = !!room.aloft, up = aloft ? Math.max(0, Math.min(1, 1 - camY / Math.max(1, room.ph - H))) : 0, k = 1 - 0.38 * up;          // (k: how big the land is seen)
+  const aloft = !!room.aloft, up = aloft ? Math.max(0, Math.min(1, 1 - camY / Math.max(1, room.ph - H))) : 0;
   const A = vistaArt(), hz = aloft ? Math.round(110 + 64 * up) : Math.round(104 - camY * 0.4), wrap = (v, n) => ((v % n) + n) % n;
-  if (aloft) { drawAloftSky(g, up, camX, t); drawClouds(g, 'storm', camX, hz - 90, t, 0.75 - 0.4 * up, 2); }
+  if (aloft) { drawAloftSky(g, camX, t); drawClouds(g, 'storm', camX, hz - 90, t, 0.55, 2); }
   else {
     g.fillStyle = '#0b1020'; g.fillRect(0, 0, W, H);
     layerScaled(g, IMG.moon_sky, 0.5, camX * 0.012 + 40, hz - 150);
     drawClouds(g, 'storm', camX, hz - 92, t);
   }
-  layerScaled(g, A.peaks, 0.45 * k, camX * 0.035, hz - 36 * k);
-  const land = g.createLinearGradient(0, hz + 8, 0, H); land.addColorStop(0, '#34405e'); land.addColorStop(0.45, '#233248'); land.addColorStop(1, '#162230'); g.fillStyle = land; g.fillRect(0, hz + 12 * k, W, H - hz - 12 * k);
+  layerScaled(g, A.peaks, 0.45, camX * 0.035, hz - 36);
+  const land = g.createLinearGradient(0, hz + 8, 0, H); land.addColorStop(0, '#34405e'); land.addColorStop(0.45, '#233248'); land.addColorStop(1, '#162230'); g.fillStyle = land; g.fillRect(0, hz + 12, W, H - hz - 12);
   // Prague, small on its bank - and still alight, once the Warden's torches have been thrown
-  layerScaled(g, A.town, 0.25 * k, camX * 0.07, hz - 24 * k);
+  layerScaled(g, A.town, 0.25, camX * 0.07, hz - 24);
   const fires = !room.flags || room.flags.village_fire;
   g.save(); g.globalCompositeOperation = 'lighter';
   for (let i = 0; i < 26; i++) {
-    const x = wrap(hash1(i * 7.31) * 640 - camX * 0.07, 640) - 60, y = hz + (12 + hash1(i * 3.17) * 24) * k; if (x < -8 || x > W + 8) continue;
+    const x = wrap(hash1(i * 7.31) * 640 - camX * 0.07, 640) - 60, y = hz + 12 + hash1(i * 3.17) * 24; if (x < -8 || x > W + 8) continue;
     if (fires && i % 2 === 0) { const f = 0.7 + 0.3 * Math.sin(t * 0.17 + i * 2.1) * Math.sin(t * 0.07 + i), big = i % 6 === 0 ? 2 : 1;
       g.fillStyle = 'rgba(255,100,20,' + (0.2 * f).toFixed(3) + ')'; g.fillRect(Math.round(x) - 5 * big, Math.round(y) - 4 * big, 11 * big, 8 * big); g.fillStyle = 'rgba(255,140,40,' + (0.7 * f).toFixed(3) + ')'; g.fillRect(Math.round(x) - big, Math.round(y - 2 * big * f), 2 * big + 1, 2 * big + 1); g.fillStyle = 'rgba(255,225,140,' + (0.95 * f).toFixed(3) + ')'; g.fillRect(Math.round(x), Math.round(y - 3 * big * f), big, 2 * big); }
     else { g.fillStyle = 'rgba(255,200,120,0.5)'; g.fillRect(Math.round(x), Math.round(y), 1, 1); }          // (a lit window)
   }
   g.restore();
   // the Vltava, broad below, with the moon on it
-  const ry = Math.round(hz + 34 * k), water = g.createLinearGradient(0, ry, 0, ry + 36 * k); water.addColorStop(0, '#5877a8'); water.addColorStop(1, '#314a75'); g.fillStyle = water;
-  for (let x = 0; x < W; x += 4) { const w = x + camX * 0.1, top = Math.round(ry + Math.sin(w * 0.021) * 2); g.fillRect(x, top, 4, ry + Math.round(38 * k) - top); }
-  g.fillStyle = 'rgba(170,200,235,0.55)'; for (let i = 0; i < 34; i++) { const x = wrap(hash1(i * 5.7) * 520 - camX * 0.1 + t * 0.03, 520) - 60, d = hash1(i * 9.1); if (Math.sin(t * 0.04 + i * 1.9) > 0.1) g.fillRect(Math.round(x), Math.round(ry + (3 + d * 28) * k), 2 + Math.round(d * 3), 1); }
+  const ry = Math.round(hz + 34), water = g.createLinearGradient(0, ry, 0, ry + 36); water.addColorStop(0, '#5877a8'); water.addColorStop(1, '#314a75'); g.fillStyle = water;
+  for (let x = 0; x < W; x += 4) { const w = x + camX * 0.1, top = Math.round(ry + Math.sin(w * 0.021) * 2); g.fillRect(x, top, 4, ry + 38 - top); }
+  g.fillStyle = 'rgba(170,200,235,0.55)'; for (let i = 0; i < 34; i++) { const x = wrap(hash1(i * 5.7) * 520 - camX * 0.1 + t * 0.03, 520) - 60, d = hash1(i * 9.1); if (Math.sin(t * 0.04 + i * 1.9) > 0.1) g.fillRect(Math.round(x), Math.round(ry + 3 + d * 28), 2 + Math.round(d * 3), 1); }
   const bx = wrap(150 - camX * 0.1, 640) - 130;
-  if (aloft) { g.save(); g.translate(bx + 50, ry); g.scale(k, k); g.translate(-bx - 50, -ry); charlesBridge(g, bx, ry, t); g.restore(); } else charlesBridge(g, bx, ry, t);
+  charlesBridge(g, bx, ry, t);
   // the graveyard on its hills, and the mire nearer in
-  layerScaled(g, A.graves, 0.4 * k, camX * 0.15, hz + 60 * k);
+  layerScaled(g, A.graves, 0.4, camX * 0.15, hz + 60);
   for (let i = -1; i < 5; i++) {          // (the mire: clumps of its great gnarled trees, small and far below, with the water between)
-    const span = 150, x = i * span + 40 - wrap(camX * 0.24, span), n = Math.round((x + camX * 0.24) / span), sc = (0.24 + 0.08 * hash1(n * 3.3)) * k, w = A.mire.width * sc, h = A.mire.height * sc;
-    if (hash1(n * 7.7) < 0.75) g.drawImage(A.mire, Math.round(x + hash1(n) * 40), Math.round((aloft ? hz + 112 * k : H + 6) - h), Math.round(w), Math.round(h));
+    const span = 150, x = i * span + 40 - wrap(camX * 0.24, span), n = Math.round((x + camX * 0.24) / span), sc = 0.24 + 0.08 * hash1(n * 3.3), w = A.mire.width * sc, h = A.mire.height * sc;
+    if (hash1(n * 7.7) < 0.75) g.drawImage(A.mire, Math.round(x + hash1(n) * 40), Math.round((aloft ? hz + 112 : H + 6) - h), Math.round(w), Math.round(h));
   }
   // the depth of air between: mist lying in the valleys, thickest at the foot
-  for (const [y, a] of [[hz + 6 * k, 0.2], [hz + 40 * k, 0.12], [hz + 66 * k, 0.14]]) { const m = g.createLinearGradient(0, y - 10, 0, y + 16); m.addColorStop(0, 'rgba(110,130,175,0)'); m.addColorStop(0.5, 'rgba(110,130,175,' + a + ')'); m.addColorStop(1, 'rgba(110,130,175,0)'); g.fillStyle = m; g.fillRect(0, y - 10, W, 26); }
+  for (const [y, a] of [[hz + 6, 0.2], [hz + 40, 0.12], [hz + 66, 0.14]]) { const m = g.createLinearGradient(0, y - 10, 0, y + 16); m.addColorStop(0, 'rgba(110,130,175,0)'); m.addColorStop(0.5, 'rgba(110,130,175,' + a + ')'); m.addColorStop(1, 'rgba(110,130,175,0)'); g.fillStyle = m; g.fillRect(0, y - 10, W, 26); }
   const deep = g.createLinearGradient(0, H - 40, 0, H); deep.addColorStop(0, 'rgba(4,6,12,0)'); deep.addColorStop(1, 'rgba(4,6,12,0.75)'); g.fillStyle = deep; g.fillRect(0, H - 40, W, 40);
   if (aloft) {
     drawRoofs(g, camX, H - 104 + 170 * up);          // (the castle itself, right under the tower)
-    drawClouds(g, 'moon', camX * 3, hz + 14, t * 2.4, 0.2 + 0.7 * up, 1); drawClouds(g, 'storm', camX * 5 + 300, H - 58, t * 3.6, 0.75 * up, 1);          // (cloud drifting past BELOW him, thicker the higher he stands)
+    drawClouds(g, 'moon', camX * 3, hz + 14, t * 2.4, 0.6, 1); drawClouds(g, 'storm', camX * 5 + 300, H - 58, t * 3.6, 0.4, 1);          // (cloud drifting past BELOW him)
   }
 }
 
