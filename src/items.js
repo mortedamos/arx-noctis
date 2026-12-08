@@ -9,7 +9,7 @@ import { COLORS } from './fx.js';
 import { T, rand, clamp, choice } from './util.js';
 import { TILE } from './world.js';
 
-import { ITEMS, ITEM_ORDER, itemCount, addItem, randomItemId } from './itemdata.js';
+import { ITEMS, ITEM_ORDER, itemCount, addItem, randomItemId, exalt } from './itemdata.js';
 export { ITEMS, ITEM_ORDER, itemCount, addItem, randomItemId };
 
 const hitId = () => -Math.floor(Math.random() * 1e9) - 1e6;
@@ -228,11 +228,12 @@ const START_POWER = 8, ITEM_SHARE = 0.75, itemK = atk => 1 + ITEM_SHARE * (atk /
 export function releaseItem(g, p, id) {            // called mid-animation
   const S = g.save; if (itemCount(S, id) <= 0) return; S.items[id]--;
   const atk = p.atkPower, k = itemK(atk), d = p.dir, x = p.x + d * 12, y = p.y - (p.crouch ? 13 : 24);
+  const hit = (base, least) => exalt(Math.max(least, Math.round(base * k)), S.flags.tinct);          // (each Tinctura Exaltationis found makes it 3% more: itemdata.js)
   switch (id) {
-    case 'dagger': g.addProjectile(new Dagger(g, x, y, d, Math.max(2, Math.round(5.6 * k)))); A.sfx('slash'); break;
-    case 'torch': g.addProjectile(new ThrownTorch(g, x, y - 2, d, Math.max(1, Math.round(2.6 * k)), Math.max(1, Math.round(1.76 * k)))); A.sfx('cast'); break;
-    case 'marrow': g.addProjectile(new MagicArrow(g, x, y, d, Math.max(2, Math.round(5.36 * k)))); A.sfx('cast'); break;
-    case 'salt': g.addProjectile(new SaltThrow(g, x, y - 2, d, Math.max(1, Math.round(1.96 * k)))); A.sfx('cast'); break;
+    case 'dagger': g.addProjectile(new Dagger(g, x, y, d, hit(5.6, 2))); A.sfx('slash'); break;
+    case 'torch': g.addProjectile(new ThrownTorch(g, x, y - 2, d, hit(2.6, 1), hit(1.76, 1))); A.sfx('cast'); break;
+    case 'marrow': g.addProjectile(new MagicArrow(g, x, y, d, hit(5.36, 2))); A.sfx('cast'); break;
+    case 'salt': g.addProjectile(new SaltThrow(g, x, y - 2, d, hit(1.96, 1))); A.sfx('cast'); break;
     case 'bandage': p.healT = 100; p.healPer = S.maxHp * 0.35 / 100; A.sfx('heal'); g.fx.ring(p.x, p.y - 18, 20, [0.95, 0.95, 0.9], 18, 0.2); g.popup(p.x, p.y - 42, 'PANACEA', '#f2efe6'); break;
   }
   if (S.items[id] <= 0) delete S.items[id];

@@ -29,3 +29,12 @@ export function sigilArt() {
   for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) if (p[j][i]) { g.fillStyle = COL[p[j][i]]; g.fillRect(i + 1, j + 1, 1, 1); }
   return art;
 }
+
+// the same sun painted large, still one dot to a game pixel (the small one blown up shows as blocks): it stands behind the words of the opening scroll
+let great = null;
+export function greatSigil(k = 8) {
+  if (great) return great;
+  const n = Math.round(S * k); great = document.createElement('canvas'); great.width = great.height = n; const g = great.getContext('2d');
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const c = dot((i + 0.5) / k - S / 2, (j + 0.5) / k - S / 2); if (c) { g.fillStyle = COL[c]; g.fillRect(i, j, 1, 1); } }
+  return great;
+}

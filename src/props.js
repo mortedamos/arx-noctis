@@ -9,9 +9,10 @@ import { Audio_ as A } from './audio.js';
 import { COLORS } from './fx.js';
 import { T, rand, dist, overlap, TAU, choice } from './util.js';
 import { ENCH, ENCH_TYPES, ENCH_BIAS, TUNE } from './enchant.js';
-import { ITEMS, addItem, itemFull, randomItemId } from './itemdata.js';
+import { ITEMS, ITEM_ORDER, addItem, itemFull, randomItemId, takeVas, VAS_NAME, TINCT, TINCT_COUNT } from './itemdata.js';
 import { letterTitle, markPage } from './letters.js';
 import { drawDeco } from './decor.js';
+import { candleArt, CANDLE_H } from './candleart.js';
 
 export const ABILITIES = {
   djump: { name: 'AETHER FEATHER', desc: 'PRESS JUMP AGAIN IN MIDAIR TO DOUBLE JUMP.', icon: 'feather', color: [0.6, 0.85, 1] },
@@ -39,6 +40,9 @@ export const UPGRADES = {
   seal: { name: 'TEMPORAL SEAL', desc: '', icon: 'seal', color: [0.82, 0.62, 1] },          // (the puzzle rooms' prize; each adds to how long a sword enchantment lasts - enchant.js.  No line under its name: the timer on screen shows what it does)
   hoard: { name: 'A HOARD', desc: 'SOMEONE HID THIS AWAY LONG AGO: GOLD, A GREAT DEAL OF IT.', icon: 'coin', color: [1, 0.85, 0.3] },
   shoes: { name: 'SHOES OF HERMES', desc: 'MOVE 10% FASTER', icon: 'shoes', color: [1, 0.45, 0.95] },          // (its id is the flag 'got_shoes': the Player reads it)
+  tinctura: { name: 'TINCTURA EXALTATIONIS', desc: '', icon: 'tinctura', color: [1, 0.66, 0.28], soft: true },          // (thrown items hit 3% harder for each: itemdata.js.  Its words say how much they now add up to: see collect)
+  // VAS MULTIPLICATIONIS, one kind for each thing it can hold more of (itemdata.js VAS)
+  ...Object.fromEntries(ITEM_ORDER.map(id => ['vas_' + id, { name: 'VAS MULTIPLICATIONIS', desc: '', icon: 'vas_' + id, color: [0.56, 0.36, 0.86], vas: id, soft: true }])),
 };
 export const iconFrame = name => ICON.indexOf(name);
 const pageUpgrade = n => ({ name: 'A PAGE: ' + letterTitle(n), desc: 'A LETTER, FOLDED SMALL. IT IS KEPT IN LETTERS, IN THE PAUSE MENU.', icon: 'scroll', color: [0.95, 0.9, 0.75] });
@@ -210,6 +214,25 @@ export class SecretCase {
   }
 }
 
+// A BOOK THAT STICKS OUT (the Reading Gallery).  UP pulls it, and the whole case slides aside from the door behind it.  It asks for no prompt: it has to be noticed.  (Flag o.id; levelgen lateDoor, decor 'shutcase'.)
+export class BookPull {
+  constructor(x, y, o = {}) { this.x = x; this.y = y; this.id = o.id; this.open = !!o.open; this.k = this.open ? 1 : 0; this.t = 0; this.dead = false; this.quiet = true; }
+  get box() { return { x: this.x - 9, y: this.y - 36, w: 18, h: 36 }; }
+  get slid() { const q = this.k; return q * q * (3 - 2 * q); }
+  interact(g) { if (this.open) return false; this.open = true; g.save.flags[this.id] = true; g.saveGame(); A.sfx('click'); A.sfx('gear'); g.shake(1.2, 70); return true; }
+  update(g) {
+    this.t++;
+    if (this.open && this.k < 1) { this.k = Math.min(1, this.k + 1 / 80); if (this.t % 3 === 0) g.fx.emit({ x: this.x - this.slid * 34 + rand(-14, 14), y: this.y - 1, vx: rand(0.1, 0.5), vy: -rand(0, 0.3), life: 34, s0: 5, s1: 2, c0: [0.6, 0.5, 0.4], a0: 0.5, a1: 0, kind: 0 }); if (this.t % 26 === 0) A.sfx('crumble'); }
+    (g.room.slid ||= {})[this.id] = this.slid;
+  }
+  draw(ctx, cx, cy) {
+    const x = Math.round(this.x - cx - this.slid * 34), y = Math.round(this.y - cy), out = this.open ? 4 : 2;          // (on the middle shelf of the case it works)
+    ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(x + 1, y - 28 + out, 7, 13);
+    ctx.fillStyle = '#12060a'; ctx.fillRect(x - 1, y - 29 + out, 7, 14); ctx.fillStyle = '#8e2430'; ctx.fillRect(x, y - 28 + out, 5, 12); ctx.fillStyle = '#b84650'; ctx.fillRect(x, y - 28 + out, 1, 12); ctx.fillStyle = '#e8c25a'; ctx.fillRect(x, y - 25 + out, 5, 1); ctx.fillRect(x, y - 20 + out, 5, 1);
+    const glint = this.t % 190; if (!this.open && glint < 24) { const a = Math.sin(glint / 24 * Math.PI); ctx.fillStyle = 'rgba(255,244,200,' + a.toFixed(2) + ')'; ctx.fillRect(x + 4, y - 27 + out, 1, 5); ctx.fillRect(x + 2, y - 25 + out, 5, 1); }
+  }
+}
+
 // ------------------------------------------------------------------------------------------------ SKULLS (a secret: six of them are hidden about the castle)
 // A little skull - the head of the skeleton sprite - tucked into an out-of-the-way corner.  The sword breaks it, and nothing at all seems to happen... until the sixth: then a door that was shut opens somewhere (flag skulls_done).
 export const SKULL_COUNT = 6;
@@ -230,11 +253,12 @@ export class Skull {
   }
 }
 
-// ------------------------------------------------------------------------------------------------ THE THREE CANDLES (a secret: light them in the order a tablet gives)
-// Three candles of different heights stand together.  Light them in the right order and a portcullis somewhere in the room rises (it works exactly like a lever's); light them wrongly and all three gutter out.
+// ------------------------------------------------------------------------------------------------ THE THREE CANDLES (a secret: nothing says what order they want)
+// Three candles on iron stands, set far apart about the room (levelgen scatterCandles).  Light them in the right order and a portcullis somewhere in the room rises (it works exactly like a lever's); light one out of turn and
+// every one gutters out - which is how the order is learnt.
 export class LitCandle {
-  constructor(x, y, o = {}) { this.x = x; this.y = y; this.id = o.id; this.i = o.i; this.order = o.order || [0, 1, 2]; this.hh = [14, 22, 30][o.h || 0]; this.open = !!o.open; this.lit = !!o.open; this.dead = false; this.t = 0; }
-  get box() { return { x: this.x - 8, y: this.y - this.hh - 10, w: 16, h: this.hh + 10 }; }
+  constructor(x, y, o = {}) { this.x = x; this.y = y; this.id = o.id; this.i = o.i; this.order = o.order || [0, 1, 2]; this.v = o.h || 0; this.hh = CANDLE_H[this.v] - 1; this.open = !!o.open; this.lit = !!o.open; this.dead = false; this.t = 0; }
+  get box() { return { x: this.x - 9, y: this.y - this.hh - 10, w: 18, h: this.hh + 10 }; }
   interact(g) {
     if (this.lit) return false; const r = g.room, seq = r.candleSeq || (r.candleSeq = []), all = g.props.filter(p => p instanceof LitCandle && p.id === this.id);
     this.lit = true; seq.push(this.i); A.sfx('fire'); g.fx.ring(this.x, this.y - this.hh, 22, [1, 0.8, 0.45], 16, 0.2);
@@ -243,14 +267,13 @@ export class LitCandle {
     return true;
   }
   update(g) {
-    this.t++; if (this.lit) { g.fx.fire(this.x, this.y - this.hh - 3, { scale: 0.45, n: 1, sparks: false }); g.fx.light(this.x, this.y - this.hh, 46, 0.55); }
+    this.t++; if (this.lit) { g.fx.flame(this.x + 0.5, this.y - this.hh + 1, { scale: 0.8, seed: this.x, sparks: false }); g.fx.light(this.x, this.y - this.hh, 52, 0.65); }
     else if (this.t % 9 === 0) g.fx.emit({ x: this.x + rand(-6, 6), y: this.y - this.hh - rand(0, 10), vx: 0, vy: -rand(0.1, 0.4), life: 44, s0: 4.5, s1: 1, c0: [1, 0.86, 0.5], c1: [1, 1, 0.92], a0: 0.9, a1: 0, kind: 6 });
   }
   draw(ctx, cx, cy) {
-    const x = Math.round(this.x - cx), y = Math.round(this.y - cy), h = this.hh;
-    ctx.fillStyle = '#3a2a1a'; ctx.fillRect(x - 6, y - 3, 12, 3); ctx.fillStyle = '#6b5030'; ctx.fillRect(x - 5, y - 4, 10, 1);          // the dish it stands in
-    ctx.fillStyle = '#e8dcc0'; ctx.fillRect(x - 3, y - 4 - h, 6, h); ctx.fillStyle = '#b8a888'; ctx.fillRect(x + 1, y - 4 - h, 2, h); ctx.fillStyle = '#f6efd8'; ctx.fillRect(x - 3, y - 4 - h, 6, 1);          // the wax
-    ctx.fillStyle = '#1a1208'; ctx.fillRect(x, y - 7 - h, 1, 3);          // its wick
+    const x = Math.round(this.x - cx), y = Math.round(this.y - cy), art = candleArt(this.v);
+    ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(x, y, 8, 2, 0, 0, Math.PI * 2); ctx.fill();          // its shadow on the floor
+    ctx.drawImage(art, x - 7, y - art.height + 1);          // (its feet a pixel into the stone)
   }
 }
 
@@ -297,7 +320,7 @@ export class Altar {
     const p = g.player, S = g.save; S.hp = S.maxHp; S.mp = S.maxMp; this.used = 60; A.sfx('save');
     g.fx.ring(this.x, this.y - 20, 56, [0.8, 0.6, 1], 40, 0.14); g.fx.quad({ kind: 'beam', x: this.x, y: this.y - 80, w: 36, h: 190, color: [0.8, 0.6, 1], life: 50, a0: 1, a1: 0 });
     g.fx.souls(this.x, this.y - 10, 18, COLORS.purple); g.fx.flash([0.7, 0.5, 1], 0.2);
-    S.room = g.room.id; S.spawnX = this.x; S.spawnY = this.y; const ok = g.saveGame();          // (the quick save: the same slot QUICK SAVE in the pause menu writes)
+    S.room = g.room.id; S.spawnX = this.x; S.spawnY = this.y; const ok = g.saveGame();          // (the quick save: the slot QUICK LOAD plays.  An altar is the only place to save by hand)
     g.banner(ok ? 'QUICK SAVE COMPLETE' : 'COULD NOT SAVE', ok ? 'HEALTH AND MANA RESTORED' : 'THE BROWSER WOULD NOT KEEP THE SAVE. HEALTH AND MANA RESTORED'); g.offerFile(ok); return true;
   }
   draw(ctx, cx, cy) { drawSheet(ctx, 'altar', 0, this.x - cx, this.y - cy); }
@@ -417,7 +440,8 @@ export class Upgrade {
   update(g) {
     this.t++; const bob = Math.sin(this.t * 0.07) * 2, p = g.player; this.by = bob;
     const isKey = this.U.icon === 'key';          // (a key's glow is kept soft so the colour of the key itself - the colour of its lock - still reads)
-    g.fx.glow(this.x, this.y - 8 + bob, isKey ? 20 : 26, this.U.color, isKey ? 0.22 : 0.5); g.fx.light(this.x, this.y - 8, 50, isKey ? 0.45 : 0.7);
+    const soft = isKey || this.U.soft;          // (so is a dark jar's, which would else be lit to a white blot)
+    g.fx.glow(this.x, this.y - 8 + bob, soft ? 20 : 26, this.U.color, soft ? 0.22 : 0.5); g.fx.light(this.x, this.y - 8, 50, soft ? 0.45 : 0.7);
     if (this.t % 5 === 0) g.fx.emit({ x: this.x + rand(-9, 9), y: this.y - 8 + rand(-6, 6), vx: 0, vy: -rand(0.1, 0.5), life: 36, s0: 5, s1: 1, c0: this.U.color, a0: 0.9, a1: 0, kind: 6 });
     if (this.id && this.id.startsWith('bu_') && this.t > 150 && !p.dead) { const dx = p.x - this.x, dy = p.y - 16 - (this.y - 8), dd = Math.hypot(dx, dy) || 1, sp = Math.min(dd, 1.6); this.x += dx / dd * sp; this.y += dy / dd * sp; }          // (a boss's gift drifts to the hero if left lying: it can never be walked past - the dark rooms ahead need the lantern)
     if (!p.dead && dist(p.x, p.y - 16, this.x, this.y - 8) < 14) this.collect(g);
@@ -426,8 +450,11 @@ export class Upgrade {
     this.dead = true; const S = g.save, hadLantern = !!S.flags.got_lantern; g.save.flags[this.id] = true;
     if (this.kind === 'hpup') { S.maxHp += 20; S.hp = S.maxHp; } else if (this.kind === 'mpup') { S.maxMp += 10; S.mp = S.maxMp; } else if (this.kind === 'atkup') S.atk += 2; else if (this.kind === 'alembic') S.flags.got_alembic = true; else if (this.kind === 'mantle') S.flags.got_mantle = true; else if (this.kind === 'lantern') S.flags.got_lantern = true; else if (this.kind === 'shard') S.flags.got_shard = true; else if (this.kind === 'spring') S.flags.got_spring = true; else if (this.kind === 'athanor') S.flags.got_athanor = true; else if (this.kind === 'signet') S.flags.got_signet = true; else if (this.kind === 'astrolabe') S.flags.got_astrolabe = true; else if (this.kind === 'goldkey') S.flags.has_key_gold = true; else if (this.kind === 'frostkey') S.flags.has_key_frost = true; else if (this.kind === 'hoard') { S.gold += 400; g.popup(this.x, this.y - 30, '+400 GOLD', '#ffd860'); } else if (this.kind === 'ouroboros') S.flags.got_ouroboros = true; else if (this.kind === 'seal') { S.flags.seals = (S.flags.seals || 0) + 1; if (g.player.ench) g.player.ench.t += TUNE.sealTime; } else if (this.kind === 'key') S.flags['has_' + keyBase(this.id)] = true;
     A.sfx('item'); g.fx.ring(this.x, this.y - 8, 44, this.U.color, 30); g.fx.flash(this.U.color, 0.3); g.fx.sparks(this.x, this.y - 8, 18, [[1, 1, 0.8], this.U.color], 3);
+    let words = this.U.desc;
+    if (this.kind === 'tinctura') { const n = S.flags.tinct = Math.min(TINCT_COUNT, (S.flags.tinct || 0) + 1); words = 'THROWN ITEMS +' + Math.round(n * TINCT * 100) + '% (' + n + ' OF ' + TINCT_COUNT + ')'; }
+    else if (this.U.vas) { const max = takeVas(S, this.U.vas); words = VAS_NAME[this.U.vas] + ': YOU CAN NOW CARRY ' + max; }
     if (this.kind === 'page') g.foundPage(this.n);          // (a page is picked up without a word: no banner, and it is not opened; it is read from LETTERS in the pause menu)
-    else g.banner(this.U.name, this.U.desc);
+    else g.banner(this.U.name, words);
     if (this.kind === 'lantern' && !hadLantern) g.lanternScene();          // (only the first time: a hero given the lantern by a secret code has no scene to see)
   }
   draw(ctx, cx, cy) {

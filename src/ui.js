@@ -1,5 +1,5 @@
 // HUD, menus and overlay screens (all drawn with the pixel font on the 384x216 canvas).
-import { W, H, clamp, lerp, fmtTime, easeOut, sentenceCase } from './util.js';
+import { W, H, clamp, lerp, easeOut, sentenceCase } from './util.js';
 import { drawText, textWidth, wrapText, handText, hasFace } from './font.js';
 import { Input } from './input.js';
 import { Touch } from './touch.js';
@@ -9,21 +9,22 @@ import { ICON } from './procart.js';
 import { ZONES } from './rooms.js';
 import { SPELLS } from './player.js';
 import { ENCH, enchTime } from './enchant.js';
-import { ITEMS, KEYS } from './itemdata.js';
+import { ITEMS, ITEM_ORDER, KEYS, VAS, itemMax, itemCount, TINCT, TINCT_COUNT } from './itemdata.js';
 import { STORY } from './story.js';
 import { lines as dlines } from './dialogue.js';
 import { BUILD } from './build.js';
 import { secretStats } from './secrets.js';
 import { BestiaryScreen } from './bestiary.js';
-import { LetterBook, savePages, PAGE_COUNT } from './letters.js';
+import { LetterReader, savePages, PAGE_COUNT, letterTitle, loadLetters } from './letters.js';
 import { mapCells } from './maplayout.js';
-import { openSavePanel, openLoadPanel } from './savefile.js';
+import { openLoadPanel } from './savefile.js';
 import { isNative } from './native.js';
 import { farewell } from './farewell.js';
 import { voiceOf, chatter, typeStep } from './voices.js';
 import { faceOf, tickFace, drawFace, faceBacking } from './talkface.js';
 import { isIOS, isStandalone } from './pwa.js';
 import { drawHillBack, drawOfferings, drawHillFront } from './endhill.js';
+import { greatSigil } from './sigil.js';
 
 const GOLD = '#e8b84a', PALE = '#e8dcc0', DIM = '#8a7d9a', RED = '#c23b2a';
 const icon = (ctx, name, x, y, sc = 1, a) => drawSheet(ctx, 'icons', ICON.indexOf(name), x, y, { ay: 0.5, scale: sc, alpha: a });
@@ -68,7 +69,7 @@ export const HUD = {
         const sel = e.id === p.sel, sx = x0 + i * (sw + gap); panel(ctx, sx, y, sw, sw, sel ? 0.96 : 0.68);
         if (sel) { ctx.strokeStyle = '#ffe9a0'; ctx.lineWidth = 1; ctx.strokeRect(sx - 0.5, y - 0.5, sw + 1, sw + 1); ctx.strokeStyle = 'rgba(255,233,160,0.4)'; ctx.strokeRect(sx - 1.5, y - 1.5, sw + 3, sw + 3); }
         if (e.kind === 'spell') { const sp = SPELLS[e.id], ok = S.mp >= sp.cost; icon(ctx, sp.icon, sx + sw / 2, y + sw / 2 - 1, 1.15, ok ? 1 : 0.4); drawText(ctx, String(sp.cost), sx + sw - 2, y + sw - 8.5, { align: 'right', color: ok ? '#8ab4ff' : '#666', outline: '#000' }); }
-        else { const it = ITEMS[e.id], n = S.items[e.id]; icon(ctx, it.icon, sx + sw / 2, y + sw / 2 - 1, 1.15); drawText(ctx, String(n), sx + sw - 2, y + sw - 8.5, { align: 'right', color: n >= it.max ? GOLD : PALE, outline: '#000' }); }
+        else { const it = ITEMS[e.id], n = S.items[e.id]; icon(ctx, it.icon, sx + sw / 2, y + sw / 2 - 1, 1.15); drawText(ctx, String(n), sx + sw - 2, y + sw - 8.5, { align: 'right', color: n >= itemMax(S, e.id) ? GOLD : PALE, outline: '#000' }); }
       });
       const cur = slots.find(e => e.id === p.sel);
       if (cur) drawText(ctx, cur.kind === 'spell' ? SPELLS[cur.id].name : ITEMS[cur.id].short, W - 6, y + sw + 3, { align: 'right', color: PALE, outline: '#000' });
@@ -220,11 +221,11 @@ class Menu {
   drawRows(ctx, x, y, gap) {
     let yy = y, prevSmall = false;
     for (const row of this.rows) {
-      const small = !!this.items[row[0]].small, sc = small ? 1 : 1.25, rowGap = small ? 12 : gap;
+      const small = !!this.items[row[0]].small, sc = small ? this.smallScale || 1 : 1.25, rowGap = small ? this.smallGap || 12 : gap;
       if (small && !prevSmall) yy += 6;          // (a little air between the big items and the table)
       row.forEach((idx, k) => {
         const it = this.items[idx], sel = idx === this.i, label = typeof it.label === 'function' ? it.label() : it.label, col = it.disabled ? '#4a4258' : sel ? GOLD : PALE;
-        const cx = x + (k - (row.length - 1) / 2) * COL_W, w = textWidth(label, sc, { outline: true }), lx = cx - w / 2, o = { color: col, outline: '#000', scale: sc };
+        const cx = x + (k - (row.length - 1) / 2) * COL_W, w = textWidth(label, sc, { outline: true, font: this.font }), lx = cx - w / 2, o = { color: col, outline: '#000', scale: sc, font: this.font };
         drawText(ctx, label, lx, yy, o);
         const half = Math.max(w / 2 + 12, 50);
         this.hit[idx] = { x0: cx - half, x1: cx + half, y0: yy - 2, y1: yy + rowGap - 3 };
@@ -235,7 +236,8 @@ class Menu {
   }
 }
 
-// credits.txt -> a list of lines to scroll.   # heading   ## subheading   --- rule   blank = gap   ; comment (not shown)   anything else = text (wrapped)
+// credits.txt -> a list of lines to scroll.   # heading   ## subheading   ### author   --- rule   blank = gap   ; comment (not shown)   anything else = text (wrapped)
+const AUTHOR = '#a9c6e6';          // an author's name in the credits: moon-blue, apart from the gold headings and the pale text
 // a single word wider than the page (a web address) is broken into pieces that fit
 function breakLong(l) { const out = []; let cur = ''; if (textWidth(l, 1, 'hand') <= 262) return [l]; for (const ch of l) { if (textWidth(cur + ch, 1, 'hand') > 262) { out.push(cur); cur = ''; } cur += ch; } if (cur) out.push(cur); return out; }
 function layoutCredits(text) {
@@ -244,6 +246,11 @@ function layoutCredits(text) {
     const line = raw.replace(/\s+$/, ''); if (line.startsWith(';')) continue;
     if (line === '') { y += 7; continue; }
     if (line.startsWith('---')) { items.push({ k: 'rule', y: y + 3 }); y += 11; continue; }
+    if (line.startsWith('### ')) {          // "### Name" or "### Name - something": only the name takes the author colour, also where the line wraps
+      const full = handText(line.slice(4)), cut = full.indexOf(' - '); let n = cut < 0 ? full.length : cut;          // (n: characters of the name still to be coloured)
+      for (const l0 of wrapText(full, 262, 1, 'hand')) for (const l of breakLong(l0)) { items.push({ k: 'who', text: l.slice(0, n), rest: l.slice(n), y }); n = Math.max(0, n - l.length - 1); y += 11; }
+      continue;
+    }
     if (line.startsWith('## ')) { items.push({ k: 'h2', text: handText(line.slice(3)), y }); y += 14; continue; }
     if (line.startsWith('# ')) { y += 4; items.push({ k: 'h1', text: handText(line.slice(2)), y }); y += 20; continue; }
     for (const l0 of wrapText(handText(line), 262, 1, 'hand')) for (const l of breakLong(l0)) { items.push({ k: 'p', text: l, y }); y += 11; }          // (the credits are lettered in Eroded Motta, like the gravestones)
@@ -260,6 +267,10 @@ function drawCreditLines(ctx, c, top, view) {
     if (it.k === 'rule') { ctx.fillStyle = '#4a3a2a'; ctx.fillRect(W / 2 - 60, y, 120, 1); }
     else if (it.k === 'h1') drawText(ctx, it.text, W / 2, y, { align: 'center', scale: 1.5, color: GOLD, outline: '#000', font: 'hand' });
     else if (it.k === 'h2') drawText(ctx, it.text, W / 2, y, { align: 'center', color: '#e6c27a', outline: '#000', font: 'hand' });
+    else if (it.k === 'who') {          // the two colours are centred as one line
+      const a = textWidth(it.text, 1, 'hand'), x = Math.round(W / 2 - (a + textWidth(it.rest, 1, 'hand')) / 2);
+      drawText(ctx, it.text, x, y, { color: AUTHOR, outline: '#000', font: 'hand' }); if (it.rest) drawText(ctx, it.rest, x + a, y, { color: PALE, outline: '#000', font: 'hand' });
+    }
     else drawText(ctx, it.text, W / 2, y, { align: 'center', color: PALE, outline: '#000', font: 'hand' });
   }
   ctx.restore();
@@ -279,7 +290,7 @@ export class TitleScreen {
     this.main = new Menu([
       { label: 'NEW GAME', action: () => { this.mode = 'seed'; this.seed = ''; this.padI = PAD_TOP; Input.typed.length = 0; } }, { label: 'QUICK LOAD', disabled: !has, action: () => g.loadSlot() },          // (NEW GAME opens the seed keypad: BEGIN with nothing typed builds a random castle; a keypad of numbers is drawn in the game itself, on a phone and on a desktop: the game never opens a pop-up window)
       { label: 'LOAD GAME', small: true, action: () => { this.mode = 'file'; openLoadPanel(g, ok => { this.mode = 'main'; if (ok) g.loadSlot(); }); } },          // (a save file chosen and played: an HTML panel, see savefile.js)
-      { label: 'CONTROLS', small: true, action: () => { this.mode = 'controls'; } }, { label: 'OPTIONS', small: true, action: () => { this.mode = 'options'; this.opts.i = 0; } }, { label: 'CREDITS', small: true, action: () => this.openCredits() },          // (SAVE GAME is only in the pause menu: there is nothing to save on the title screen)
+      { label: 'CONTROLS', small: true, action: () => { this.mode = 'controls'; } }, { label: 'OPTIONS', small: true, action: () => { this.mode = 'options'; this.opts.i = 0; } }, { label: 'CREDITS', small: true, action: () => this.openCredits() },          // (no SAVE GAME here or in the pause menu: the game is saved at the altars)
       ...(app ? [{ label: 'QUIT GAME', small: true, action: quitApp }] : []),
     ], app ? [[0], [1], [2, 3], [4, 5], [6]] : [[0], [1], [2, 3], [4, 5]]); if (has) this.main.i = 1;
     this.homeHint = isIOS() && !isStandalone();          // (an iPhone in Safari: the save is not safe there for long - see pwa.js)
@@ -367,7 +378,7 @@ export class TitleScreen {
   }
 }
 
-// THE OPTIONS AND CONTROLS SCREENS are lettered like the Lady's speech (the 'hand' face, in mixed case): the easiest of the game's faces to read.  (Without that face they fall back to capitals.  Its capital Q looks like a crossed O: write q.)
+// THE PAUSE MENU AND THE OPTIONS AND CONTROLS SCREENS are lettered like the Lady's speech (the 'hand' face, in mixed case): the easiest of the game's faces to read.  (Without that face they fall back to capitals.  Its capital Q looks like a crossed O: write q.  It has no colon, semicolon, [ ] or ^.)
 const PLAIN = 'hand';
 function optionsMenu(onBack) {
   const onOff = v => (v ? 'On' : 'Off'), menu = new Menu([
@@ -393,95 +404,164 @@ export function controlsScreen(ctx) {
   drawText(ctx, Input.touchOn ? 'Tap anywhere to return' : 'A gamepad works too.   Any key to return', W / 2, H - 28, { align: 'center', color: DIM, font: PLAIN });
 }
 
-// what the hero has found, for the pause screen: the four powers (dim and unnamed until found), the Magic Shoes and the other relics once found, and the keys he carries
+// what the pause screen lists under ITEMS: the four powers (dim and unnamed until found) and the relics the masters leave
 const POWERS = [['djump', 'feather', 'AETHER FEATHER'], ['dash', 'boot', 'QUICKSILVER'], ['ember', 'ember', 'SULPHUR'], ['thunder', 'thunder', 'VITRIOL']];
-// what the pause screen lists as FOUND: the four powers, the relics the bosses leave, and the keys you carry (each with what it is and what it does, for the cursor to read out)
 const RELICS = [['got_mantle', 'mantle', 'SALAMANDER', 'mantle'], ['got_lantern', 'lantern', 'IGNIS VAPOUR', 'lantern'], ['got_shard', 'shard', 'LACUNA', 'shard'], ['got_spring', 'spring', 'PERPETUUM', 'spring'], ['got_shoes', 'shoes', 'HERMES SHOES', 'shoes'], ['got_alembic', 'alembic', 'ALEMBIC STRIKE', 'alembic'], ['got_astrolabe', 'astrolabe', 'ASTROLABE', 'astrolabe'], ['got_ouroboros', 'ouroboros', 'OUROBOROS', 'ouroboros'], ['got_athanor', 'athanor', 'ATHANOR', 'athanor'], ['got_signet', 'signet', 'REVERBERATION', 'signet']];
-const KEY_USE = { key_grave: "THE GRAVEKEEPER'S VAULT, OFF THE MOURNING FIELDS.", key_hall: "THE STEWARD'S VAULT, OFF THE PORTRAIT GALLERY.", key_chapel: "THE VERGER'S VAULT, OFF THE BELL GALLERY.", key_crypt: 'THE DOOR OF THE ORLOJ TOWER, HIGH ABOVE SMOULDERING LANE IN PRAGUE.', key_mire: "THE FERRYMAN'S VAULT, OFF THE WEEPING HOLLOW.", key_gear: "THE ENGINEER'S VAULT, OFF THE ESCAPEMENT.", key_frost: 'THE DOOR OF THE LIBRARY OF AGES, AT THE CROSSING HALL.', key_gold: 'THE DOOR OF THE SHADOW THRONE, AT THE CROSSING HALL.' };
-export function foundItems(g) {
-  const S = g.save, F = S.flags, AB = (g.info && g.info.ABILITIES) || {}, UP = (g.info && g.info.UPGRADES) || {}, rows = [];
-  for (const [k, ic, name] of POWERS) rows.push({ ic, name: S.abilities[k] ? name : '???', has: !!S.abilities[k], title: S.abilities[k] ? (AB[k] ? AB[k].name : name) : 'NOT YET FOUND', desc: S.abilities[k] && AB[k] ? AB[k].desc : 'A POWER YOU HAVE NOT FOUND YET. THE BOSSES OF THE CASTLE GUARD THEM.' });
-  for (const [f, ic, name, up] of RELICS) if (F[f]) rows.push({ ic, name, has: true, title: UP[up] ? UP[up].name : name, desc: UP[up] ? UP[up].desc : '' });
-  if (F.seals) rows.push({ ic: 'seal', name: 'TEMPORAL SEAL (' + F.seals + ')', has: true, title: 'TEMPORAL SEAL', desc: 'EACH SEAL MAKES THE POWERS THAT TAKE HOLD OF YOUR SWORD LAST 20 SECONDS LONGER.' });          // (how many he holds: save flag 'seals')
-  for (const k of KEYS) if (F['has_' + k.id] && !F['unlocked_' + k.id]) rows.push({ ic: 'key', name: k.name, has: true, key: k, title: k.name, desc: 'IT OPENS ' + (KEY_USE[k.id] || 'ONE LOCKED DOOR.') + ' THE DOOR IS DRAWN WITH ITS PADLOCK IN THE KEY\'S OWN COLOUR.' });
+const KEY_USE = { key_grave: "the Gravekeeper's Vault, off the Mourning Fields.", key_hall: "the Steward's Vault, off the Portrait Gallery.", key_chapel: "the Verger's Vault, off the Bell Gallery.", key_crypt: 'the door of the Orloj Tower, high above Smouldering Lane in Prague.', key_mire: "the Ferryman's Vault, off the Weeping Hollow.", key_gear: "the Engineer's Vault, off the Escapement.", key_frost: 'the door of the Library of Ages, at the Crossing Hall.', key_gold: 'the door of the Shadow Throne, at the Crossing Hall.' };
+
+// ---------------------------------------------------------------------------------------------- pause
+// THE PAUSE SCREEN is in five sections, each with a tab at its head: MENU, STATS, ITEMS, PAGES and KEYS.  LEFT / RIGHT go from one to the next (in the MENU, from the end of a row), as do q / V, a pad's shoulder
+// buttons, or a tap on the tab; UP / DOWN choose within one; ESC, BACK or MENU goes back to the game.
+const TABS = ['MENU', 'STATS', 'ITEMS', 'PAGES', 'KEYS'], TAB_W = 72, TAB_X = (W - TAB_W * 5) / 2;
+const BODY = { x: 8, y: 29, w: W - 16, h: 170 }, LIST = { x: 12, w: 164, y: 41, step: 10, rows: 15 }, PAGE_ROW = { y: 54, step: 22 };          // (the list is wide enough for the finds' full names)
+const nameCase = s => String(s).toLowerCase().replace(/(^|[\s(-])([a-z])/g, (m, a, b) => a + b.toUpperCase()).replace(/(?<=\S\s)(Of|The|And|To|In|On|At|For|A|An)(?=\s)/g, w => w.toLowerCase());
+const said = s => sentenceCase(String(s));
+const plain = s => handText(s).replace(/Q/g, 'q');          // (anything shown in PLAIN: no colon, and a small q - see the note over PLAIN)
+const playTime = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60, two = n => String(n).padStart(2, '0'); return h ? h + 'h ' + two(m) + 'm ' + two(x) + 's' : m + 'm ' + two(x) + 's'; };          // (PLAIN has no colon)
+
+// ITEMS: the powers, the relics the masters leave, the finds, and what is in the satchel.  A row with `head` is a heading, which the cursor passes over.
+function itemRows(g) {
+  const S = g.save, F = S.flags, AB = (g.info && g.info.ABILITIES) || {}, UP = (g.info && g.info.UPGRADES) || {}, rows = [], head = name => rows.push({ head: name });
+  head('Powers');
+  for (const [k, ic, name] of POWERS) { const has = !!S.abilities[k]; rows.push({ ic, has, name: has ? nameCase(name) : '? ? ?', title: has ? nameCase(AB[k] ? AB[k].name : name) : 'Not yet found', desc: has && AB[k] ? said(AB[k].desc) : 'A power you have not found yet. The masters of the castle guard them.' }); }
+  const relics = RELICS.filter(([f]) => F[f]);
+  if (relics.length) { head('Relics'); for (const [, ic, name, up] of relics) rows.push({ ic, has: true, name: nameCase(name), title: nameCase(UP[up] ? UP[up].name : name), desc: said(UP[up] ? UP[up].desc : '') }); }
+  const finds = [], vessels = ITEM_ORDER.reduce((n, id) => n + Math.min(VAS[id].length, F['vas_' + id] || 0), 0), allVessels = ITEM_ORDER.reduce((n, id) => n + VAS[id].length, 0);          // (save flags 'seals', 'tinct' and 'vas_<item>')
+  if (F.seals) finds.push({ ic: 'seal', has: true, name: 'Temporal Seal', note: String(F.seals), title: 'Temporal Seal', desc: 'Each seal makes the powers that take hold of your sword last 20 seconds longer. You hold ' + F.seals + '.' });
+  if (F.tinct) finds.push({ ic: 'tinctura', has: true, name: 'Tinctura Exaltationis', note: F.tinct + ' / ' + TINCT_COUNT, title: 'Tinctura Exaltationis', desc: 'What you throw strikes harder: daggers, magic arrows, torches and Sal Terrae, ' + Math.round(F.tinct * TINCT * 100) + '% more.' });
+  if (vessels) finds.push({ ic: 'vas', has: true, name: 'Vas Multiplicationis', note: vessels + ' / ' + allVessels, title: 'Vas Multiplicationis', desc: 'Each one lets you carry more of one thing. Your satchel shows how many you can hold.' });
+  if (finds.length) { head('Finds'); rows.push(...finds); }
+  head('Satchel');
+  for (const id of ITEM_ORDER) { const it = ITEMS[id], n = itemCount(S, id), max = itemMax(S, id); rows.push({ ic: it.icon, has: n > 0, name: nameCase(it.short), note: n + ' / ' + max, title: nameCase(it.name), desc: said(it.desc) + ' You carry ' + n + ' of ' + max + '.' }); }
   return rows;
 }
-// the list: where each row's middle is.  It never leaves its box: the keys are pinned in one row at its foot, and the list above them SCROLLS (top = the first row shown) when there is more than fits.
-const FOUND_Y = 57, FOUND_STEP = 9, FOUND_TEXT = 0.8, FOUND_KEYS = 184;          // (FOUND_KEYS: where the word KEYS stands; the keys are 15 below it)
-function foundLayout(rows, top = 0) {
-  const list = rows.filter(r => !r.key), end = rows.length > list.length ? FOUND_KEYS - 3 : 205, vis = Math.floor((end - FOUND_Y + FOUND_STEP / 2) / FOUND_STEP), last = Math.max(0, list.length - vis), at = clamp(top, 0, last), pos = [];
-  let ki = 0, li = 0; for (const r of rows) { if (r.key) { pos.push({ x: 19 + ki * 14.5, y: FOUND_KEYS + 15, key: true }); ki++; } else { const i = li++ - at, hidden = i < 0 || i >= vis; pos.push({ x: 20, y: hidden ? -999 : FOUND_Y + i * FOUND_STEP, key: false, hidden }); } }
-  return { pos, y0: FOUND_KEYS, list, top: at, vis, last, end };
-}
-// the first row to show, so that row `sel` of the list is in view with one to spare on either side of it
-function foundScroll(rows, top, sel) { const L = foundLayout(rows, top); if (sel < 0 || sel >= L.list.length) return L.top; return clamp(sel - 1 < L.top ? sel - 1 : sel + 2 > L.top + L.vis ? sel + 2 - L.vis : L.top, 0, L.last); }
-// is a tap on that thing?
-const foundAt = (p, t) => !p.hidden && (p.key ? Math.abs(t.x - p.x) <= 7.25 && Math.abs(t.y - p.y) <= 10 : t.x >= 8 && t.x <= 132 && Math.abs(t.y - p.y) <= FOUND_STEP / 2);
-function foundPanel(ctx, g, pm) {
-  const rows = foundItems(g), L = foundLayout(rows, pm ? pm.top : 0), sel = pm && pm.foc === 'found' ? pm.sel : -1;
-  panel(ctx, 8, 36, 124, 174); drawText(ctx, 'FOUND', 70, 42, { align: 'center', color: GOLD, scale: 1.3 });
-  let ki = 0;
-  if (L.top > 0) drawText(ctx, '^', 122, FOUND_Y - 8, { align: 'center', color: DIM }); if (L.top < L.last) drawText(ctx, 'v', 122, L.end - 1, { align: 'center', color: DIM });          // (there is more above, or below)
-  rows.forEach((r, i) => {
-    const p = L.pos[i], on = i === sel; if (p.hidden) return;
-    if (!r.key) { if (on) { ctx.fillStyle = 'rgba(232,184,74,0.18)'; ctx.fillRect(10, p.y - 4.5, 120, FOUND_STEP); } icon(ctx, r.ic, p.x, p.y, 0.6, r.has ? 1 : 0.2); drawText(ctx, r.name, 29, p.y - 3, { scale: FOUND_TEXT, color: !r.has ? '#4a4458' : on ? GOLD : PALE }); if (on) drawText(ctx, '>', 11, p.y - 3, { scale: FOUND_TEXT, color: GOLD }); }
-    else {
-      if (ki === 0) drawText(ctx, 'KEYS', 14, L.y0, { scale: FOUND_TEXT, color: DIM }); ki++;
-      if (on) { ctx.fillStyle = 'rgba(232,184,74,0.25)'; ctx.fillRect(p.x - 7, p.y - 9, 14, 19); }
-      drawKey(ctx, r.key.rgb, p.x, p.y, 0.9); ctx.fillStyle = 'rgb(' + r.key.rgb.join(',') + ')'; ctx.fillRect(p.x - 4, p.y + 7, 8, 2);
-    }
+// KEYS: all eight, in their own colours.  One not yet found keeps its name and its door to itself.
+function keyRows(g) {
+  const F = g.save.flags;
+  return KEYS.map(k => {
+    const used = !!F['unlocked_' + k.id], held = !used && !!F['has_' + k.id], has = used || held;
+    return { key: k, has, used, name: has ? nameCase(k.name) : '? ? ?', note: used ? 'used' : held ? 'carried' : '', title: has ? nameCase(k.name) : 'Not yet found',
+      desc: used ? 'Its door stands open: ' + (KEY_USE[k.id] || 'one locked door.') : held ? 'It opens ' + (KEY_USE[k.id] || 'one locked door.') + " The door is drawn with its padlock in the key's own colour." : 'A key you have not found yet.' };
   });
+}
+function statRows(g) {
+  const S = g.save, rooms = Object.values(g.world.rooms).filter(r => !r.hidden), sec = secretStats(g);
+  const masters = Object.values(g.world.rooms).filter(r => (r.spawns || []).some(s => s.type.startsWith('boss_'))), felled = masters.filter(r => S.flags['boss_' + r.id]).length;
+  const slain = Object.values(S.bestiary || {}).reduce((n, b) => n + (b.kills || 0), 0);
+  return [
+    [['Level', String(S.level)], ['Experience', Math.floor(S.xp) + ' / ' + g.player.xpNext()], ['Life', Math.round(S.hp) + ' / ' + Math.round(S.maxHp)], ['Mana', Math.round(S.mp) + ' / ' + Math.round(S.maxMp)], ['Sword power', String(g.player.atkPower)], ['Gold', String(S.gold)]],
+    [['Time', playTime(S.time)], ['Foes slain', String(slain)], ['Masters felled', felled + ' / ' + masters.length], ['Rooms found', Object.keys(S.visited).filter(id => g.world.rooms[id] && !g.world.rooms[id].hidden).length + ' / ' + rooms.length], ['Secrets found', sec.found + ' / ' + sec.total], ['Castle seed', String(S.seed)]],
+  ];
 }
 
 export class PauseMenu {
   constructor(g) {
-    this.g = g; this.mode = 'main'; this.foc = 'menu'; this.sel = 0; this.top = 0; this.opts = optionsMenu(() => { this.mode = 'main'; });
+    this.g = g; this.mode = 'main'; this.tab = 0; this.sel = [0, 0, 1, 0, 0]; this.top = 0; this.hit = []; this.opts = optionsMenu(() => { this.mode = 'main'; });
     this.note = null; this.armed = 0;          // (a line of feedback under the menu - { text, bad, t } - and the countdown of a QUICK LOAD that has been asked for once)
     const say = (text, bad = false) => { this.note = { text, bad, t: 170 }; };
-    this.main = new Menu([{ label: 'RESUME', action: () => g.resume() }, { label: 'MAP', action: () => g.openMap() }, { label: 'BESTIARY', action: () => { this.mode = 'bestiary'; this.best = new BestiaryScreen(g, () => { this.mode = 'main'; }); } }, { label: () => 'LETTERS  ' + savePages(g.save).size + '/' + PAGE_COUNT, action: () => { this.mode = 'letters'; this.book = new LetterBook(() => { this.mode = 'main'; }, savePages(g.save)); } },
-      { label: 'QUICK SAVE', small: true, action: () => { const why = g.quickSave(); if (why) { A.sfx('back'); say(why, true); } else { A.sfx('save'); say('QUICK SAVED'); } } },
-      { label: () => this.armed > 0 ? 'SURE?' : 'QUICK LOAD', small: true, get disabled() { return !g.hasSave(); }, action: () => { if (this.armed > 0) { this.armed = 0; g.loadSlot(); } else { this.armed = 170; say('PRESS AGAIN: ANYTHING UNSAVED IS LOST', true); } } },          // (asked twice: it throws away the game as it is now)
-      { label: 'SAVE GAME', small: true, action: () => { const why = g.quickSaveBlock(); this.mode = 'file'; openSavePanel(g, g.snapshot(), () => { this.mode = 'main'; }, why ? 'Where you stand cannot be saved just now (' + why.toLowerCase() + '), so the file holds your game as of your last save point.' : ''); } },          // (a save file of the game as it is now: an HTML panel, see savefile.js)
-      { label: 'LOAD GAME', small: true, action: () => { this.mode = 'file'; openLoadPanel(g, ok => { this.mode = 'main'; if (ok) g.loadSlot(); }); } },
-      { label: 'OPTIONS', small: true, action: () => { this.mode = 'options'; this.opts.i = 0; } }, { label: 'CONTROLS', small: true, action: () => { this.mode = 'controls'; } }, { label: 'QUIT TO TITLE', small: true, action: () => g.toTitle() }], [[0], [1], [2], [3], [4, 5], [6, 7], [8, 9], [10]]);
+    this.main = new Menu([{ label: 'Resume', action: () => g.resume() }, { label: 'Map', action: () => g.openMap() }, { label: 'Bestiary', action: () => { this.mode = 'bestiary'; this.best = new BestiaryScreen(g, () => { this.mode = 'main'; }); } },
+      { label: () => this.armed > 0 ? 'Sure?' : 'quick load', small: true, get disabled() { return !g.hasSave(); }, action: () => { if (this.armed > 0) { this.armed = 0; g.loadSlot(); } else { this.armed = 170; say('PRESS AGAIN: ANYTHING UNSAVED IS LOST', true); } } },          // (asked twice: it throws away the game as it is now)
+      { label: 'Load game', small: true, action: () => { this.mode = 'file'; openLoadPanel(g, ok => { this.mode = 'main'; if (ok) g.loadSlot(); }); } },
+      { label: 'Options', small: true, action: () => { this.mode = 'options'; this.opts.i = 0; } }, { label: 'Controls', small: true, action: () => { this.mode = 'controls'; } }, { label: 'quit to title', small: true, action: () => g.toTitle() }], [[0], [1], [2], [3, 5], [4, 6], [7]]);          // (the loading down the left, the settings down the right.  Nothing here saves: the game is saved at the altars - see props.js)
+    this.main.font = PLAIN; this.main.smallScale = 1.12; this.main.smallGap = 15;
   }
-  // LEFT moves the cursor over to the list of found things: UP / DOWN read each one out (what it is, what it does); RIGHT, BACK or OK returns to the menu.  A tap on a thing reads it out too.
-  update() { if (this.mode === 'main') {
-      const rows = foundItems(this.g), L = foundLayout(rows, this.top);
-      for (const t of Input.taps) { const i = L.pos.findIndex(p => foundAt(p, t)); if (i >= 0 && t.x < 132) { this.foc = 'found'; this.sel = i; A.sfx('select'); } }
-      if (this.foc === 'found') {
-        if (this.sel >= rows.length) this.sel = Math.max(0, rows.length - 1);
-        if (Input.pressed.up && rows.length) { this.sel = (this.sel + rows.length - 1) % rows.length; A.sfx('click'); } if (Input.pressed.down && rows.length) { this.sel = (this.sel + 1) % rows.length; A.sfx('click'); }
-        if (Input.pressed.right || Input.pressed.back || Input.pressed.confirm) { this.foc = 'menu'; A.sfx('back'); }
-        this.top = foundScroll(rows, this.top, this.sel);          // (the list follows the cursor)
-      } else {
-        if (this.armed > 0) this.armed--; if (this.note && --this.note.t <= 0) this.note = null;
-        const row = this.main.rows.find(r => r.includes(this.main.i)), edge = !row || row[0] === this.main.i, i0 = this.main.i;          // (LEFT in the table moves along its row; from the first cell it goes on to the list of found things)
-        this.main.update(this.g); if (Input.pressed.left && edge && rows.length) { this.main.i = i0; this.foc = 'found'; this.sel = Math.min(this.sel, rows.length - 1); A.sfx('select'); }
-        if (this.main.i !== 5) this.armed = 0;          // (the cursor left QUICK LOAD: the question is forgotten)
-        if (Input.pressed.pkey || Input.pressed.back) this.g.resume();
-      } } else if (this.mode === 'bestiary') this.best.update(); else if (this.mode === 'letters') this.book.update(); else if (this.mode === 'options') { this.opts.update(this.g); if (Input.pressed.back) this.mode = 'main'; } else if (this.mode === 'file') { /* the HTML panel has the keys and the taps until it is closed */ } else if (Input.pressed.back || Input.pressed.confirm || Input.taps.length) this.mode = 'main'; }
+  go(i) { this.tab = (i + TABS.length) % TABS.length; this.hit = []; this.top = 0; this.armed = 0; A.sfx('select'); }
+  // the rows of the section that is showing (ITEMS, PAGES, KEYS)
+  rows() {
+    const t = TABS[this.tab]; if (t === 'ITEMS') return itemRows(this.g); if (t === 'KEYS') return keyRows(this.g);
+    if (t === 'PAGES') { const found = savePages(this.g.save); return Array.from({ length: PAGE_COUNT }, (_, k) => ({ page: k + 1, has: found.has(k + 1) })); }
+    return [];
+  }
+  read(n) { A.sfx('page'); loadLetters(); this.mode = 'reader'; this.reader = new LetterReader(n); }
+  update() {
+    if (this.mode !== 'main') {
+      if (this.mode === 'bestiary') this.best.update(); else if (this.mode === 'reader') { this.reader.update(); if (this.reader.closed) { this.reader = null; this.mode = 'main'; } } else if (this.mode === 'options') { this.opts.update(this.g); if (Input.pressed.back) this.mode = 'main'; } else if (this.mode === 'file') { /* the HTML panel has the keys and the taps until it is closed */ } else if (Input.pressed.back || Input.pressed.confirm || Input.taps.length) this.mode = 'main';
+      return;
+    }
+    const I = Input.pressed, tab = TABS[this.tab];
+    if (this.armed > 0) this.armed--; if (this.note && --this.note.t <= 0) this.note = null;
+    for (const t of [...Input.taps, ...Input.clicks]) if (t.y < BODY.y) {
+      const i = Math.floor((t.x - TAB_X) / TAB_W); if (i >= 0 && i < TABS.length) { this.go(i); return; } }
+    if (I.itemPrev || I.itemNext) { this.go(this.tab + (I.itemNext ? 1 : -1)); return; }
+    if (I.pkey || I.back) { this.g.resume(); return; }
+    if (tab === 'MENU') {
+      const row = this.main.rows.find(r => r.includes(this.main.i));
+      if (I.left && (!row || row[0] === this.main.i)) { this.go(this.tab - 1); return; } if (I.right && (!row || row[row.length - 1] === this.main.i)) { this.go(this.tab + 1); return; }
+      this.main.update(this.g); if (this.main.i !== 3) this.armed = 0;          // (the cursor left QUICK LOAD: the question is forgotten)
+      return;
+    }
+    if (I.left || I.right) { this.go(this.tab + (I.right ? 1 : -1)); return; }
+    const rows = this.rows(), can = rows.map((r, i) => (r.head ? -1 : i)).filter(i => i >= 0); if (!can.length) return;
+    let k = can.indexOf(this.sel[this.tab]); if (k < 0) k = 0;
+    if (I.up) { k = (k + can.length - 1) % can.length; A.sfx('click'); } if (I.down) { k = (k + 1) % can.length; A.sfx('click'); }
+    let sel = can[k];
+    for (const t of [...Input.taps, ...Input.clicks]) { const i = this.hit.findIndex(h => h && t.x >= h.x0 && t.x <= h.x1 && t.y >= h.y0 && t.y <= h.y1); if (i >= 0 && rows[i] && !rows[i].head) { sel = i; if (rows[i].page && rows[i].has) { this.sel[this.tab] = i; this.read(rows[i].page); return; } A.sfx('click'); } }
+    this.sel[this.tab] = sel;
+    if (I.confirm && rows[sel].page && rows[sel].has) this.read(rows[sel].page);
+    // (the list follows the cursor, with the heading over it kept in view)
+    if (!rows[sel].page && !rows[sel].key) { const want = sel > 0 && rows[sel - 1].head ? sel - 1 : sel; if (want < this.top) this.top = want; if (sel >= this.top + LIST.rows) this.top = sel - LIST.rows + 1; this.top = clamp(this.top, 0, Math.max(0, rows.length - LIST.rows)); }
+  }
   draw(ctx) {
     ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, 0, W, H);
-    if (this.mode === 'main' || this.mode === 'file') {
-      const g = this.g, S = g.save, cx = 260; foundPanel(ctx, g, this); panel(ctx, 142, 36, 236, 174);
-      if (this.foc === 'found') {                                                              // the thing under the cursor: what it is and what it does
-        const it = foundItems(g)[this.sel];
-        if (it) { icon(ctx, it.ic, 160, 54, 1.6, it.has ? 1 : 0.3); drawText(ctx, it.title, 176, 48, { color: GOLD, scale: 1.2, outline: '#000' });
-          wrapText(it.desc, 214, 1, 'mixed').forEach((ln, i) => drawText(ctx, ln, 154, 76 + i * 11, { color: PALE, font: 'mixed' }));
-          drawText(ctx, 'UP / DOWN CHOOSE    RIGHT: BACK', cx, 196, { align: 'center', color: DIM }); }
-      } else {
-      drawText(ctx, 'PAUSED', cx, 42, { align: 'center', scale: 2, color: GOLD });
-      this.main.draw(ctx, cx, 58, 11);
-      drawText(ctx, `LV ${S.level}   XP ${Math.floor(S.xp)} / ${g.player.xpNext()}`, cx, 162, { align: 'center', color: GOLD });          // (XP: what you have towards the next level / what that level needs)
-      drawText(ctx, `HP ${Math.round(S.hp)}/${Math.round(S.maxHp)}   MP ${Math.round(S.mp)}/${Math.round(S.maxMp)}`, cx, 171, { align: 'center', color: PALE }); drawText(ctx, `POWER ${g.player.atkPower}   GOLD ${S.gold}   TIME ${fmtTime(S.time)}`, cx, 180, { align: 'center', color: '#b5a47a' }); drawText(ctx, 'CASTLE SEED ' + S.seed, cx, 189, { align: 'center', color: DIM });
-      if (this.note) drawText(ctx, this.note.text, cx, 199, { align: 'center', color: this.note.bad ? '#e08a6a' : '#9ad8a0' });          // (what QUICK SAVE / QUICK LOAD answered)
-      else if (foundItems(g).length) drawText(ctx, 'LEFT: LOOK AT WHAT YOU HAVE FOUND', cx, 199, { align: 'center', color: '#6a6078' });
-      }
-    } else if (this.mode === 'options') { panel(ctx, 70, 40, W - 140, 150); drawText(ctx, 'OPTIONS', W / 2, 47, { align: 'center', scale: 1.5, color: GOLD, outline: '#000', font: PLAIN }); this.opts.draw(ctx, 94, 68, this.opts.gap, 'left'); }
-    else if (this.mode === 'bestiary') this.best.draw(ctx);
-    else if (this.mode === 'letters') this.book.draw(ctx);
-    else controlsScreen(ctx);
+    if (this.mode === 'options') { panel(ctx, 70, 40, W - 140, 150); drawText(ctx, 'OPTIONS', W / 2, 47, { align: 'center', scale: 1.5, color: GOLD, outline: '#000', font: PLAIN }); this.opts.draw(ctx, 94, 68, this.opts.gap, 'left'); return; }
+    if (this.mode === 'bestiary') { this.best.draw(ctx); return; }
+    if (this.mode === 'reader') { this.reader.draw(ctx); return; }
+    if (this.mode === 'controls') { controlsScreen(ctx); return; }
+    panel(ctx, BODY.x, BODY.y, BODY.w, BODY.h);
+    TABS.forEach((name, i) => {
+      const x = TAB_X + i * TAB_W, on = i === this.tab;
+      if (on) { panel(ctx, x + 2, 9, TAB_W - 4, BODY.y - 8, 0.97); ctx.fillStyle = 'rgba(8,5,16,0.97)'; ctx.fillRect(x + 3, BODY.y - 1, TAB_W - 6, 3); }          // (the open tab runs down into its page)
+      else { ctx.fillStyle = 'rgba(8,5,16,0.96)'; ctx.fillRect(x + 4, 12, TAB_W - 8, BODY.y - 12); ctx.fillStyle = '#4a3f28'; ctx.fillRect(x + 4, 12, TAB_W - 8, 1); }
+      drawText(ctx, name, x + TAB_W / 2, on ? 15 : 17, { align: 'center', color: on ? GOLD : DIM, outline: '#000', scale: on ? 1.2 : 1.05, font: PLAIN });
+    });
+    const tab = TABS[this.tab];
+    if (tab === 'MENU') this.drawMenu(ctx); else if (tab === 'STATS') this.drawStats(ctx); else if (tab === 'PAGES') this.drawPages(ctx); else this.drawList(ctx);
+    ctx.fillStyle = 'rgba(0,0,0,0.82)'; ctx.fillRect(0, H - 16, W, 16);          // (whatever the room is saying underneath stays out of the way)
+    drawText(ctx, Input.touchOn ? 'Tap a tab        Back to resume' : tab === 'MENU' || tab === 'STATS' ? 'Left / Right for sections        Esc to resume' : 'Left / Right for sections      Up / Down to choose      Esc to resume', W / 2, H - 12, { align: 'center', color: '#8a7d9a', font: PLAIN });
+  }
+  drawMenu(ctx) {
+    this.main.draw(ctx, W / 2, 56, 17);
+    if (this.note) drawText(ctx, plain(said(this.note.text)), W / 2, 182, { align: 'center', color: this.note.bad ? '#e08a6a' : '#9ad8a0', font: PLAIN });          // (what QUICK LOAD asks before it throws the game away)
+  }
+  drawStats(ctx) {
+    statRows(this.g).forEach((col, c) => col.forEach(([name, val], i) => {
+      const x0 = c ? 206 : 28, x1 = c ? 356 : 178, y = 46 + i * 24;
+      drawText(ctx, name, x0, y, { color: '#b8aa8c', font: PLAIN, scale: 1.15 }); drawText(ctx, val, x1, y, { align: 'right', color: GOLD, font: PLAIN, scale: 1.15 });
+      ctx.fillStyle = 'rgba(184,145,63,0.18)'; ctx.fillRect(x0, y + 12, x1 - x0, 1);
+      if (name === 'Experience') { const k = clamp(this.g.save.xp / this.g.player.xpNext(), 0, 1); ctx.fillStyle = '#c89a3a'; ctx.fillRect(x0, y + 12, Math.round((x1 - x0) * k), 1); }
+    }));
+  }
+  drawPages(ctx) {
+    const rows = this.rows(), sel = this.sel[this.tab], n = rows.filter(r => r.has).length; this.hit = [];
+    drawText(ctx, n + ' of ' + PAGE_COUNT + ' pages found', W / 2, 38, { align: 'center', color: DIM, font: PLAIN });
+    rows.forEach((r, i) => {
+      const y = PAGE_ROW.y + i * PAGE_ROW.step, on = i === sel, col = !r.has ? '#5a5268' : on ? GOLD : PALE;
+      ctx.fillStyle = on ? 'rgba(232,184,74,0.14)' : 'rgba(255,255,255,0.03)'; ctx.fillRect(56, y - 4, W - 112, 19);
+      drawText(ctx, String(r.page), 68, y + 2, { color: col, font: PLAIN }); drawText(ctx, r.has ? plain(nameCase(letterTitle(r.page))) : '? ? ?', 86, y + 2, { color: col, font: PLAIN, scale: 1.15 });
+      if (r.has) { ctx.fillStyle = '#d8c89a'; ctx.fillRect(W - 80, y, 8, 11); ctx.fillStyle = '#6a5a3a'; for (let q = 0; q < 4; q++) ctx.fillRect(W - 79, y + 2 + q * 2, 6, 1); if (on) drawText(ctx, Input.touchOn ? 'tap to read' : 'Enter to read', W - 88, y + 2, { align: 'right', color: DIM, font: PLAIN }); }
+      this.hit[i] = { x0: 56, x1: W - 56, y0: y - 4, y1: y + 15 };
+    });
+  }
+  // ITEMS and KEYS: a list down the left, and on the right what the thing under the cursor is
+  drawList(ctx) {
+    const rows = this.rows(), keys = TABS[this.tab] === 'KEYS', sel = this.sel[this.tab], top = keys ? 0 : this.top, step = keys ? 19 : LIST.step, show = keys ? rows.length : LIST.rows; this.hit = [];
+    ctx.fillStyle = 'rgba(184,145,63,0.3)'; ctx.fillRect(LIST.x + LIST.w + 4, BODY.y + 6, 1, BODY.h - 12);
+    const more = (y, up) => { ctx.fillStyle = DIM; for (let k = 0; k < 4; k++) ctx.fillRect(LIST.x + LIST.w - 4 - k, y + (up ? k : 3 - k), k * 2 + 1, 1); };
+    if (top > 0) more(BODY.y + 3, true); if (top + show < rows.length) more(BODY.y + BODY.h - 8, false);          // (there is more above, or below)
+    for (let i = top; i < Math.min(rows.length, top + show); i++) {
+      const r = rows[i], y = LIST.y + (i - top) * step, on = i === sel;
+      if (r.head) { const h = r.head.toUpperCase(); drawText(ctx, h, LIST.x + 2, y - 3, { color: '#b8913f', font: PLAIN }); const w = textWidth(h, 1, PLAIN); ctx.fillStyle = 'rgba(184,145,63,0.28)'; ctx.fillRect(LIST.x + 6 + w, y, LIST.w - 10 - w, 1); continue; }
+      if (on) { ctx.fillStyle = 'rgba(232,184,74,0.18)'; ctx.fillRect(LIST.x, y - step / 2, LIST.w, step); }
+      if (r.key) drawKey(ctx, r.has ? r.key.rgb : [74, 66, 88], LIST.x + 12, y, 0.85); else icon(ctx, r.ic, LIST.x + 10, y, 0.6, r.has ? 1 : 0.22);
+      drawText(ctx, plain(r.name), LIST.x + (keys ? 24 : 20), y - 3, { color: !r.has ? '#5a5268' : on ? GOLD : PALE, font: PLAIN });
+      if (r.note) drawText(ctx, r.note, LIST.x + LIST.w - 4, y - 3, { align: 'right', color: r.key && !r.used ? 'rgb(' + r.key.rgb.join(',') + ')' : '#8a7d9a', font: PLAIN, scale: 0.9 });
+      this.hit[i] = { x0: LIST.x, x1: LIST.x + LIST.w, y0: y - step / 2, y1: y + step / 2 };
+    }
+    const it = rows[sel]; if (!it || it.head) return;
+    const dx = LIST.x + LIST.w + 12, dw = W - 14 - dx;          // (what stands to the right of the list)
+    if (it.key) drawKey(ctx, it.has ? it.key.rgb : [74, 66, 88], dx + 10, 52, 2); else icon(ctx, it.ic, dx + 10, 52, 1.7, it.has ? 1 : 0.3);
+    const title = wrapText(plain(it.title), dw - 28, 1.2, PLAIN); title.forEach((ln, i) => drawText(ctx, ln, dx + 28, 47 + i * 13 - (title.length - 1) * 6, { color: GOLD, scale: 1.2, font: PLAIN, outline: '#000' }));
+    wrapText(plain(it.desc), dw, 1.05, PLAIN).forEach((ln, i) => drawText(ctx, ln, dx, 78 + i * 12, { color: PALE, font: PLAIN, scale: 1.05 }));
   }
 }
 
@@ -590,10 +670,13 @@ export class MapScreen {
       const gaps = { L: new Set(), R: new Set() }; for (const e of r.exits) if (gaps[e.side]) gaps[e.side].add(Math.floor(clamp(((e.from + e.to) / 2) / r.h, 0, 0.999) * q.ch));
       ctx.fillStyle = '#d6defa'; ctx.fillRect(x, y, w, 1); ctx.fillRect(x, y + h - 1, w, 1);
       for (let j = 0; j < q.ch; j++) { if (!gaps.L.has(j)) ctx.fillRect(x, y + j * CELL_H, 1, CELL_H); if (!gaps.R.has(j)) ctx.fillRect(x + w - 1, y + j * CELL_H, 1, CELL_H); }
+      if (stone) {          // a waystone: a triangle, point up, over a dark edge so it reads on the cyan (under the door marks, which a small room's triangle would otherwise hide)
+        const cx = x + w / 2, cy = y + h / 2; ctx.save(); ctx.beginPath(); ctx.moveTo(cx, cy - 1.9); ctx.lineTo(cx + 2.15, cy + 1.6); ctx.lineTo(cx - 2.15, cy + 1.6); ctx.closePath();
+        ctx.lineWidth = 1; ctx.strokeStyle = '#05030a'; ctx.stroke(); ctx.fillStyle = lit ? '#e8ffff' : '#6a9aaa'; ctx.fill(); ctx.restore();
+      }
       for (const d of r.doors) if (!(d.hid && !S.flags[d.hid])) {                       // a door: a small mark where it really is in the room (gold; light blue for a one-way door; violet for the Keeper's)
         const tx = Math.round(x + clamp((d.x + 0.5) / r.w, 0.04, 0.96) * w), ty = Math.round(y + clamp(d.gy / r.h, 0.1, 0.96) * h) - 2, one = d.tag === 'out', kp = ROOMS[d.room] && ROOMS[d.room].spawns.some(sp => sp.type === 'shopkeeper');
         ctx.fillStyle = '#05030a'; ctx.fillRect(tx - 1, ty - 1, 4, 5); ctx.fillStyle = kp ? '#c8a0ff' : one ? '#7fd8ff' : '#e8b84a'; ctx.fillRect(tx, ty, 2, 3); }
-      if (stone) { const cx = x + w / 2, cy = y + h / 2; ctx.fillStyle = lit ? '#e8ffff' : '#6a9aaa'; ctx.fillRect(Math.round(cx) - 1, Math.round(cy) - 3, 2, 6); ctx.fillRect(Math.round(cx) - 3, Math.round(cy) - 1, 6, 2); }
       if (shop) { const cx = x + w / 2, cy = y + h / 2; ctx.fillStyle = '#c8a0ff'; ctx.fillRect(Math.round(cx) - 2, Math.round(cy) - 2, 4, 4); ctx.fillStyle = '#2a1646'; ctx.fillRect(Math.round(cx) - 1, Math.round(cy) - 1, 2, 2); }
       if (r.boss) { const done = S.flags['boss_' + r.id]; icon(ctx, 'skull', x + w / 2, y + h / 2, 0.6, done ? 0.4 : 1); }
     }
@@ -657,29 +740,47 @@ export class MapScreen {
 }
 
 // ---------------------------------------------------------------------------------------------- story screens
-const introText = () => dlines('intro') || INTRO;          // (read from assets/dialogue.txt; the list below is only used if it is missing there)
+// THE OPENING SCROLL, on a new game, before the grave on the hill (Game.newGame): the story rises slowly out of the dark, with the sign of Arx Noctis faint behind it.  Its words are [intro] in
+// assets/dialogue.txt, a line to a paragraph (the ones here are only used if it is missing there).  It stops and waits when the last of them has come up.  A press, or OK / jump / hit held down, hurries it;
+// ESC, MENU or the pad's B leaves it.
 const INTRO = [
-  'FOR A HUNDRED YEARS THE SUN HAS NOT RISEN OVER BOHEMIA.',
-  'IT WAS TAKEN BY THE LORD OF ARX NOCTIS, WHO WALLED THE DAWN BEHIND HIS THRONE.',
-  'THOSE WHO ENTERED NEVER RETURNED. THEIR PORTRAITS STILL WATCH THE HALLS.',
-  'YOU HAVE NO NAME. ONLY A CLOAK, A BLADE, AND A DEBT THE DARKNESS OWES.',
-  'TONIGHT THE DEAD WALK THE STREETS OF PRAGUE. THE GATE OF THE KEEP STANDS OPEN.',
-  'THE STORM IS WAITING.',
+  'In Prague there were learned men who sought the Great Work: an end to all decay, and the keeping of what ought to pass. Their furnaces burned beneath quiet houses, and few asked what was fed to them.',
+  'A young man came home from the war in Hungary, carrying a silver blade that no one had given him. With her, for a little while, he forgot what he had done with it.',
+  'They saw something of the world together, and in the summer of 1541 they came home.',
+  'That was the summer the sun went down behind the hills and did not rise again. Where it set stood a citadel that no mason had built: Arx Noctis, the Fortress of Night.',
+  'Its Lord has walled the dawn behind his throne. Those who enter never return.',
+  'At night his bells ring, and the dead climb out of their graves and walk down into the city. She was among the first they took.',
+  'You left your name at her side, Stranger. You carry only your blade and your sorrow.',
+  'Tonight you kneel on the hill above Prague, where she lies.',
 ];
+const introText = () => dlines('intro') || INTRO;
+const SCROLL = { wide: 300, size: 1.25, row: 15, gap: 16, speed: 0.25, rush: 2.6, rest: 0.62 };          // (rest: how far down the screen the last line comes to a stand)
 export class IntroCrawl {
-  constructor(g) { this.g = g; this.t = 0; this.i = 0; this.chars = 0; this.hold = 0; this.done = false; }
-  update() {
-    this.t++; const line = introText()[this.i];
-    if (this.chars < line.length) this.chars += 0.7; else { this.hold++; if (this.hold > 150) this.next(); }
-    if (Input.pressed.confirm || Input.pressed.attack) { if (this.chars < line.length) this.chars = line.length; else this.next(); }
-    if (Input.pressed.pkey || Input.pressed.esc) this.g.beginPlay();
+  constructor(g) {
+    this.g = g; this.t = 0; this.y = 0; this.boost = 0; this.stood = 0; this.leaving = 0; this.rows = [];
+    let y = 0; for (const para of introText()) { for (const text of wrapText(para, SCROLL.wide, SCROLL.size, 'mixed')) { this.rows.push({ text, y }); y += SCROLL.row; } y += SCROLL.gap; }
+    this.end = Math.max(0, H + 8 + y - SCROLL.gap - SCROLL.row - H * SCROLL.rest);
   }
-  next() { this.i++; this.chars = 0; this.hold = 0; if (this.i >= introText().length) this.g.beginPlay(); }
+  update() {
+    const I = Input.pressed, K = Input.held; this.t++;
+    if (this.leaving) { if (++this.leaving > 40) this.g.beginPlay(); return; }
+    if (this.t > 20 && (I.esc || I.pkey || (I.back && !I.attack))) { this.leaving = 1; return; }
+    const press = this.t > 20 && (I.confirm || I.jump || I.attack || Input.taps.length > 0);
+    if (this.y >= this.end) { if (++this.stood > 40 && press) this.leaving = 1; return; }          // (a moment's grace, so that a press meant to hurry it does not pass the last words by)
+    if (press) this.boost = 30;
+    const fast = this.boost > 0 || (this.t > 20 && (K.confirm || K.jump || K.attack)); if (this.boost > 0) this.boost--;
+    this.y = Math.min(this.end, this.y + (fast ? SCROLL.rush : SCROLL.speed));
+  }
   draw(ctx) {
-    ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, W, H); const l = introText()[Math.min(this.i, introText().length - 1)];
-    const SC = 1.3, rows = wrapText(l, 330, SC, 'body'), y0 = H / 2 - rows.length * 8;
-    rows.reduce((y, row, k, arr) => { const n = Math.max(0, Math.floor(this.chars) - arr.slice(0, k).join(' ').length - (k ? 1 : 0)); drawText(ctx, row.slice(0, n), W / 2 - textWidth(row, SC, 'body') / 2, y, { color: PALE, outline: '#000', scale: SC, font: 'body' }); return y + 16; }, y0);
-    drawText(ctx, Input.touchOn ? 'TAP TO CONTINUE   MENU TO SKIP' : 'ENTER TO CONTINUE   ESC TO SKIP', W / 2, H - 12, { align: 'center', color: '#5a4a6a' });
+    ctx.fillStyle = '#05030a'; ctx.fillRect(0, 0, W, H);
+    const art = greatSigil(); ctx.save(); ctx.globalAlpha = 0.09 + 0.02 * Math.sin(this.t * 0.018); ctx.drawImage(art, Math.round((W - art.width) / 2), Math.round((H - art.height) / 2)); ctx.restore();          // the eclipsed sun
+    for (const row of this.rows) {
+      const y = H + 8 + row.y - this.y; if (y < -SCROLL.row || y > H) continue;
+      const a = clamp((y - 5) / 36, 0, 1) * clamp((H - 20 - y) / 28, 0, 1); if (a > 0) drawText(ctx, row.text, W / 2, y, { align: 'center', color: PALE, outline: '#000', scale: SCROLL.size, font: 'mixed', alpha: a });          // (the words come out of the dark at the foot and go back into it at the head)
+    }
+    if (this.y >= this.end && this.stood > 40) drawText(ctx, Input.touchOn ? 'TAP TO BEGIN' : 'PRESS ENTER TO BEGIN', W / 2, H - 14, { align: 'center', color: GOLD, alpha: 0.65 + 0.35 * Math.sin(this.t * 0.07) });
+    else drawText(ctx, Input.touchOn ? 'HOLD OK TO HURRY    BACK TO SKIP' : 'HOLD ENTER TO HURRY    ESC TO SKIP', W / 2, H - 12, { align: 'center', color: '#5a4a6a' });
+    const dark = Math.max(1 - this.t / 45, this.leaving / 40); if (dark > 0) { ctx.fillStyle = 'rgba(0,0,0,' + clamp(dark, 0, 1) + ')'; ctx.fillRect(0, 0, W, H); }
   }
 }
 

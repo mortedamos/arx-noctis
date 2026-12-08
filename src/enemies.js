@@ -289,7 +289,7 @@ class Wyrm extends Enemy {
     super(g, x, y + 9, 22, 18, o); this.hp = this.maxHp = 22; this.dmg = 11; this.xp = 18; this.gravity = false; this.kbRes = 1; this.name = this.key; this.deathFx = this.fx;
     this.sheet = 'ct_' + this.variant; this.ang = Math.random() < 0.5 ? 0 : Math.PI; this.phase = rand(TAU); this.state = 'weave'; this.st = 0; this.cool = 50 + rand(60);
     this.spd = WY.cruise; this.kx = 0; this.ky = 0; this.home = { x, y }; this.body = false; this.blocked = false; this.dir = this.ang === 0 ? 1 : -1;
-    this.trail = []; this.parts = Array.from({ length: WY.segs + 1 }, () => ({ x, y }));
+    this.trail = []; this.parts = Array.from({ length: this.segs + 1 }, () => ({ x, y }));
     this.fast = 1; if (this.variant === 'bone') { this.hp = this.maxHp = 38; this.fast = 1.4; this.xp = 24; }          // the bone wyrm is quicker and tougher than its frost and ember cousins
   }
   begin(state) { this.state = state; this.st = 0; }
@@ -311,13 +311,13 @@ class Wyrm extends Enemy {
     this.ang = turnTo(this.ang, this.ang + Math.PI, 0.14);
   }
   ai(g) {
-    const p = g.player, room = g.room, px = p.x, py = p.y - 18, d = dist(this.x, this.cy, px, py), hunting = d < 250; this.st++; if (this.cool > 0) this.cool--;
+    const p = g.player, room = g.room, px = p.x, py = p.y - 18, d = dist(this.x, this.cy, px, py), hunting = this.hunts(d, px); this.st++; if (this.cool > 0) this.cool--;
     let want = this.ang, spd = WY.cruise, rate = 0.055;
     if (this.state === 'weave') {           // loop high above the hero (or lazily around its lair while nobody is near)
-      const bx = hunting ? px : this.home.x, by = hunting ? py - 44 : this.home.y;
+      const bx = this.perch(hunting ? px : this.home.x), by = hunting ? py - 44 : this.home.y;
       const tx = bx + Math.sin(this.t * 0.021 + this.phase) * 100, ty = by + Math.sin(this.t * 0.043 + this.phase * 1.7) * 22;
       want = Math.atan2(ty - this.cy, tx - this.x); spd = hunting && d > 140 ? 1.25 : WY.cruise;
-      if (hunting && this.cool === 0 && d < 150 && Math.abs(py - this.cy) < 110 && this.sees(px, py)) { this.begin('wind'); A.sfx('roar'); this.dir = px >= this.x ? 1 : -1; }
+      if (hunting && this.cool <= 0 && d < 150 && Math.abs(py - this.cy) < 110 && this.sees(px, py)) { this.begin('wind'); A.sfx('roar'); this.dir = px >= this.x ? 1 : -1; }
     } else if (this.state === 'wind') {     // TELL: stops, turns to face the hero, jaws gape and the mouth glows - then the strike
       spd = 0; want = Math.atan2(py - this.cy, px - this.x); rate = this.st < 30 ? 0.12 : 0.02; this.dir = Math.cos(this.ang) >= 0 ? 1 : -1;
       const mx = this.x + Math.cos(this.ang) * 10, my = this.cy + Math.sin(this.ang) * 10, k = this.st / 40;
@@ -343,21 +343,21 @@ class Wyrm extends Enemy {
     if (this.free(room, this.x + vx, this.cy)) this.x += vx; else this.blocked = true;
     if (this.free(room, this.x, this.cy + vy)) this.y += vy; else this.blocked = true;
     this.vx = vx; this.vy = vy;
-    const last = this.trail[0]; if (!last || (this.x - last.x) ** 2 + (this.cy - last.y) ** 2 > 1) { this.trail.unshift({ x: this.x, y: this.cy }); if (this.trail.length > 260) this.trail.length = 260; }
+    const last = this.trail[0]; if (!last || (this.x - last.x) ** 2 + (this.cy - last.y) ** 2 > 1) { this.trail.unshift({ x: this.x, y: this.cy }); const keep = Math.max(260, (this.segs + 2) * this.gap); if (this.trail.length > keep) this.trail.length = keep; }
     this.layout();
   }
   layout() {              // park each body part at its distance along the head's path
     const P = this.parts; let k = 0, acc = 0, ax = this.x, ay = this.cy;
     for (const q of this.trail) {
       const seg = Math.hypot(q.x - ax, q.y - ay);
-      while (k < P.length && acc + seg >= WY.gap * (k + 1)) { const f = (WY.gap * (k + 1) - acc) / (seg || 1); P[k].x = ax + (q.x - ax) * f; P[k].y = ay + (q.y - ay) * f; k++; }
+      while (k < P.length && acc + seg >= this.gap * (k + 1)) { const f = (this.gap * (k + 1) - acc) / (seg || 1); P[k].x = ax + (q.x - ax) * f; P[k].y = ay + (q.y - ay) * f; k++; }
       acc += seg; ax = q.x; ay = q.y; if (k >= P.length) break;
     }
     for (; k < P.length; k++) { P[k].x = ax; P[k].y = ay; }
   }
   hitBy(box) {            // any part can be struck; the head hurts most
     if (overlap(box, this.hurtbox)) { this.body = false; return true; }
-    for (const q of this.parts) if (overlap(box, { x: q.x - 7, y: q.y - 7, w: 14, h: 14 })) { this.body = true; return true; }
+    const s = this.size / WY.scale; for (const q of this.parts) if (overlap(box, { x: q.x - 7 * s, y: q.y - 7 * s, w: 14 * s, h: 14 * s })) { this.body = true; return true; }
     return false;
   }
   modifyDamage(d) { const b = this.body; this.body = false; return Math.max(1, Math.round(b ? d * 0.6 : d)); }
@@ -365,11 +365,11 @@ class Wyrm extends Enemy {
   touch() {
     const p = this.g.player; if (this.harmless || this.dead) return; const pb = p.hurtbox;
     if (overlap(this.hurtbox, pb)) { p.hurt(this.dmg, this.x); return; }
-    for (const q of this.parts) if (overlap({ x: q.x - 6, y: q.y - 6, w: 12, h: 12 }, pb)) { p.hurt(Math.max(4, Math.round(this.dmg * 0.55)), q.x); return; }
+    const s = this.size / WY.scale; for (const q of this.parts) if (overlap({ x: q.x - 6 * s, y: q.y - 6 * s, w: 12 * s, h: 12 * s }, pb)) { p.hurt(Math.max(4, Math.round(this.dmg * 0.55)), q.x); return; }
   }
   onDeath() { const g = this.g; for (const q of this.parts) { g.fx.burst(q.x, q.y, 8, this.deathFx, { speed: 2, s0: 11, s1: 2 }); g.fx.sparks(q.x, q.y, 5, this.deathFx, 2.6); } g.shake(2, 8); A.sfx('boom'); }
   draw(ctx, cx, cy) {
-    const id = this.sheet, sh = this.variant === 'bone' ? 0 : Math.floor(this.t / 6) % 5, P = this.parts, n = WY.segs, o = { flash: this.flashT > 0, scale: WY.scale, ay: 0.5 };
+    const id = this.sheet, sh = this.variant === 'bone' ? 0 : Math.floor(this.t / 6) % 5, P = this.parts, n = this.segs, o = { flash: this.flashT > 0, scale: this.size, ay: 0.5 };
     if (this.state === 'wind' && this.st > 8) {       // aim line
       const a = this.ang, L = 70; ctx.save(); ctx.globalAlpha = 0.25 + 0.3 * Math.abs(Math.sin(this.st * 0.5)); ctx.strokeStyle = '#ff6a50'; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
       ctx.beginPath(); ctx.moveTo(this.x - cx + Math.cos(a) * 12, this.cy - cy + Math.sin(a) * 12); ctx.lineTo(this.x - cx + Math.cos(a) * L, this.cy - cy + Math.sin(a) * L); ctx.stroke(); ctx.restore();
@@ -385,7 +385,28 @@ class Wyrm extends Enemy {
     drawSheet(ctx, id + '_head', pose * 5 + sh, this.x - cx + (this.state === 'wind' ? Math.sin(this.st * 2) * 1.1 : 0), this.cy - cy, { ...o, dir: this.dir, rot: clamp(rot, -1.2, 1.2) * 0.85 });
   }
 }
-Object.assign(Wyrm.prototype, { key: 'wyrm', variant: 'bone', fx: COLORS.purple, glowC: [0.75, 0.55, 1], spits: false });
+Wyrm.prototype.hunts = (d) => d < 250;
+Wyrm.prototype.perch = x => x;
+Object.assign(Wyrm.prototype, { key: 'wyrm', variant: 'bone', fx: COLORS.purple, glowC: [0.75, 0.55, 1], spits: false, segs: WY.segs, gap: WY.gap, size: WY.scale });
+// THE GREAT BONE WYRM (the end of the Bone Hall: levelgen.js genBoneHall).  The same beast at its full size and twice as long.  It keeps to its lair (o.lair: [first, last] column) and guards the chests there:
+// they are locked until it is dead (o.flag), and dead it stays.  Below half its life it strikes twice running.
+class GreatWyrm extends Wyrm {
+  constructor(g, x, y, o) {
+    super(g, x, y, o); this.hp = this.maxHp = 170; this.dmg = 17; this.xp = 160; this.fast = 1.15; this.w = 32; this.h = 26; this.y = y + 13;
+  }
+  hunts(d, px) { return !!this.o.lair && px < (this.o.lair[1] + 4) * T && d < 400; }
+  perch(x) { const [a, z] = this.o.lair || [0, 1e4]; return clamp(x, (a + 4) * T, (z - 4) * T); }
+  ai(g) {
+    const was = this.state; super.ai(g);
+    if (was === 'lunge' && this.state === 'rec' && this.hp < this.maxHp / 2 && !this.again) { this.again = true; this.begin('wind'); this.st = 14; A.sfx('roar'); } else if (this.state === 'weave') this.again = false;
+  }
+  onDeath() {
+    super.onDeath(); const g = this.g, flag = this.o.flag; g.shake(3, 36); g.fx.ring(this.x, this.cy, 90, [0.75, 0.55, 1], 34, 0.2); g.fx.flash([0.6, 0.45, 0.9], 0.35);
+    if (!flag) return; g.save.flags[flag] = true;
+    g.after(50, () => { A.sfx('seal'); A.sfx('item'); for (const c of g.props) if (c.lock === flag) { g.fx.ring(c.x, c.y - 10, 40, [1, 0.85, 0.5], 30, 0.15); g.fx.sparks(c.x, c.y - 10, 18, [[1, 0.9, 0.5], [0.7, 0.7, 0.8]], 2.6, { gy: 0.12 }); g.popup(c.x, c.y - 32, 'UNLOCKED', '#ffe9a0'); } });
+  }
+}
+Object.assign(GreatWyrm.prototype, { segs: 10, gap: 19, size: 1 });
 class FrostWyrm extends Wyrm {}
 Object.assign(FrostWyrm.prototype, { key: 'frostwyrm', variant: 'frost', fx: COLORS.ice, glowC: [0.5, 0.85, 1] });
 class EmberWyrm extends Wyrm {}
@@ -436,7 +457,7 @@ class Tome extends Enemy {
       if (this.castCd > 0) this.castCd--;
       const dd = dist(this.x, this.cy, tx, ty);
       if (dd < 130 && this.st > 50) { this.state = 'tell'; this.st = 0; A.sfx('page'); }
-      else if (dd < 230 && dd > 90 && this.st > 80 && this.castCd === 0 && Math.random() < 0.012) { this.state = 'open'; this.st = 0; this.spell = spellOf(this.v); A.sfx('page'); }          // (from afar, a book may open and cast instead)
+      else if (dd < 230 && dd > 90 && this.st > 80 && this.castCd <= 0 && Math.random() < 0.012) { this.state = 'open'; this.st = 0; this.spell = spellOf(this.v); A.sfx('page'); }          // (from afar, a book may open and cast instead)
     } else if (this.state === 'open') {          // it stops, its cover falls open on a page of its spell, glows, casts, and closes again
       this.vx *= 0.85; this.vy = approach(this.vy, Math.sin(this.t * 0.08) * 0.15, 0.06); this.pf += 0.1; this.tilt = approach(this.tilt, 0, 0.1); this.openK = Math.min(1, this.openK + 0.07);
       const SP = this.spell || spellOf(this.v); g.fx.glow(this.x, this.cy, 14 + this.st * 0.18, SP.glow, 0.1 + Math.min(0.16, this.st * 0.005)); if (this.t % 2 === 0) bookSparkle(g, this.x, this.cy, SP.glow, 1, 12);
@@ -465,7 +486,7 @@ class Grimoire extends Enemy {
     g.fx.glow(this.x, this.cy, 40, [1, 0.8, 0.5], 0.1); g.fx.light(this.x, this.cy, 60, 0.4, [1, 0.8, 0.45]);
     const a = this.t * 0.05 + this.phase; if (this.t % 4 === 0) bookSparkle(g, this.x + Math.cos(a) * 26, this.cy + Math.sin(a) * 14, BOOK_SPARK[this.v], 1, 2, { gy: 0 });          // sparks circle it
     this.openK = this.state === 'cast' ? Math.min(1, (this.openK || 0) + 0.08) : Math.max(0, (this.openK || 0) - 0.05); this.pf += this.state === 'cast' ? 0.5 : 0.07; this.tilt = approach(this.tilt, Math.max(-0.3, Math.min(0.3, this.vx * 0.3)), 0.04);
-    if (this.state === 'float') { if (this.cool === 0 && dist(this.x, this.cy, p.x, p.y - 16) < 230) { this.state = 'cast'; this.st = 0; A.sfx('tell'); } }
+    if (this.state === 'float') { if (this.cool <= 0 && dist(this.x, this.cy, p.x, p.y - 16) < 230) { this.state = 'cast'; this.st = 0; A.sfx('tell'); } }
     else if (this.state === 'cast') { this.vx *= 0.5; this.vy *= 0.5; g.fx.glow(this.x, this.cy, 30 + this.st * 0.6, [1, 0.8, 0.3], 0.4 + this.st * 0.015); if (this.st % 2 === 0) bookSparkle(g, this.x, this.cy, [1, 0.85, 0.4], 2, 18);
       if (this.st === 30) { A.sfx('page'); const base = Math.atan2(p.y - 16 - this.cy, p.x - this.x); for (let i = -1; i <= 1; i++) { const a2 = base + i * 0.28; g.addProjectile(new Projectile(this.x, this.cy, Math.cos(a2) * 1.9, Math.sin(a2) * 1.9, 'page', { dmg: 8, life: 240 })); } }
       if (this.st > 44) { this.state = 'float'; this.st = 0; this.cool = 110 + rand(60); } }
@@ -493,7 +514,7 @@ class Shade extends Enemy {
   }
 }
 // what each kind of creature sounds like when it dies (a recorded file named like this in assets/sfx replaces the built-in sound; `kill` is the plain one, for anything not listed)
-const KILL_SFX = { dancers: 'kill_ghost', skeleton: 'kill_bone', wyrm: 'kill_bone', ghost: 'kill_ghost', wraith: 'kill_ghost', shade: 'kill_ghost', portrait: 'kill_ghost', zombie: 'kill_rot', ghoul: 'kill_rot', swampthing: 'kill_rot', hound: 'kill_beast', bat: 'kill_beast', swampspider: 'kill_beast',
+const KILL_SFX = { dancers: 'kill_ghost', skeleton: 'kill_bone', wyrm: 'kill_bone', greatwyrm: 'kill_bone', ghost: 'kill_ghost', wraith: 'kill_ghost', shade: 'kill_ghost', portrait: 'kill_ghost', zombie: 'kill_rot', ghoul: 'kill_rot', swampthing: 'kill_rot', hound: 'kill_beast', bat: 'kill_beast', swampspider: 'kill_beast',
   fireskull: 'kill_fire', emberwyrm: 'kill_fire', frostwyrm: 'kill_ice', tome: 'kill_book', grimoire: 'kill_book', wizard: 'kill_mage', archmage: 'kill_mage', sorcerer: 'kill_mage', acolyte: 'kill_mage', zealot: 'kill_mage' };
 const killSfx = e => (e.o && e.o.frost && 'kill_ice') || KILL_SFX[e.typeKey] || 'kill';
-export const ENEMY_TYPES = { tome: Tome, grimoire: Grimoire, shade: Shade, bat: Bat, zombie: Zombie, skeleton: Skeleton, ghost: Ghost, wraith: Wraith, fireskull: FireSkull, hound: Hound, ghoul: Ghoul, wizard: Wizard, wyrm: Wyrm, frostwyrm: FrostWyrm, emberwyrm: EmberWyrm };
+export const ENEMY_TYPES = { tome: Tome, grimoire: Grimoire, shade: Shade, bat: Bat, zombie: Zombie, skeleton: Skeleton, ghost: Ghost, wraith: Wraith, fireskull: FireSkull, hound: Hound, ghoul: Ghoul, wizard: Wizard, wyrm: Wyrm, greatwyrm: GreatWyrm, frostwyrm: FrostWyrm, emberwyrm: EmberWyrm };

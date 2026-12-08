@@ -114,6 +114,16 @@ export class Ballroom {
     if (!(g.cutscene && g.cutscene.scene instanceof FreeScene)) prisoner(ctx, g, x, y, { scale: Math.min(0.96, 0.72 + s.t / 100), dir: g.player.x >= s.x ? 1 : -1 });
     if (s.t < 74) SOLID.draw(ctx, x, y, false, { t: s.spin + s.t * 0.01, brk: Math.min(1, s.t / 70), hurt: 1, flash: Math.max(0, 0.9 - s.t / 14), fade: s.t < 40 ? 1 : 1 - (s.t - 40) / 34 });
   }
+  // while the thing is out of sight, a five-sided mark at the edge of the picture shows which way it has gone (on the clear layer above everything: Game.draw).  It keeps clear of the bars of life and the boxes of items.
+  drawTracker(top, cx, cy) {
+    const e = this.shape; if (!e || e.dead) return; const x = e.x - cx, y = e.cy - cy; if (x > -8 && x < W + 8 && y > -8 && y < H + 8) return;
+    const mx = clamp(x, 14, W - 14), my = clamp(y, mx < 122 ? 48 : mx > W - 86 ? 70 : 16, H - 16), a = Math.atan2(y - my, x - mx), beat = 1 + 0.18 * Math.sin(this.g.frame * 0.16);
+    top.save(); top.translate(Math.round(mx), Math.round(my)); top.scale(beat, beat);
+    top.beginPath(); for (let i = 0; i < 5; i++) { const q = -Math.PI / 2 + i * TAU / 5; top.lineTo(Math.cos(q) * 7, Math.sin(q) * 7); } top.closePath();
+    top.fillStyle = '#1a0c30'; top.fill(); top.strokeStyle = '#dccdff'; top.lineWidth = 1; top.stroke(); top.fillStyle = '#ffd36a'; top.fillRect(-1, -1, 3, 3);
+    top.rotate(a); top.beginPath(); top.moveTo(14, 0); top.lineTo(9, -4); top.lineTo(9, 4); top.closePath(); top.fillStyle = '#dccdff'; top.fill(); top.strokeStyle = '#05030a'; top.lineWidth = 0.6; top.stroke();
+    top.restore();
+  }
 }
 
 // ------------------------------------------------------------------------------------------------ the thing, loose in the room
@@ -139,7 +149,7 @@ export class TrappedShape extends Enemy {
   }
   die() { if (this.dead) return; this.dead = true; if (this.g.ball) this.g.ball.broken(this); }
   ai(g) {
-    const s = swing(g), want = 1.45 + 2.5 * s;          // (it never hangs still: a swift glide, and a surge on every second beat.  Nothing calls it back to him: finding it is the hunt)
+    const s = swing(g), want = 1.45 + 2.5 * s;          // (it never hangs still: a swift glide, and a surge on every second beat.  Nothing calls it back to him: the chase is the hunt, and a mark at the screen's edge says only which way - Ballroom.drawTracker)
     this.pace += (want - this.pace) * 0.2; let speed = this.pace;
     if (this.burst > 0) { this.burst--; speed += 2.6 * smooth(this.burst / 55); }          // (just freed, or just struck: away it goes, and settles)
     this.vx = this.hx * speed; this.vy = this.hy * speed; this.spin += 0.016 + speed * 0.011; this.pulse = s;
@@ -194,7 +204,7 @@ export class TrapScene {
       g.wispTo = { x: this.at.x, y: this.at.y - 28 };
       if (t >= 46) { g.wispTo = null; this.ball.taken = true; this.appear(this.at.x, this.at.y - 28); this.go('her'); }
     } else if (this.phase === 'her') {
-      if (t >= (this.again ? 36 : 66)) { if (this.again) this.begin(); else { this.go('say'); g.talk(g.ladyLines('ballroom'), () => this.begin(), { high: true }); } }
+      if (t >= (this.again ? 36 : 66)) { if (this.again) this.begin(); else { this.go('say'); g.talk(g.ladyLines('ballroom'), () => this.begin(), { high: p.y - g.camera.y > 160 }); } }          // (her words keep off the two of them: at the top when they stand low in the view, as on the dance floor; at the foot when high, as on the ledge by the Upper Hall's door)
     } else if (this.phase === 'come') {          // out of the dark it comes, growing, to her
       const n = this.again ? 70 : 118, k = smooth(t / n), mx = (this.from.x + this.to.x) / 2, my = this.from.y - 18, m = 1 - k;
       this.c = { x: m * m * this.from.x + 2 * m * k * mx + k * k * this.to.x, y: m * m * this.from.y + 2 * m * k * my + k * k * this.to.y };
@@ -251,7 +261,7 @@ export class FreeScene {
     if (this.phase === 'drift') {          // she comes down to him
       const k = smooth(t / 80); gh.at.x = lerp(this.from.x, this.to.x, k); gh.at.y = lerp(this.from.y, this.to.y, k) - Math.sin(Math.PI * k) * 16; gh.x = gh.at.x; gh.y = gh.at.y;
       fx.light(gh.x, gh.y - 22, 80, 0.7, [0.6, 0.8, 1]); if (t % 3 === 0) fx.souls(gh.x, gh.y - 18, 1, [[0.7, 0.85, 1]]);
-      if (t >= 96) { this.go('say'); g.talk(g.ladyLines('ballroom free'), () => this.go('home'), { high: true }); }
+      if (t >= 96) { this.go('say'); g.talk(g.ladyLines('ballroom free'), () => this.go('home'), { high: p.y - g.camera.y > 160 }); }
     } else if (this.phase === 'home') {
       if (this.ball.taken) {          // ... and back into the wisp
         if (t === 24) { const x = gh.x, y = gh.y - 28; this.ball.taken = false; gh.at = null; gh.face = 0; gh.scene = 0; gh.force = 0; gh.a = 0; p.lan = { x, y, trail: [] }; A.sfx('item'); fx.ring(x, y, 50, [0.55, 0.78, 1], 30, 0.1); fx.flash([0.5, 0.75, 1], 0.2); fx.sparks(x, y, 26, [[0.7, 0.85, 1], [1, 1, 1]], 3); }

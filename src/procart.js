@@ -78,8 +78,22 @@ function batFrame(p, k) {
 // ------------------------------------------------------------------------------------------------
 // ICONS (14x14) and props
 // ------------------------------------------------------------------------------------------------
-export const ICON = ['heart', 'potion', 'mana', 'coin', 'gem', 'key', 'feather', 'boot', 'ember', 'thunder', 'hpup', 'mpup', 'atkup', 'skull', 'orb', 'scroll', 'e_fire', 'e_ice', 'e_sun', 'e_aegis', 'dagger', 'axe', 'torchi', 'marrow', 'salt', 'bandage', 'shoes', 'lock', 'mantle', 'lantern', 'shard', 'spring', 'astrolabe', 'ouroboros', 'athanor', 'alembic', 'seal', 'signet'];
+export const ICON = ['heart', 'potion', 'mana', 'coin', 'gem', 'key', 'feather', 'boot', 'ember', 'thunder', 'hpup', 'mpup', 'atkup', 'skull', 'orb', 'scroll', 'e_fire', 'e_ice', 'e_sun', 'e_aegis', 'dagger', 'axe', 'torchi', 'marrow', 'salt', 'bandage', 'shoes', 'lock', 'mantle', 'lantern', 'shard', 'spring', 'astrolabe', 'ouroboros', 'athanor', 'alembic', 'seal', 'signet', 'tinctura', 'vas', 'vas_dagger', 'vas_marrow', 'vas_torch', 'vas_salt', 'vas_bandage'];
 const IW = 14;
+// VAS MULTIPLICATIONIS: a squat stoppered jar of dark glaze with a parchment label; the label, and the wax round its neck, say which thing it holds more of
+function vasIcon(p, of) {
+  const GLAZE = hex('#4a3a5c'), GLINT = hex('#9a86b4'), CORK = hex('#8a5a2a'), PAPER = hex('#ead9a8'), INK = hex('#2a1c14'), R = hex('#c81e34');
+  const wax = hex({ dagger: '#b8c2d8', marrow: '#5a8cff', torch: '#ff7a2a', salt: '#f4f6ff', bandage: '#d4263a' }[of] || '#e8b84a');
+  p.rect(5, 0, 4, 2, CORK); p.rect(4, 2, 6, 2, wax);
+  p.poly([[4, 4], [10, 4], [13, 7], [13, 11], [11, 13], [3, 13], [1, 11], [1, 7]], GLAZE); p.rect(2, 7, 1, 4, GLINT);
+  p.disc(7, 8.8, 3.7, PAPER);
+  if (of === 'dagger') { p.line(6, 10, 9, 7, hex('#3a4a66'), 1); p.set(9, 6, hex('#3a4a66')); p.line(5, 9, 7, 11, INK, 1); p.set(5, 11, CORK); }
+  else if (of === 'marrow') { p.line(5, 11, 9, 7, INK, 1); p.rect(8, 6, 2, 1, hex('#2a5ad8')); p.set(10, 7, hex('#2a5ad8')); p.set(5, 10, hex('#2a5ad8')); p.set(6, 11, hex('#2a5ad8')); }
+  else if (of === 'torch') { p.line(6, 12, 7, 9, CORK, 2); p.disc(7.8, 8, 2, hex('#e0541c')); p.set(8, 6, hex('#e0541c')); p.set(7, 8, hex('#ffd24a')); p.set(8, 8, hex('#ffd24a')); }
+  else if (of === 'salt') { p.disc(7, 8.8, 2.9, INK); p.disc(7, 8.8, 1.7, PAPER); p.rect(5, 8, 5, 1, INK); }          // (the sign of salt, as on its bag)
+  else if (of === 'bandage') { p.disc(5.8, 8, 1.6, R); p.disc(8.2, 8, 1.6, R); p.poly([[4.4, 8.6], [9.6, 8.6], [7, 12]], R); }
+  else { for (const [x, y] of [[6, 6], [4, 10], [8, 10]]) p.rect(x, y, 2, 2, hex('#8a6a1c')); }          // (no one thing: three small marks, for many)
+}
 function iconFrame(p, k) {
   const R = hex('#d4263a'), R2 = hex('#ff7a86'), GL = hex('#f2c14e'), GL2 = hex('#fff0a8'), BL = hex('#3a8bff'), BL2 = hex('#a8d4ff'), WH = hex('#f4f6ff');
   const name = ICON[k];
@@ -127,6 +141,14 @@ function iconFrame(p, k) {
     case 'seal': for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5; p.disc(6.5 + Math.cos(a) * 4.6, 6.5 + Math.sin(a) * 4.6, 1.7, hex('#6a3a9c')); } p.disc(6.5, 6.5, 5, hex('#7d48b4')); p.disc(6.5, 6.5, 3.9, hex('#4c2674')); p.rect(4, 3, 6, 1, GL2); p.rect(4, 10, 6, 1, GL2); p.poly([[4, 4], [10, 4], [7, 7]], GL); p.poly([[7, 7], [10, 10], [4, 10]], GL); p.rect(6, 5, 2, 1, hex('#4c2674')); break;          // (an hourglass pressed into a violet wax seal)
     case 'signet': p.disc(6.5, 8.6, 4.6, hex('#c9962c')); p.disc(6.5, 9.2, 2.7, [0, 0, 0, 0]); p.rect(3, 11, 1, 1, hex('#8a6a1c')); p.rect(10, 11, 1, 1, hex('#8a6a1c')); p.disc(6.5, 3.9, 3.9, hex('#e8b84a')); p.disc(6.5, 3.9, 2.9, hex('#4c2674')); p.disc(6.5, 3.9, 2.0, hex('#b08ae8')); p.disc(6.5, 3.9, 1.2, hex('#4c2674')); p.set(6, 3, WH); p.set(4, 2, GL2); break;          // (a seal ring: ring within ring cut in its violet stone, like a sound going out)
     case 'scroll': p.rect(3, 2, 8, 10, hex('#e8d9a8')); p.rect(2, 1, 10, 2, hex('#b68a4a')); p.rect(2, 11, 10, 2, hex('#b68a4a')); for (let i = 0; i < 3; i++) p.rect(4, 4 + i * 2, 6, 1, hex('#8a6a3a')); break;
+    // THE TINCTURA EXALTATIONIS is not to be taken for a healing flask: it is the red of the great work sealed in a philosopher's egg - no cork, the neck drawn off to a point - the sign of gold on its face, on a gold stand
+    case 'tinctura': { const GOLD = hex('#f2c14e'), GOLD2 = hex('#a87a20'), GLASS = hex('#d6dcec'), RED = hex('#c4132c'), DEEP = hex('#74081a'), LIT = hex('#ff7a6a');
+      p.set(7, 0, GL2); p.rect(7, 1, 1, 2, GLASS);
+      for (const [y, a, b] of [[3, 6, 9], [4, 5, 10], [5, 4, 11], [6, 3, 12], [7, 3, 12], [8, 3, 12], [9, 4, 11], [10, 5, 10]]) p.rect(a, y, b - a, 1, RED);
+      p.rect(10, 7, 2, 2, DEEP); p.rect(8, 9, 3, 1, DEEP); p.rect(6, 10, 4, 1, DEEP);
+      p.rect(6, 5, 3, 1, GOLD); p.rect(6, 9, 3, 1, GOLD); p.rect(5, 6, 1, 3, GOLD); p.rect(9, 6, 1, 3, GOLD); p.set(7, 7, GL2); p.set(4, 5, LIT); p.set(5, 4, GLASS);
+      p.rect(4, 11, 7, 1, GOLD); p.line(4, 12, 3, 13, GOLD2, 1); p.line(10, 12, 11, 13, GOLD2, 1); p.set(2, 3, GL2); p.set(12, 3, LIT); break; }
+    case 'vas': case 'vas_dagger': case 'vas_marrow': case 'vas_torch': case 'vas_salt': case 'vas_bandage': vasIcon(p, name.slice(4)); break;
   }
   if (name !== 'coin' && name !== 'mana' && name !== 'potion') { p.shade(1.18, 0.78); } p.outline(OUT);
 }

@@ -13,7 +13,7 @@ const THICK = {
 const HUNG = new Set(['banner', 'hang', 'chandelier', 'cog', 'animgear', 'pendulum', 'waterfall']);
 const PLAIN = new Set(['bl', 'dc', 'mr']);          // the Ballroom is dressed as its dancers left it; the Disco is the Disco; the Mirror Room would have to show them twice
 const OUTSIDE = new Set([1, 6, 7]);          // zones that are not the castle (the graveyard, Prague, the mire): their sheds, houses and vaults borrow its look, but get neither
-const UNCHAINED = new Set([2]);          // zones with webs but never a chain: the whole of the Great Hall, down to the Ossuary
+const UNCHAINED = new Set([2, 10]);          // zones with webs but never a chain: the whole of the Great Hall, down to the Ossuary, and the whole of the Library of Ages
 const SILK = [196, 190, 210];
 
 // ------------------------------------------------------------------------------------------ the webs

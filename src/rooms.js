@@ -201,7 +201,7 @@ export function tidyRoom(def) {
   }
 }
 
-const STATIC_SPAWNS = new Set(['pzlever', 'pzcandle', 'pzdress', 'secretcase', 'statue', 'barrel', 'tablet', 'altar', 'chest', 'waystone', 'itemspawn', 'upgrade', 'lever', 'skull', 'bell', 'litcandle']);
+const STATIC_SPAWNS = new Set(['bellpull', 'secretportrait', 'bookpull', 'pzlever', 'pzcandle', 'pzdress', 'secretcase', 'statue', 'barrel', 'tablet', 'altar', 'chest', 'waystone', 'itemspawn', 'upgrade', 'lever', 'skull', 'bell', 'litcandle']);
 const BLOCK_DECOS = new Set(['brazier', 'column', 'door', 'gate', 'grate', 'table', 'cot', 'rack']);          // (nothing is set where these stand)
 const OUTDOOR_THEMES = new Set(['swamp', 'graveyard', 'ice']);                                       // open country: no candelabras (a mire or a glacier has no use for them - the ice caves are lit by ghostly wisps), whatever the builder asked for
 // is this standing place under water?  (x: a pixel column; y: the pixel row of the floor): in a stream or flood (def.currents), or on the bed of a pool

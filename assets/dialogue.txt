@@ -36,13 +36,24 @@ SWORD: THE SWORD OF WOE.
 ;  (SWORD: the name of the sword, then the line under it)
 
 [intro]
-; the words that come up one by one before a new game
-THE SUN HAS CEASED RISING OVER BOHEMIA.
-IT WAS TAKEN BY THE LORD OF ARX NOCTIS, WHO WALLED THE DAWN BEHIND HIS THRONE.
-THOSE WHO ENTER NEVER RETURN.
-YOU LEFT YOUR NAME BEHIND, STRANGER, AND CARRY ONLY YOUR BLADE AND SORROW.
-TONIGHT THE DEAD WALK. THE MINIONS OF THE CITADEL OF SHADOWS ROAM.
-THEIR LORD AWAITS YOUR VENGEANCE.
+; THE OPENING SCROLL: the story that rises on the screen when a new game is begun, before the grave on the hill.  A line is a paragraph.  Write it in ordinary sentence case.
+In Bohemia, in ages past, there were learned men who sought the Great Work of alchemy: a means to control the powers of the universe.
+There, young man came home from a frozen war in Hungary, carrying a mysterious silver blade that presages sorrow. Together with a daughter of these learned men, they found happiness and saw something of the world together. 
+In the summer of 1541 they came home to Prague.
+That was the summer the sun went down behind the hills and did not rise again. From that unnatural darkness emerged the fortress of night: 
+Arx Noctis.
+From its terrible gates emerged monsters and a twisting influence that has altered the land into a place of nightmares. 
+The dead climb out of their graves and walk down into the city. 
+She was among the first to fall.
+You left your name at her side, Stranger. You carry only your blade and your sorrow.
+Tonight you kneel on the hill above Prague, where she lies, and vow vengeance against the dark. 
+; (the lines that stood here before, kept in case you want any of them back)
+; THE SUN HAS CEASED RISING OVER BOHEMIA.
+; IT WAS TAKEN BY THE LORD OF ARX NOCTIS, WHO WALLED THE DAWN BEHIND HIS THRONE.
+; THOSE WHO ENTER NEVER RETURN.
+; YOU LEFT YOUR NAME BEHIND, STRANGER, AND CARRY ONLY YOUR BLADE AND SORROW.
+; TONIGHT THE DEAD WALK. THE MINIONS OF THE CITADEL OF SHADOWS ROAM.
+; THEIR LORD AWAITS YOUR VENGEANCE.
 
 [ending]
 TITLE: THE SUN RISES OVER BOHEMIA
@@ -447,6 +458,12 @@ The Lady: The librarian whispers and asks me for our tale, my love, but it's not
 [tablet tab22]
 The Lady: The cold came up from the foundations the day the sun was taken, clawing forth from deep under the world. 
 
+[tablet tabcat]
+THE HOUSEHOLD WAS NOT THE FIRST TO BE LAID HERE. BENEATH IT THE BONES ARE OLDER THAN THE CITY, AND NOT ALL OF THEM KNOW THEY ARE DEAD.
+
+[tablet tabbone]
+HERE THE CASTLE THROWS WHAT IT HAS NO MORE USE FOR. THE OLDEST THING IN THE HEAP HAS NOT HEARD THAT IT IS DEAD.
+
 ; ---------------------------------------------------------------------------------------------------------------------
 ;  SIGNPOSTS
 ; ---------------------------------------------------------------------------------------------------------------------
@@ -465,7 +482,11 @@ The Moonlit Chapel of Arx Noctis - the door at the foot of the Ossuary. It opens
 
 ; (the signpost in the middle of the floor at the foot of the Weeping Falls, past the Mire Mother)
 [sign falls]
-The Weeping Falls - to the left, the waystone. To the right, the shrine.
+The Weeping Falls - to the left, the waystone. To the right, the shrine, and past it the ferry.
+
+; (the signpost in the middle of the floor at the foot of the Deep Shelves, past the Librarian)
+[sign shelves]
+The Deep Shelves - to the left, the waystone. To the right, the shrine.
 
 ; (the sign before the Keeper's door)
 [sign shc]
@@ -688,6 +709,43 @@ The Lady: What is that? That music... it's drawing me in...
 ; ...and when he has shattered the shape that held her
 [lady ballroom free]
 The Lady: Thank you. I was trapped! The music had a hold of me...
+
+; the Sitters' Room, behind a portrait in the gallery: said once, when the first of them has its feet on the floor
+[lady sitters]
+The Lady: Do not turn your back on them, my love. They only come when you are not looking.
+The Lady: Something over their heads wants ringing. At both ends of the room, I think.
+
+; at the far end of the Glacier Road, when the six who walked it with him have stopped (once)
+[lady six]
+The Stranger: I know their faces.
+The Lady: They only wished to walk beside you for a while, my love. They are not angry.
+The Stranger: Where do they go now?
+The Lady: Somewhere it is not cold.
+
+; AT A LOCKED DOOR, without its key: what she can make out of where the key lies (never the place itself).  The first time he stands at the door, and again if he tries it on a later visit.
+[lady key of lead]
+The Lady: I sense that this key is not far from where the graves begin... somewhere near old iron, shut in the dark behind stone that is weaker than it looks.
+
+[lady key of copper]
+The Lady: I sense black water... This key rests where the ground first turns to mire, walled away. But the wall is tired.
+
+[lady key of iron]
+The Lady: I sense that this key is somewhere high. I see it only dimly... a bell that has been silent a long while, and a great many steps beneath it.
+
+[lady key of silver]
+The Lady: I sense that this key is in a place that was holy once. I hear whispered prayers... and one wall there is not as whole as it seems.
+
+[lady key of mercury]
+The Lady: This one feels close... very close. I hear wheels turning, and something dry and wooden stands between you and it.
+
+[lady key of tin]
+The Lady: I sense that this key is among the dead, a great many of them. You must go down to find it... and then you must climb.
+
+[lady key of antimony]
+The Lady: Such cold... I sense this key lies below something vast and coiled, where water still falls beneath the ice.
+
+[lady key of gold]
+The Lady: I smell old paper... more books than a life could read. Someone keeps this key close, and will not give it up gently.
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ;  DOORS

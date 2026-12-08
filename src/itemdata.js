@@ -9,10 +9,21 @@ export const ITEMS = {
 // what a merchant asks for one pack of an item, in coins (gold): about two or three coin drops
 export const ITEM_ORDER = ['dagger', 'marrow', 'torch', 'salt', 'bandage'];
 
+// VAS MULTIPLICATIONIS: a find that raises how many of ONE item can be carried (two to be found for each item).  VAS[id] is the limit after the first and after the second; the save counts them in the flag 'vas_<id>'.
+export const VAS = { dagger: [38, 45], marrow: [25, 30], torch: [13, 16], salt: [8, 10], bandage: [6, 7] };
+export const VAS_NAME = { dagger: 'DAGGERS', marrow: 'MAGIC ARROWS', torch: 'TORCHES', salt: 'SAL TERRAE', bandage: 'PANACEA' };          // (as the find's own words name them)
+export const itemMax = (S, id) => { const n = Math.min(VAS[id].length, (S && S.flags && S.flags['vas_' + id]) || 0); return n ? VAS[id][n - 1] : ITEMS[id].max; };
+// take one such find: the limit goes up, and the new room comes filled.  -> the new limit
+export function takeVas(S, id) { const was = itemMax(S, id); S.flags['vas_' + id] = Math.min(VAS[id].length, (S.flags['vas_' + id] || 0) + 1); const now = itemMax(S, id); addItem(S, id, now - was); return now; }
+// TINCTURA EXALTATIONIS: a find that makes every thrown item (dagger, magic arrow, torch and its fire, Sal Terrae) strike this much harder.  Nine to be found; the save counts them in the flag 'tinct'.
+export const TINCT = 0.03, TINCT_COUNT = 9;
+// what a thrown item's damage v becomes with n of them: the fraction left over is thrown for, so that every one of them counts (6 points and 3% is 6, and now and then 7: 6.18 in the long run)
+export const exalt = (v, n) => { if (!n) return v; const x = v * (1 + TINCT * n), f = Math.floor(x + 1e-6); return f + (Math.random() < x - f ? 1 : 0); };
+
 export const itemCount = (S, id) => (S.items && S.items[id]) || 0;
 // add n of an item (capped at its maximum); returns how many were actually added
-export const itemFull = (S, id) => ((S.items && S.items[id]) || 0) >= ITEMS[id].max;          // (is the hero already carrying as many of this as they can?)
-export function addItem(S, id, n) { const it = ITEMS[id]; S.items ||= {}; const have = S.items[id] || 0, add = Math.max(0, Math.min(n, it.max - have)); S.items[id] = have + add; return add; }
+export const itemFull = (S, id) => ((S.items && S.items[id]) || 0) >= itemMax(S, id);          // (is the hero already carrying as many of this as they can?)
+export function addItem(S, id, n) { S.items ||= {}; const have = S.items[id] || 0, add = Math.max(0, Math.min(n, itemMax(S, id) - have)); S.items[id] = have + add; return add; }
 export const randomItemId = () => { const w = k => ITEMS[k].dropWeight || ITEMS[k].weight; let x = Math.random() * ITEM_ORDER.reduce((s, k) => s + w(k), 0); for (const k of ITEM_ORDER) if ((x -= w(k)) < 0) return k; return 'dagger'; };          // (what a fallen foe, a broken thing or a beaten boss lets fall)
 
 // the keys of the locked doors: id (the save flag 'has_<id>' says it is held, 'unlocked_<id>' that its door has been opened), what it is called, and the colour of its padlock

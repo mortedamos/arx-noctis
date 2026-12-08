@@ -4,11 +4,12 @@ import { Enemy, Wizard, Zombie, Hound } from './enemies.js';
 import { drawSheet } from './assets.js';
 import { Audio_ as A } from './audio.js';
 import { dropItem } from './props.js';
-import { ITEMS, addItem, itemCount } from './itemdata.js';
+import { ITEMS, addItem, itemCount, itemFull, itemMax } from './itemdata.js';
 import { COLORS } from './fx.js';
 import { groundAhead, wallAhead } from './entity.js';
 import { T, rand, dist, approach, overlap } from './util.js';
 import { HauntedPortrait } from './portraits.js';
+import { Sitter } from './sitters.js';
 import { PhantomDancers } from './dancers.js';
 import * as D from './dialogue.js';
 
@@ -58,8 +59,8 @@ export class Villager extends Enemy {
     const S = g.save, s = this.sells, it = ITEMS[s.item], stockKey = 'stock_' + (this.uid || g.room.id), sold = S.flags[stockKey] || 0, have = itemCount(S, s.item), pre = greeting ? greeting + ' ' : '';
     const voice = LINES[this.kind] ? this.kind : 'woman';
     if (sold >= (s.stock || 3)) return g.showDialog(pre + 'I HAVE NOTHING MORE TO SELL YOU.', { name, voice });
-    if (have >= it.max) return g.showDialog(pre + 'YOU ARE ALREADY CARRYING ALL THE ' + it.short + ' YOU CAN HOLD.', { name, voice });
-    const qty = Math.min(s.qty || it.pack, it.max - have), price = s.price || it.price, line = pre + 'I CAN SELL YOU ' + qty + ' ' + plural(qty, it.short) + ' FOR ' + price + ' COINS.';
+    if (itemFull(S, s.item)) return g.showDialog(pre + 'YOU ARE ALREADY CARRYING ALL THE ' + it.short + ' YOU CAN HOLD.', { name, voice });
+    const qty = Math.min(s.qty || it.pack, itemMax(S, s.item) - have), price = s.price || it.price, line = pre + 'I CAN SELL YOU ' + qty + ' ' + plural(qty, it.short) + ' FOR ' + price + ' COINS.';
     if (S.gold < price) return g.showDialog(line + ' BUT YOU DO NOT HAVE ENOUGH. COME BACK WHEN YOU DO.', { name, voice, footer: 'COINS ' + S.gold });
     g.showDialog(line + ' WILL YOU TAKE IT?', { name, voice, choices: ['YES', 'NO'], footer: 'COINS ' + S.gold, onClose: ch => {
       if (ch !== 0) return;
@@ -114,7 +115,7 @@ class SwampSpider extends Enemy {
     const p = g.player, d = Math.abs(this.dx()), same = Math.abs(p.y - this.y) < 40; this.st++; if (this.cool > 0) this.cool--;
     if (this.state === 'patrol') {
       if (!groundAhead(this, g.room, 6) || wallAhead(this, g.room, 3)) this.dir *= -1; this.vx = approach(this.vx, this.dir * 0.5, 0.05);
-      if (same && d < 110 && this.cool === 0) { this.state = 'crouch'; this.st = 0; this.vx = 0; this.face(); A.sfx('tell'); }
+      if (same && d < 110 && this.cool <= 0) { this.state = 'crouch'; this.st = 0; this.vx = 0; this.face(); A.sfx('tell'); }
     } else if (this.state === 'crouch') { this.vx = 0; if (this.st > 22) { this.state = 'leap'; this.st = 0; this.vy = -3.1; this.vx = this.dir * 2.1; A.sfx('flap'); } }       // TELL: it squats before it springs
     else if (this.state === 'leap') { if (this.onGround && this.st > 6) { this.state = 'patrol'; this.cool = 80 + rand(40); this.vx = 0; } }
   }
@@ -183,4 +184,4 @@ class Zealot extends Enemy {
   }
 }
 
-export const BEAST_TYPES = { dancers: PhantomDancers, portrait: HauntedPortrait, villager: Villager, swampspider: SwampSpider, swampthing: SwampThing, acolyte: Acolyte, archmage: Archmage, sorcerer: Sorcerer, zealot: Zealot };
+export const BEAST_TYPES = { dancers: PhantomDancers, portrait: HauntedPortrait, sitter: Sitter, villager: Villager, swampspider: SwampSpider, swampthing: SwampThing, acolyte: Acolyte, archmage: Archmage, sorcerer: Sorcerer, zealot: Zealot };

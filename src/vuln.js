@@ -48,7 +48,7 @@ export const vulnerableKind = (cls, opts) => { const V = VULN[cls]; return (V &&
 // By class too (enemies.js, beasts.js, dancers.js, portraits.js): one weakness each, worth what a boss's is (VULN_K).  They are never staggered.  'fire' is any fire, as above.
 export const FOES = {
   Bat: 'dagger', Zombie: 'fire', Skeleton: 'sun', Ghost: 'sun', Wraith: 'arrow', FireSkull: 'frost', Hound: 'salt', Ghoul: 'frost',
-  Wizard: 'dagger', Wyrm: 'arrow', FrostWyrm: 'fire', EmberWyrm: 'frost', Tome: 'fire', Grimoire: 'fire', Shade: 'sun',
+  Wizard: 'dagger', Wyrm: 'arrow', GreatWyrm: 'arrow', FrostWyrm: 'fire', EmberWyrm: 'frost', Tome: 'fire', Grimoire: 'fire', Shade: 'sun',
   PhantomDancers: 'salt', HauntedPortrait: 'fire', SwampSpider: 'fire', SwampThing: 'salt', Acolyte: 'dagger', Sorcerer: 'vitriol', Archmage: 'arrow', Zealot: 'sun',
 };
 // what a monster (its class) is vulnerable to: one thing, never two (a list, as the Bestiary reads masters and monsters alike)

@@ -6,7 +6,7 @@ import { drawText, wrapText, hasFace, handText } from './font.js';
 import { Input } from './input.js';
 import { Audio_ as A } from './audio.js';
 import { W, H, clamp, rand, sentenceCase } from './util.js';
-import { ITEMS, ITEM_ORDER, addItem } from './itemdata.js';
+import { ITEMS, ITEM_ORDER, addItem, itemFull, itemMax } from './itemdata.js';
 import { ENCH, TUNE, enchTime } from './enchant.js';
 import { drawSheet } from './assets.js';
 import { panel } from './ui.js';
@@ -74,7 +74,7 @@ export class ShopScreen {
     out.push(ench('sun', 260, 'GREATLY INCREASED DAMAGE, AND HOLY LIGHT.'));
     out.push({ name: 'ELIXIR VITAE', tag: 'HEAL', price: pr(90), desc: 'MAKES YOU WHOLE: ALL YOUR LIFE RETURNS.', can: () => (S.hp >= S.maxHp ? 'HP FULL' : ''), buy: () => { S.hp = S.maxHp; g.fx.ring(p.x, p.y - 16, 24, [0.5, 1, 0.6], 18); } });
     out.push({ name: 'QUINTESSENCE', tag: 'MANA', price: pr(70), desc: 'ALL YOUR MANA RETURNS AT ONCE.', can: () => (S.mp >= S.maxMp ? 'MP FULL' : ''), buy: () => { S.mp = S.maxMp; g.fx.ring(p.x, p.y - 16, 24, [0.4, 0.7, 1], 18); } });
-    for (const id of ITEM_ORDER) { const it = ITEMS[id]; out.push({ name: it.name + (it.pack > 1 ? ' x' + it.pack : ''), tag: 'HAVE ' + ((S.items && S.items[id]) || 0) + '/' + it.max, price: pr(it.price), desc: it.desc, can: () => (((S.items && S.items[id]) || 0) >= it.max ? 'FULL' : ''), buy: () => addItem(S, id, it.pack) }); }
+    for (const id of ITEM_ORDER) { const it = ITEMS[id]; out.push({ name: it.name + (it.pack > 1 ? ' x' + it.pack : ''), tag: 'HAVE ' + ((S.items && S.items[id]) || 0) + '/' + itemMax(S, id), price: pr(it.price), desc: it.desc, can: () => (itemFull(S, id) ? 'FULL' : ''), buy: () => addItem(S, id, it.pack) }); }
     once('hp', 'VITA: +20 MAX LIFE', 1400, 'YOUR LIFE GROWS BY TWENTY, AND IS MADE WHOLE. THIS STALL OFFERS IT ONLY ONCE.', () => { S.maxHp += 20; S.hp = S.maxHp; });
     once('mp', 'VIS: +10 MAX MANA', 1100, 'YOUR MANA GROWS BY TEN, AND IS MADE WHOLE. THIS STALL OFFERS IT ONLY ONCE.', () => { S.maxMp += 10; S.mp = S.maxMp; });
     once('atk', 'WHETSTONE: +2 SWORD POWER', 1600, 'YOUR SWORD HITS A LITTLE HARDER, FOR GOOD. THIS STALL OFFERS IT ONLY ONCE.', () => { S.atk += 2; });

@@ -1,6 +1,6 @@
 // THE PAGES - six letters between Wenzel (the Stranger, before he left his name behind) and Zora (the Lady), and one from a friend.  They are plain text files in assets/letters/
 // (letter1.txt ... letter6.txt: a few header lines - TITLE, FROM, TO, PLACE, DATE - then a blank line, then the letter), so they can be rewritten without touching the code.
-// A page found in the castle is kept in the game's own browser storage as well as in the save, so the LETTERS book on the title screen shows every page ever found.
+// A page found in the castle is kept in the game's own browser storage as well as in the save.  The list of them is the PAGES section of the pause screen (ui.js).
 import { W, H, clamp } from './util.js';
 import { drawText, wrapText, hasFace, handText } from './font.js';
 import { Input } from './input.js';
@@ -12,7 +12,7 @@ const STORE = 'shadowkeep.pages.v1';
 const GOLD = '#e8b84a', PALE = '#e8dcc0', DIM = '#8a7d9a';
 
 export function foundPages() { try { return new Set(JSON.parse(localStorage.getItem(STORE) || '[]')); } catch { return new Set(); } }
-// the pages of THIS game: the ones its save holds (a new game starts with none, whatever an earlier game - or a secret code - found; foundPages() above is the browser-wide record, which the book no longer reads)
+// the pages of THIS game: the ones its save holds (a new game starts with none, whatever an earlier game - or a secret code - found; foundPages() above is the browser-wide record)
 export function savePages(S) { const s = new Set(); if (S && S.flags) for (let n = 1; n <= PAGE_COUNT; n++) if (S.flags['page' + n]) s.add(n); return s; }
 export function markPage(n) { const s = foundPages(); s.add(n); try { localStorage.setItem(STORE, JSON.stringify([...s])); } catch { /* private mode: the save still has it */ } }
 
@@ -68,32 +68,5 @@ export class LetterReader {
     ctx.restore();
     if (this.max > 0) { const th = 112 * (108 / (this.max + 108)), ty = 62 + (112 - th) * (this.scroll / this.max); ctx.fillStyle = '#3a3048'; ctx.fillRect(W - 38, 62, 2, 112); ctx.fillStyle = GOLD; ctx.fillRect(W - 38, Math.round(ty), 2, Math.round(th)); }
     drawText(ctx, this.max > 0 ? 'UP / DOWN READ     ENTER CLOSE' : 'ENTER CLOSE', W / 2, H - 28, { align: 'center', color: DIM });
-  }
-}
-
-// ---------------------------------------------------------------------------------------------------------------------------------- the book on the title screen
-export class LetterBook {
-  constructor(onBack, found = foundPages()) { this.onBack = onBack; this.i = 0; this.reader = null; this.t = 0; this.found = found; loadLetters(); }
-  update() {
-    this.t++;
-    if (this.reader) { this.reader.update(); if (this.reader.closed) this.reader = null; return; }
-    if (Input.pressed.back || Input.pressed.esc) { A.sfx('back'); this.onBack(); return; }
-    if (Input.pressed.up) { this.i = (this.i + PAGE_COUNT - 1) % PAGE_COUNT; A.sfx('click'); } if (Input.pressed.down) { this.i = (this.i + 1) % PAGE_COUNT; A.sfx('click'); }
-    for (const tp of Input.taps) { const k = Math.floor((tp.y - 56) / 22); if (k >= 0 && k < PAGE_COUNT) { this.i = k; if (this.found.has(k + 1)) this.open(); } else if (tp.y > H - 24) { this.onBack(); return; } }
-    if (Input.pressed.confirm && this.found.has(this.i + 1)) this.open();
-  }
-  open() { A.sfx('page'); this.reader = new LetterReader(this.i + 1); }
-  draw(ctx) {
-    if (this.reader) { this.reader.draw(ctx); return; }
-    ctx.fillStyle = 'rgba(6,4,14,0.95)'; ctx.fillRect(0, 0, W, H);
-    drawText(ctx, 'LETTERS', W / 2, 12, { align: 'center', scale: 1.8, color: GOLD, outline: '#000' });
-    drawText(ctx, this.found.size + ' OF ' + PAGE_COUNT + ' PAGES FOUND', W / 2, 34, { align: 'center', color: DIM });
-    for (let k = 0; k < PAGE_COUNT; k++) {
-      const y = 56 + k * 22, has = this.found.has(k + 1), sel = k === this.i, col = !has ? '#4a4258' : sel ? GOLD : PALE;
-      box(ctx, 70, y - 3, W - 140, 19); if (sel) { ctx.fillStyle = 'rgba(232,184,74,0.12)'; ctx.fillRect(71, y - 2, W - 142, 17); }
-      drawText(ctx, String(k + 1), 82, y + 3, { color: col }); drawText(ctx, has ? letterTitle(k + 1) : '? ? ?', 100, y + 3, { color: col, outline: '#000' });
-      if (has) { ctx.fillStyle = '#d8c89a'; ctx.fillRect(W - 96, y + 1, 8, 10); ctx.fillStyle = '#6a5a3a'; for (let r = 0; r < 4; r++) ctx.fillRect(W - 95, y + 3 + r * 2, 6, 1); }
-    }
-    drawText(ctx, Input.touchOn ? 'TAP A PAGE TO READ IT' : 'UP / DOWN CHOOSE     ENTER READ     ESC BACK', W / 2, H - 14, { align: 'center', color: DIM });
   }
 }

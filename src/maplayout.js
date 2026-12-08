@@ -16,6 +16,7 @@ export const mapCells = r => ({ cw: clamp(Math.round(r.w / 24), 1, 7), ch: clamp
 // spurs: [{ id, of, dy }] a room to the LEFT of room `of`, dy cells below its top (the chambers off the top of the Belfry and half way down the Ossuary); { id, of, right: true, dy } the same to its RIGHT (the Winding Room, half way up
 // the Mainspring Shaft); or { id, of, below: true } a room right UNDER `of` (the Ossuary, under the Warder's grate).  need: true = the strip must be laid where the spur has its place
 // slots: [{ id, of, side: 'above' | 'below', at }] a side room right above / below room `of`; at = how far along `of` its door stands (0..1)
+// { id, of, above: true, dx } a room right ON TOP of `of`, dx cells along from its left edge (the Pinnacle, on the High Tower)
 // a spur with `below` is centred under its room unless `dx` says how many cells right of its left edge it starts.  cover: [{ id, under }] room `id` must lie right under every cell of the (already placed) room `under`.  pins: [{ id, right, dy }] room `id` stands against the right side of room `right`, its top `dy` cells below that room's (no dy: anywhere that it reaches past that room's top row).  A pin { id, under, at } instead holds room `id` in the column of room `under` that lies `at` (0..1) of the way along it
 export function packMap({ ids, size, zone, chains, anchor, parent, sides, order, above = [], early = [], steps = {}, spurs = [], slots = [], cover = [], pins = [], log }) {
   const pos = {}, occ = new Map(), key = (x, y) => x + ',' + y, has = id => !!size[id];
@@ -33,7 +34,12 @@ export function packMap({ ids, size, zone, chains, anchor, parent, sides, order,
     const mine = new Set(), take = (x, y, cw, ch) => { if (!free(x, y, cw, ch)) return false; for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) if (mine.has(key(x + i, y + j))) return false; for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) mine.add(key(x + i, y + j)); return true; };
     for (const [id, x, y] of lay) take(x, y, size[id].cw, size[id].ch);
     const out = [];
-    for (const s of spurs) { if (!s.need || !has(s.id)) continue; const e = lay.find(l => l[0] === s.of); if (e && !take(s.right ? e[1] + size[s.of].cw : e[1] - size[s.id].cw, e[2] + (s.dy || 0), size[s.id].cw, size[s.id].ch)) return null; }
+    const stood = new Map(lay.map(l => [l[0], l]));          // (a spur may hang from another spur: round and round until no more can be set)
+    for (let again = true; again;) { again = false; for (const s of spurs) {
+      if (!s.need || !has(s.id) || stood.has(s.id) || !stood.has(s.of)) continue; const e = stood.get(s.of), { cw, ch } = size[s.id];
+      const x = s.above ? e[1] + (s.dx || 0) : s.right ? e[1] + size[s.of].cw : e[1] - cw, y = s.above ? e[2] - ch : e[2] + (s.dy || 0);
+      if (!take(x, y, cw, ch)) return null; stood.set(s.id, [s.id, x, y]); again = true;
+    } }
     for (const [of, px, py] of lay) for (const side of ['above', 'below']) {
       let from = -1e9;          // (left to right in the order their doors stand, never overlapping)
       for (const s of slots.filter(q => q.of === of && q.side === side && has(q.id)).sort((p, q) => p.at - q.at)) {
@@ -83,7 +89,7 @@ export function packMap({ ids, size, zone, chains, anchor, parent, sides, order,
   const placeSpurs = () => { for (let again = true; again;) { again = false; for (const s of spurs) if (has(s.id) && !pos[s.id] && pos[s.of]) {
     const { cw, ch } = size[s.id], p = pos[s.of];
     if (s.below) { const x0 = p.x + (s.dx !== undefined ? s.dx : Math.floor((size[s.of].cw - cw) / 2)), y0 = p.y + size[s.of].ch; for (let d = 0; d < 30 && !pos[s.id]; d++) for (const dx of spread(3)) if (!pos[s.id] && free(x0 + dx, y0 + d, cw, ch)) { put(s.id, x0 + dx, y0 + d); again = true; } }          // (it must have a place: other strips hang from it)
-    else { const sx = s.right ? p.x + size[s.of].cw : p.x - cw; if (free(sx, p.y + (s.dy || 0), cw, ch)) { put(s.id, sx, p.y + (s.dy || 0)); again = true; } }
+    else { const sx = s.above ? p.x + (s.dx || 0) : s.right ? p.x + size[s.of].cw : p.x - cw, sy = s.above ? p.y - ch : p.y + (s.dy || 0); if (free(sx, sy, cw, ch)) { put(s.id, sx, sy); again = true; } }
   } } };
 
   // ---- the main row, the rooms that must have their places before the branches do (`early`), the branches in the blueprint's order, and last the side rooms

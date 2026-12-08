@@ -1,7 +1,7 @@
 // The BESTIARY: a page of the pause menu that fills in as you meet the castle's creatures.  Seeing one writes its name, where it lives and a line about it; the first kill adds its health and the
 // harm it does; every kill is counted.  What it is vulnerable to is written there once a blow has shown it.  (Save: S.bestiary[type] = { seen, kills, zones: [zone ids] }, and the flags of vuln.js.)  The pictures are the creatures themselves, drawn by their own draw() in a little window.
 import { W, H, clamp, nameCase } from './util.js';
-import { drawText, wrapText, textWidth } from './font.js';
+import { drawText, wrapText, textWidth, handText } from './font.js';
 import { Input } from './input.js';
 import { Audio_ as A } from './audio.js';
 import { ENEMY_TYPES } from './enemies.js';
@@ -69,7 +69,9 @@ export function noteSeen(g, e) {
 export function noteKill(g, e) { const k = typeKey(e); if (!k || !BEST[k]) return; const b = entry(g.save, k); b.seen = Math.max(b.seen, 1); b.kills++; const z = g.world.rooms[g.room.id].zone; if (!b.zones.includes(z)) b.zones.push(z); }
 export const bestiaryCount = S => ORDER.filter(k => S.bestiary && S.bestiary[k] && S.bestiary[k].seen).length;
 
-const TXT = 0.84;          // the size of the page's small text (1 = the menus'): a little under it, so that the page is not crowded
+const TXT = 0.9;          // the size of the page's small text (1 = the menus'): a little under it, so that the page is not crowded
+const FACE = 'hand';       // lettered like the pause menu: the Lady's face, the easiest to read (it has no colon, [ ] or ^)
+const plain = s => handText(s).replace(/Q/g, 'q');          // (and its capital Q looks like a crossed O)
 
 // what it has been found vulnerable to (flags written by the blows that showed it: bosses.js, enemies.js) - a master by its class; an ordinary monster kind by kind, as each is found
 export function knownWeak(S, k) {
@@ -81,7 +83,7 @@ export function knownWeak(S, k) {
 function weakLines(kinds, w) {
   const lines = []; let x = 0;
   kinds.forEach((q, i) => {
-    const text = (i ? '' : 'Vulnerable to: ') + nameCase(KINDS[q].name) + (i < kinds.length - 1 ? ', ' : ''), tw = textWidth(text, TXT, 'mixed');
+    const text = (i ? '' : 'Vulnerable to ') + nameCase(KINDS[q].name) + (i < kinds.length - 1 ? ', ' : ''), tw = textWidth(text, TXT, FACE);
     if (!lines.length || x + tw > w) { lines.push([]); x = 0; }
     lines[lines.length - 1].push([text, css(KINDS[q].rgb), x]); x += tw;
   });
@@ -109,14 +111,15 @@ export class BestiaryScreen {
     this.top = clamp(this.sel - Math.floor(rows / 2), 0, Math.max(0, n - rows));
     ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = 'rgba(8,5,14,0.96)'; ctx.fillRect(6, 8, W - 12, H - 16); ctx.strokeStyle = '#3a2f4a'; ctx.strokeRect(6.5, 8.5, W - 13, H - 17);
-    drawText(ctx, 'BESTIARY', W / 2, 14, { align: 'center', color: GOLD, scale: 1.45 }); drawText(ctx, `FOUND ${bestiaryCount(S)}/${n}`, W - 14, 16, { align: 'right', color: DIM, scale: TXT });
+    drawText(ctx, 'BESTIARY', W / 2, 14, { align: 'center', color: GOLD, scale: 1.45, font: FACE }); drawText(ctx, `Found ${bestiaryCount(S)} / ${n}`, W - 14, 16, { align: 'right', color: DIM, scale: TXT, font: FACE });
     for (let i = 0; i < rows; i++) {                                                                              // the list
       const j = this.top + i; if (j >= n) break; const k = ORDER[j], b = B[k], seen = b && b.seen, y = 44 + i * 12, on = j === this.sel;
-      if (on) { ctx.fillStyle = 'rgba(232,184,74,0.18)'; ctx.fillRect(12, y - 2, 138, 12); drawText(ctx, '>', 14, y, { color: GOLD, scale: TXT }); }
-      drawText(ctx, seen ? nameCase(BEST[k][0]) : '???', 23, y, { color: !seen ? '#4a4458' : on ? GOLD : k.startsWith('boss_') ? '#e0a0a0' : PALE, scale: TXT, font: 'mixed' });
-      if (b && b.kills) drawText(ctx, String(b.kills), 148, y, { align: 'right', color: DIM, scale: TXT });
+      if (on) { ctx.fillStyle = 'rgba(232,184,74,0.18)'; ctx.fillRect(12, y - 2, 138, 12); drawText(ctx, '>', 14, y, { color: GOLD, scale: TXT, font: FACE }); }
+      drawText(ctx, seen ? plain(nameCase(BEST[k][0])) : '???', 23, y, { color: !seen ? '#4a4458' : on ? GOLD : k.startsWith('boss_') ? '#e0a0a0' : PALE, scale: TXT, font: FACE });
+      if (b && b.kills) drawText(ctx, String(b.kills), 148, y, { align: 'right', color: DIM, scale: TXT, font: FACE });
     }
-    if (this.top > 0) drawText(ctx, '^', 80, 36, { align: 'center', color: DIM }); if (this.top + rows < n) drawText(ctx, 'v', 80, 44 + rows * 12, { align: 'center', color: DIM });
+    const more = (y, up) => { ctx.fillStyle = DIM; for (let k = 0; k < 4; k++) ctx.fillRect(80 - k, y + (up ? k : 3 - k), k * 2 + 1, 1); };
+    if (this.top > 0) more(36, true); if (this.top + rows < n) more(44 + rows * 12, false);
     // the creature
     const k = ORDER[this.sel], b = B[k], seen = b && b.seen, X = 160, boss = k.startsWith('boss_');
     ctx.fillStyle = 'rgba(30,22,40,0.8)'; ctx.fillRect(X, 32, W - X - 12, 66); ctx.strokeStyle = '#3a2f4a'; ctx.strokeRect(X + 0.5, 32.5, W - X - 13, 65);
@@ -129,20 +132,20 @@ export class BestiaryScreen {
       } catch (err) { ctx.restore(); this.models[k] = null; }
     } else if (seen) drawSheet(ctx, 'icons', ICON.indexOf('skull'), X + (W - X - 12) / 2, 64, { ay: 0.5, scale: 3 });
     else drawText(ctx, '?', X + (W - X - 12) / 2, 56, { align: 'center', color: '#4a4458', scale: 3 });
-    if (!seen) { drawText(ctx, 'NOT YET MET', X, 104, { color: '#6a6078', scale: 1.05 }); wrapText('Creatures are written here the first time you see them.', W - X - 14, TXT, 'mixed').forEach((ln, i) => drawText(ctx, ln, X, 118 + i * 9, { color: DIM, font: 'mixed', scale: TXT })); }
+    if (!seen) { drawText(ctx, 'Not yet met', X, 104, { color: '#6a6078', scale: 1.15, font: FACE }); wrapText('Creatures are written here the first time you see them.', W - X - 14, TXT, FACE).forEach((ln, i) => drawText(ctx, ln, X, 118 + i * 9, { color: DIM, font: FACE, scale: TXT })); }
     else {
-      drawText(ctx, BEST[k][0], X, 103, { color: GOLD, scale: 1.08, outline: '#000' });
+      drawText(ctx, plain(nameCase(BEST[k][0])), X, 103, { color: GOLD, scale: 1.18, outline: '#000', font: FACE });
       let y = 117;                                                                                                // (each block starts where the one above it ends, so a long description can never run over the next line)
-      for (const ln of wrapText(BEST[k][1], W - X - 14, TXT, 'mixed')) { drawText(ctx, ln, X, y, { color: PALE, font: 'mixed', scale: TXT }); y += 9.6; }
-      y += 4; const zones = (b.zones || []).map(z => ZONES[z] && ZONES[z].name).filter(Boolean).join(', ');          // ('mixed' below: these lines keep their own capitals)
+      for (const ln of wrapText(plain(BEST[k][1]), W - X - 14, TXT, FACE)) { drawText(ctx, ln, X, y, { color: PALE, font: FACE, scale: TXT }); y += 9.6; }
+      y += 4; const zones = (b.zones || []).map(z => ZONES[z] && ZONES[z].name).filter(Boolean).join(', ');          // (FACE below: these lines keep their own capitals)
       const weak = weakLines(knownWeak(S, k), W - X - 14), room = H - 28 - y - (weak.length ? weak.length * 8.5 + 3 : 0);          // (what is left for the places, above the weaknesses and the strength line)
       if (zones) {          // as many lines of places as there is room for, and "..." if there are more
-        const all = wrapText('Seen in: ' + zones, W - X - 14, TXT, 'mixed'), fit = all.slice(0, clamp(Math.floor(room / 8.5), 1, 4)), end = fit.length - 1;
+        const all = wrapText(plain('Seen in ' + zones), W - X - 14, TXT, FACE), fit = all.slice(0, clamp(Math.floor(room / 8.5), 1, 4)), end = fit.length - 1;
         if (all.length > fit.length) fit[end] = fit[end].slice(0, fit[end].lastIndexOf(',') + 1 || fit[end].length) + ' ...';
-        for (const ln of fit) { drawText(ctx, ln, X, y, { color: '#b5a47a', font: 'mixed', scale: TXT }); y += 8.5; } y += weak.length ? 1.5 : 3; }
-      for (const line of weak) { for (const [text, color, dx] of line) drawText(ctx, text, X + dx, y, { color, font: 'mixed', scale: TXT }); y += 8.5; } if (weak.length) y += 1.5;
-      drawText(ctx, b.kills ? `HP ${(e && e.maxHp) || '?'}    HARM ${(e && e.dmg) || '?'}    DEFEATED ${b.kills}` : 'DEFEAT ONE TO LEARN ITS STRENGTH', X, Math.min(y, H - 28), { color: b.kills ? PALE : '#6a6078', scale: TXT });
+        for (const ln of fit) { drawText(ctx, ln, X, y, { color: '#b5a47a', font: FACE, scale: TXT }); y += 8.5; } y += weak.length ? 1.5 : 3; }
+      for (const line of weak) { for (const [text, color, dx] of line) drawText(ctx, text, X + dx, y, { color, font: FACE, scale: TXT }); y += 8.5; } if (weak.length) y += 1.5;
+      drawText(ctx, b.kills ? `HP ${(e && e.maxHp) || '?'}     Harm ${(e && e.dmg) || '?'}     Defeated ${b.kills}` : 'Defeat one to learn its strength', X, Math.min(y, H - 28), { color: b.kills ? PALE : '#6a6078', scale: TXT, font: FACE });
     }
-    drawText(ctx, 'UP / DOWN CHOOSE     ESC BACK', W / 2, H - 16, { align: 'center', color: DIM, scale: TXT });
+    drawText(ctx, 'Up / Down to choose        Esc to go back', W / 2, H - 16, { align: 'center', color: DIM, scale: TXT, font: FACE });
   }
 }

@@ -45,13 +45,14 @@ function strip(kind, layer) {
   strips.set(key, c); return c;
 }
 
-// kind: a key of SKIES; y: the top of the near strip on the screen; alpha: how strongly (the burning sky is laid over the dusk one as the town catches)
-export function drawClouds(g, kind, camX, y, t, alpha = 1) {
+// kind: a key of SKIES; y: the top of the near strip on the screen; alpha: how strongly (the burning sky is laid over the dusk one as the town catches); bands: how many are stacked up the sky (1 = a single bank, as for
+// clouds that lie below him)
+export function drawClouds(g, kind, camX, y, t, alpha = 1, bands = 4) {
   if (alpha <= 0.01) return;
   const a0 = g.globalAlpha;
   for (const [layer, speed, par, dy, a] of [[0, 0.07, 0.012, -30, 0.62], [1, 0.17, 0.028, 0, 1]]) {
     const img = strip(kind, layer);
-    for (let up = 0; up < 4; up++) {          // (a tall room shows a lot of sky above the first band: more of them higher up, thinning)
+    for (let up = 0; up < bands; up++) {          // (a tall room shows a lot of sky above the first band: more of them higher up, thinning)
       const top = Math.round(y + dy - up * 104); if (top + SH < 0) break; if (top > H) continue;
       const off = Math.floor((((camX * par + t * speed + layer * 211 + up * 293) % SW) + SW) % SW);
       g.globalAlpha = a0 * a * alpha * Math.pow(0.78, up);

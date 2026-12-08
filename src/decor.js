@@ -1,5 +1,7 @@
 // Static scenery drawn with the room (tombstones, torches, banners, doors ...) + the list of flames to light them.
+import { drawSitFrame } from './sitterart.js';
 import { KEYS } from './itemdata.js';
+import { drawSpire, drawPennant } from './aloft.js';
 import { drawFrozenFall } from './frozenfall.js';
 import { sigilArt } from './sigil.js';
 import { drawHanging, isBanner } from './banner.js';
@@ -13,7 +15,7 @@ import { bridgeTower, BT_W, BT_H } from './bridgetower.js';
 import { masonry } from './masonry.js';
 import { cityGateBack, cityGateFront, drawPennants, CG_W, CG_H, CG_TORCH } from './citygate.js';
 
-const BACK_KINDS = new Set(['frozenfall', 'battlement', 'gatehouse', 'column', 'waterfall', 'spill', 'portrait', 'cog', 'pendulum', 'animgear', 'orlojtower', 'keepgate', 'bridgetower', 'citygate', 'chandelier', 'icicles', 'crystals', 'voidpit', 'vaultback', 'table', 'stool', 'cot', 'rack', 'rug', 'hearth', 'armchair', 'cat', 'shutcase', 'altarledge', 'bog']);
+const BACK_KINDS = new Set(['frozenfall', 'battlement', 'gatehouse', 'column', 'waterfall', 'spill', 'portrait', 'cog', 'pendulum', 'animgear', 'orlojtower', 'keepgate', 'bridgetower', 'citygate', 'chandelier', 'icicles', 'crystals', 'voidpit', 'vaultback', 'table', 'stool', 'cot', 'rack', 'rug', 'hearth', 'armchair', 'cat', 'shutcase', 'altarledge', 'bog', 'spire', 'pennant', 'sitframe']);
 // Is this piece of scenery drawn over a hazard (a spike tile)?  Nothing may stand in front of a hazard: the room drops such pieces when it loads.
 export function decoCoversHazard(d, spikes) {
   if (isBack(d)) return false; let x0, y0, w, h;
@@ -177,7 +179,7 @@ export function drawDeco(g, d, cx, cy, t, room) {
       break; }
     case 'dgtorch': drawSheet(g, 'dg_torch', Math.floor(t / 6 + d.x) % 4, x, y); break;
     case 'shutcase': {         // a bookcase standing over a hidden door (levelgen's hiddenDoor): once the flag d.flag is set it stands aside, and the door is there
-      const aside = room && room.flags && room.flags[d.flag]; drawDeco(g, { t: 'bookcase', x: d.x - (aside ? 34 : 0), y: d.y }, cx, cy, t, room);
+      const k = room && room.slid && room.slid[d.flag] !== undefined ? room.slid[d.flag] : room && room.flags && room.flags[d.flag] ? 1 : 0, aside = k > 0.9; drawDeco(g, { t: 'bookcase', x: d.x - Math.round(34 * k), y: d.y }, cx, cy, t, room);          // (room.slid: how far a case that is being pulled aside has got - props.js BookPull)
       if (aside) { g.fillStyle = 'rgba(0,0,0,0.35)'; for (let k = 0; k < 4; k++) g.fillRect(x - 17 + k * 9, y - 2, 6, 1); } break; }          // (the scrape it left in the dust)
     case 'rug': {          // a red rug with a gold border.  x = its middle, y = the floor
       const w = d.w || 96, x0 = Math.round(x - w / 2);
@@ -245,6 +247,8 @@ export function drawDeco(g, d, cx, cy, t, room) {
     case 'torch': drawSheet(g, 'torch', 0, x, y); break;
     case 'cdl': { const im = IMG[cdlOf(d).img]; if (im) g.drawImage(im, Math.round(x - im.width / 2), Math.round(y - im.height) + CDL_DROP); else drawSheet(g, 'candelabra', 0, x, y); break; }
     case 'brazier': drawSheet(g, 'brazier', 0, x, y); break;
+    case 'spire': drawSpire(g, x, y, d); break;          // (the Pinnacle he climbs, standing on the floor: aloft.js)
+    case 'pennant': drawPennant(g, x, y, t, d); break;
     case 'battlement': {          // one column of the crenellated wall behind the walk (the Parapets): the keep's own stone, in shadow, coped; a tooth stands 14 px above the gaps
       const im = IMG.gcastle_tileset, L = Math.round(x - 8), base = 16, up = d.tooth ? 30 : base, top = Math.round(y - up);
       g.drawImage(im, 32 + d.col * 16, 48, 16, 16, L, y - base, 16, 16);
@@ -285,6 +289,7 @@ export function drawDeco(g, d, cx, cy, t, room) {
     case 'cut': {          // a piece cut out of a picture (img; sx, sy, sw, sh): standing on y, or hanging from it
       const im = IMG[d.img]; if (im && im.width) g.drawImage(im, d.sx, d.sy, d.sw, d.sh, Math.round(x - d.sw / 2), Math.round(d.hang ? y : y - d.sh), d.sw, d.sh); break; }
     case 'banner': drawHanging(g, d, x, y, t); break;          // (the castle's banners, with the sign of Arx Noctis: banner.js)
+    case 'sitframe': drawSitFrame(g, d, cx, cy, room); break;          // (the great pictures of the Sitters' Room: sitterart.js)
     case 'door': {
       if (d.hid && !(room && room.flags && room.flags[d.hid])) break;          // (a hidden door: not there until its flag is set)
       const sprite = d.kind === 'crypt' ? IMG.dg_arch : IMG.dg_door; if (sprite) { const w = Math.round(sprite.width * 0.5), h = Math.round(sprite.height * 0.5); g.drawImage(sprite, Math.round(x - w / 2), y - h, w, h); break; }

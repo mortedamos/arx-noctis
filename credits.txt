@@ -3,6 +3,7 @@
 ; This is a plain text file: edit it freely, save, and reload the game.
 ;   # TITLE         a gold heading
 ;   ## Subheading   a smaller, paler heading
+;   ### Name        an author, in a colour of their own ("### Name - something" colours only the name)
 ;   some words      ordinary text (it wraps to fit the screen)
 ;   a blank line    a gap
 ;   ---             a thin line
@@ -155,410 +156,360 @@ freesound.org, opengameart.org, kenney.nl, pixabay.com and freesoundslibrary.com
 ## CC BY 4.0 - Free Sounds Library (credit asked for)
 Trimmed, level-matched and re-encoded for the game.
 
-Evil Laugh Sound Effect - Free Sounds Library
+Evil Laugh Sound Effect
 freesoundslibrary.com/evil-laugh-sound-effect
-
-Glass Shattering Sound Effect - Free Sounds Library
+Glass Shattering Sound Effect
 freesoundslibrary.com/glass-shattering-sound-effect
-
-Horse Neighing Sound Effect - Free Sounds Library
+Horse Neighing Sound Effect
 freesoundslibrary.com/horse-neighing-sound-effect
-
-Horse Whinny Sound Effect - Free Sounds Library
+Horse Whinny Sound Effect
 freesoundslibrary.com/horse-whinny-sound-effect
-
-Zombie Noise - Free Sounds Library
+Zombie Noise
 freesoundslibrary.com/zombie-noise
 
 ## CC0 - public domain
 Freesound, OpenGameArt and Kenney creators.  Trimmed, level-matched and re-encoded for the game.
 
-3 Melee sounds / animal melee sound.wav - Dream2Reality
-opengameart.org/content/3-melee-sounds
-
-3 Melee sounds / melee sound.wav - Dream2Reality
-opengameart.org/content/3-melee-sounds
-
-3 Melee sounds / sword sound.wav - Dream2Reality
-opengameart.org/content/3-melee-sounds
-
-16_Raton_chillando.wav - JoseAgudelo
-freesound.org/people/JoseAgudelo
-
-50 RPG sound effects / handleCoins.ogg - LunaVR
-opengameart.org/content/50-rpg-sound-effects
-
-51 UI sound effects (buttons, switches and clicks) / click4.wav - gopherapps
-opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks
-
-51 UI sound effects (buttons, switches and clicks) / click5.wav - gopherapps
-opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks
-
-75 CC0 breaking / falling / hit sfx / bfh1_hit_01.ogg - frances
-opengameart.org/content/75-cc0-breaking-falling-hit-sfx
-
-80 CC0 creature SFX / hurt_01.ogg - Chasersgaming
-opengameart.org/content/80-cc0-creature-sfx
-
-angels02.ogg - pennyhatemachine
-freesound.org/people/pennyhatemachine
-
-Barrel Break 4.wav - kevinkace
-freesound.org/people/kevinkace
-
-bat swoosh - MrGungus
-freesound.org/people/MrGungus
-
-big smash with glass break.wav - drewkelly
-freesound.org/people/drewkelly
-
-Bird Flap B 05.wav - deleted_user_2104797
-freesound.org/people/deleted_user_2104797/sounds/330967
-
-Bone Crack - cb9382
-freesound.org/people/cb9382
-
-Bone Cracking.wav - bewareofkites20
-freesound.org/people/bewareofkites20
-
-Bones Crack 2.wav - Kane53126
-freesound.org/people/Kane53126
-
-Boom Explosion - BennettFilmTeacher
-freesound.org/people/BennettFilmTeacher
-
-Bycicle grears in reverse.wav - MichelleGrobler
-freesound.org/people/MichelleGrobler
-
-Cancel or No Button Sound - el_boss
-freesound.org/people/el_boss
-
-Cello harmonics glissando - NikoletB
-freesound.org/people/NikoletB
-
-Church Bell.wav - MVMTech
-freesound.org/people/MVMTech
-
-clock.wav - Narjara
-freesound.org/people/Narjara
-
-Coin Dropped - kermite607
-freesound.org/people/kermite607
-
-Combust.wav - GrimGrum
-freesound.org/people/GrimGrum
-
-creaturechitter.wav - j1987
-freesound.org/people/j1987
-
-Creepy Whispering - RaspberryTickle
-freesound.org/people/RaspberryTickle
-
-Cthulhu - qubodup
-freesound.org/people/qubodup
-
-Deep Evil Laugh - DRFX
-freesound.org/people/DRFX
-
-Deep Monster Growl - uagadugu
-freesound.org/people/uagadugu
-
-Demon_Ghost Growling 1.wav - Osiruswaltz
-freesound.org/people/Osiruswaltz
-
-Dragon roar 1.wav - AMWD_Mortsel-Edegem-Kontich
-freesound.org/people/AMWD_Mortsel-Edegem-Kontich
-
-DRAGON_ROAR.wav - JoelAudio
-freesound.org/people/JoelAudio
-
-Dragons Dying Breath - MickBoere
-freesound.org/people/MickBoere
-
-Evil Presence 01.wav - LilMati
-freesound.org/people/LilMati
-
-Fast Page Turn - 5 - SpaceJoe
-freesound.org/people/SpaceJoe
-
-Fire Burst Flash - Za-Games
-freesound.org/people/Za-Games
-
-Fire.wav - danielpodlovics
-freesound.org/people/danielpodlovics
-
-Gates of Hell 2 (Gate Slam 2) - magnuswaker
-freesound.org/people/magnuswaker
-
-Ghostly Whoosh - Horror Game UI - TommasoMotteran
-freesound.org/people/TommasoMotteran
-
-Glass Break - unfa
-freesound.org/people/unfa
-
-Glass Shatter 4.wav - Greg_Surr
-freesound.org/people/Greg_Surr
-
-Hard Glass Impact - deleted_user_3656686
-freesound.org/people/deleted_user_3656686/sounds/418194
-
-Horse steps on grass - Luisa_Sanchez
-freesound.org/people/Luisa_Sanchez
-
-Horse_neighing.wav - Lydmakeren
-freesound.org/people/Lydmakeren
-
-Ice Magic Arrow_type 01 - lotteria001
-freesound.org/people/lotteria001
-
-ICEBrk_Break04_InMotionAudio_FREESampleSunday - InMotionAudio
-freesound.org/people/InMotionAudio
-
-iceSpell.wav - Relenzo2
-freesound.org/people/Relenzo2
-
-Impact Sounds / footstep_concrete_000.ogg - Kenney
-kenney.nl/assets/impact-sounds
-
-Impact Sounds / impactPunch_heavy_000.ogg - Kenney
-kenney.nl/assets/impact-sounds
-
-Impact Sounds / impactSoft_medium_000.ogg - Kenney
-kenney.nl/assets/impact-sounds
-
-Impact Sounds / impactSoft_medium_001.ogg - Kenney
-kenney.nl/assets/impact-sounds
-
-Impact Sounds / impactSoft_medium_002.ogg - Kenney
-kenney.nl/assets/impact-sounds
-
-Item Get - Qvantor
-freesound.org/people/Qvantor
-
-Jacket/Cloth Rustle 9 - brandondelehoy
-freesound.org/people/brandondelehoy
-
-LightClunk1.wav - BMacZero
-freesound.org/people/BMacZero
-
-LongWhisper - EvaMusik
-freesound.org/people/EvaMusik
-
-Magic Spell - qubodup
-freesound.org/people/qubodup
-
-male_hurt9.ogg - micahlg
-freesound.org/people/micahlg
-
-Mechanical1.wav - BMacZero
-freesound.org/people/BMacZero
-
-Metallic Whoosh.wav - MissCellany
-freesound.org/people/MissCellany
-
-Monster sound 02 based on plants - rubberduck9999
-freesound.org/people/rubberduck9999
-
-mouse squek.mp3 - FairCashew
-freesound.org/people/FairCashew
-
-Necksnap_build.wav - danielrutterfilms
-freesound.org/people/danielrutterfilms
-
-Quiet Page Turn - 8 - SpaceJoe
-freesound.org/people/SpaceJoe
-
-Rat.ogg - egomassive
-freesound.org/people/egomassive
-
-record_scratch.wav - simkiott
-freesound.org/people/simkiott
-
-Release me - Whispering ROUGH Latin - JoelMcDaniel
-freesound.org/people/JoelMcDaniel
-
-RPG Audio / bookFlip1.ogg - Kenney
-kenney.nl/assets/rpg-audio
-
-RPG Audio / cloth2.ogg - Kenney
-kenney.nl/assets/rpg-audio
-
-RPG Audio / cloth3.ogg - Kenney
-kenney.nl/assets/rpg-audio
-
-RPG Audio / doorOpen_1.ogg - Kenney
-kenney.nl/assets/rpg-audio
-
-RPG Audio / doorOpen_2.ogg - Kenney
-kenney.nl/assets/rpg-audio
-
-Sea monster scream - Contant_aghony
-freesound.org/people/Contant_aghony
-
-Skeleton bones (game).wav - cribbler
-freesound.org/people/cribbler
-
-Sleeping Monster - szegvari
-freesound.org/people/szegvari
-
-Smash.ogg - egomassive
-freesound.org/people/egomassive
-
-snd_box_smash.wav - gristi
-freesound.org/people/gristi
-
-Spectral Ghost Whisper Breeze Whoosh - brktkrgll
-freesound.org/people/brktkrgll
-
-Splat 3 - sebastientate
-freesound.org/people/sebastientate
-
-SqueakyClick1.wav - BMacZero
-freesound.org/people/BMacZero
-
-Steam release sounds / steam hisses - Marker #1.wav - XilliX
-opengameart.org/content/steam-release-sounds
-
-Steam release sounds / steam hisses - Marker #3.wav - XilliX
-opengameart.org/content/steam-release-sounds
-
-Steam release sounds / steam hisses - Marker #4.wav - XilliX
-opengameart.org/content/steam-release-sounds
-
-Steam release sounds / steam hisses - Marker #5.wav - XilliX
-opengameart.org/content/steam-release-sounds
-
-steam_burst.wav - pengo_au
-freesound.org/people/pengo_au
-
-Strange Ability Echo - qubodup
-freesound.org/people/qubodup
-
-strike 3 sec.wav - Littlebrojay
-freesound.org/people/Littlebrojay
-
-Swishes Sound Pack / swish-1.wav - qubodup
-opengameart.org/content/swishes-sound-pack
-
-Swishes Sound Pack / swish-10.wav - qubodup
-opengameart.org/content/swishes-sound-pack
-
-Swishes Sound Pack / swish-11.wav - qubodup
-opengameart.org/content/swishes-sound-pack
-
-swoosh.wav - vacuumfan7072
-freesound.org/people/vacuumfan7072
-
-Sword Movement Single 1 - deleted_user_6479820
-freesound.org/people/deleted_user_6479820/sounds/395266
-
-Sword Movement Single 2 - deleted_user_6479820
-freesound.org/people/deleted_user_6479820/sounds/395265
-
-Sword Movement Single 4 - deleted_user_6479820
-freesound.org/people/deleted_user_6479820/sounds/395263
-
-Sword_Clash (7).wav - JohnBuhr
-freesound.org/people/JohnBuhr
-
-Thunder (Krakow, Poland, 20.05.2013) - vonz
-freesound.org/people/vonz
-
-thunder1.wav - nednednerb
-freesound.org/people/nednednerb
-
-Trap Springing Shut - qubodup
-freesound.org/people/qubodup
-
-Underwater Explosion - CAT-FOX_ALEX
-freesound.org/people/CAT-FOX_ALEX
-
-Wet Splat 1.mp3 - nebulasnails
-freesound.org/people/nebulasnails
-
-Wet Splat 2.mp3 - nebulasnails
-freesound.org/people/nebulasnails
-
-Wing Flap (Flag Flapping) 5a - ani_music
-freesound.org/people/ani_music
-
-Wing Flap 2.wav - _stubb
+### _stubb - Wing Flap 2.wav
 freesound.org/people/_stubb
 
-Woosh - Plastic perforated steak spatula 7 - Sadiquecat
-freesound.org/people/Sadiquecat
+### AMWD_Mortsel-Edegem-Kontich - Dragon roar 1.wav
+freesound.org/people/AMWD_Mortsel-Edegem-Kontich
 
-Yeti Roar - Skiing Game - Roar SFX Remix (2 of 2) - el_boss
+### ani_music - Wing Flap (Flag Flapping) 5a
+freesound.org/people/ani_music
+
+### BennettFilmTeacher - Boom Explosion
+freesound.org/people/BennettFilmTeacher
+
+### bewareofkites20 - Bone Cracking.wav
+freesound.org/people/bewareofkites20
+
+### BMacZero
+LightClunk1.wav
+Mechanical1.wav
+SqueakyClick1.wav
+freesound.org/people/BMacZero
+
+### brandondelehoy - Jacket/Cloth Rustle 9
+freesound.org/people/brandondelehoy
+
+### brktkrgll - Spectral Ghost Whisper Breeze Whoosh
+freesound.org/people/brktkrgll
+
+### CAT-FOX_ALEX - Underwater Explosion
+freesound.org/people/CAT-FOX_ALEX
+
+### cb9382 - Bone Crack
+freesound.org/people/cb9382
+
+### Chasersgaming - 80 CC0 creature SFX / hurt_01.ogg
+opengameart.org/content/80-cc0-creature-sfx
+
+### Contant_aghony - Sea monster scream
+freesound.org/people/Contant_aghony
+
+### cribbler - Skeleton bones (game).wav
+freesound.org/people/cribbler
+
+### danielpodlovics - Fire.wav
+freesound.org/people/danielpodlovics
+
+### danielrutterfilms - Necksnap_build.wav
+freesound.org/people/danielrutterfilms
+
+### deleted_user_2104797 - Bird Flap B 05.wav
+freesound.org/people/deleted_user_2104797/sounds/330967
+
+### deleted_user_3656686 - Hard Glass Impact
+freesound.org/people/deleted_user_3656686/sounds/418194
+
+### deleted_user_6479820
+Sword Movement Single 1
+freesound.org/people/deleted_user_6479820/sounds/395266
+Sword Movement Single 2
+freesound.org/people/deleted_user_6479820/sounds/395265
+Sword Movement Single 4
+freesound.org/people/deleted_user_6479820/sounds/395263
+
+### Dream2Reality
+3 Melee sounds / animal melee sound.wav
+3 Melee sounds / melee sound.wav
+3 Melee sounds / sword sound.wav
+opengameart.org/content/3-melee-sounds
+
+### dreggsome - zombie death
+freesound.org/people/dreggsome
+
+### drewkelly - big smash with glass break.wav
+freesound.org/people/drewkelly
+
+### DRFX - Deep Evil Laugh
+freesound.org/people/DRFX
+
+### egomassive
+Rat.ogg
+Smash.ogg
+freesound.org/people/egomassive
+
+### el_boss
+Cancel or No Button Sound
+Yeti Roar - Skiing Game - Roar SFX Remix (2 of 2)
 freesound.org/people/el_boss
 
-You Are Lost - Hoody468
+### EvaMusik - LongWhisper
+freesound.org/people/EvaMusik
+
+### FairCashew - mouse squek.mp3
+freesound.org/people/FairCashew
+
+### frances - 75 CC0 breaking / falling / hit sfx / bfh1_hit_01.ogg
+opengameart.org/content/75-cc0-breaking-falling-hit-sfx
+
+### gopherapps
+51 UI sound effects (buttons, switches and clicks) / click4.wav
+51 UI sound effects (buttons, switches and clicks) / click5.wav
+opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks
+
+### Greg_Surr - Glass Shatter 4.wav
+freesound.org/people/Greg_Surr
+
+### GrimGrum - Combust.wav
+freesound.org/people/GrimGrum
+
+### gristi - snd_box_smash.wav
+freesound.org/people/gristi
+
+### Hoody468 - You Are Lost
 freesound.org/people/Hoody468
 
-zombie death - dreggsome
-freesound.org/people/dreggsome
+### InMotionAudio - ICEBrk_Break04_InMotionAudio_FREESampleSunday
+freesound.org/people/InMotionAudio
+
+### j1987 - creaturechitter.wav
+freesound.org/people/j1987
+
+### JoelAudio - DRAGON_ROAR.wav
+freesound.org/people/JoelAudio
+
+### JoelMcDaniel - Release me - Whispering ROUGH Latin
+freesound.org/people/JoelMcDaniel
+
+### JohnBuhr - Sword_Clash (7).wav
+freesound.org/people/JohnBuhr
+
+### JoseAgudelo - 16_Raton_chillando.wav
+freesound.org/people/JoseAgudelo
+
+### Kane53126 - Bones Crack 2.wav
+freesound.org/people/Kane53126
+
+### Kenney
+Impact Sounds / footstep_concrete_000.ogg
+Impact Sounds / impactPunch_heavy_000.ogg
+Impact Sounds / impactSoft_medium_000.ogg
+Impact Sounds / impactSoft_medium_001.ogg
+Impact Sounds / impactSoft_medium_002.ogg
+kenney.nl/assets/impact-sounds
+RPG Audio / bookFlip1.ogg
+RPG Audio / cloth2.ogg
+RPG Audio / cloth3.ogg
+RPG Audio / doorOpen_1.ogg
+RPG Audio / doorOpen_2.ogg
+kenney.nl/assets/rpg-audio
+
+### kermite607 - Coin Dropped
+freesound.org/people/kermite607
+
+### kevinkace - Barrel Break 4.wav
+freesound.org/people/kevinkace
+
+### LilMati - Evil Presence 01.wav
+freesound.org/people/LilMati
+
+### Littlebrojay - strike 3 sec.wav
+freesound.org/people/Littlebrojay
+
+### lotteria001 - Ice Magic Arrow_type 01
+freesound.org/people/lotteria001
+
+### Luisa_Sanchez - Horse steps on grass
+freesound.org/people/Luisa_Sanchez
+
+### LunaVR - 50 RPG sound effects / handleCoins.ogg
+opengameart.org/content/50-rpg-sound-effects
+
+### Lydmakeren - Horse_neighing.wav
+freesound.org/people/Lydmakeren
+
+### magnuswaker - Gates of Hell 2 (Gate Slam 2)
+freesound.org/people/magnuswaker
+
+### micahlg - male_hurt9.ogg
+freesound.org/people/micahlg
+
+### MichelleGrobler - Bycicle grears in reverse.wav
+freesound.org/people/MichelleGrobler
+
+### MickBoere - Dragons Dying Breath
+freesound.org/people/MickBoere
+
+### MissCellany - Metallic Whoosh.wav
+freesound.org/people/MissCellany
+
+### MrGungus - bat swoosh
+freesound.org/people/MrGungus
+
+### MVMTech - Church Bell.wav
+freesound.org/people/MVMTech
+
+### Narjara - clock.wav
+freesound.org/people/Narjara
+
+### nebulasnails
+Wet Splat 1.mp3
+Wet Splat 2.mp3
+freesound.org/people/nebulasnails
+
+### nednednerb - thunder1.wav
+freesound.org/people/nednednerb
+
+### NikoletB - Cello harmonics glissando
+freesound.org/people/NikoletB
+
+### Osiruswaltz - Demon_Ghost Growling 1.wav
+freesound.org/people/Osiruswaltz
+
+### pengo_au - steam_burst.wav
+freesound.org/people/pengo_au
+
+### pennyhatemachine - angels02.ogg
+freesound.org/people/pennyhatemachine
+
+### qubodup
+Cthulhu
+Magic Spell
+Strange Ability Echo
+Trap Springing Shut
+freesound.org/people/qubodup
+Swishes Sound Pack / swish-1.wav
+Swishes Sound Pack / swish-10.wav
+Swishes Sound Pack / swish-11.wav
+opengameart.org/content/swishes-sound-pack
+
+### Qvantor - Item Get
+freesound.org/people/Qvantor
+
+### RaspberryTickle - Creepy Whispering
+freesound.org/people/RaspberryTickle
+
+### Relenzo2 - iceSpell.wav
+freesound.org/people/Relenzo2
+
+### rubberduck9999 - Monster sound 02 based on plants
+freesound.org/people/rubberduck9999
+
+### Sadiquecat - Woosh - Plastic perforated steak spatula 7
+freesound.org/people/Sadiquecat
+
+### sebastientate - Splat 3
+freesound.org/people/sebastientate
+
+### simkiott - record_scratch.wav
+freesound.org/people/simkiott
+
+### SpaceJoe
+Fast Page Turn - 5
+Quiet Page Turn - 8
+freesound.org/people/SpaceJoe
+
+### szegvari - Sleeping Monster
+freesound.org/people/szegvari
+
+### TommasoMotteran - Ghostly Whoosh - Horror Game UI
+freesound.org/people/TommasoMotteran
+
+### uagadugu - Deep Monster Growl
+freesound.org/people/uagadugu
+
+### unfa - Glass Break
+freesound.org/people/unfa
+
+### vacuumfan7072 - swoosh.wav
+freesound.org/people/vacuumfan7072
+
+### vonz - Thunder (Krakow, Poland, 20.05.2013)
+freesound.org/people/vonz
+
+### XilliX
+Steam release sounds / steam hisses - Marker #1.wav
+Steam release sounds / steam hisses - Marker #3.wav
+Steam release sounds / steam hisses - Marker #4.wav
+Steam release sounds / steam hisses - Marker #5.wav
+opengameart.org/content/steam-release-sounds
+
+### Za-Games - Fire Burst Flash
+freesound.org/people/Za-Games
 
 ## Pixabay Content License
 Free for commercial use, no credit required.
 
-Bone Breaking Effect - DRAGON-STUDIO
+### DRAGON-STUDIO
+Bone Breaking Effect
 pixabay.com/sound-effects/film-special-effects-bone-breaking-effect-393836
-
-Break the glass - spinopel
-pixabay.com/sound-effects/break-the-glass-456388
-
-Coin Collect (3) - Yodguard
-pixabay.com/sound-effects/film-special-effects-coin-collect-3-540190
-
-Crumble #2 - freesound_community
-pixabay.com/sound-effects/film-special-effects-crumble-2-82156
-
-Game UI Confirm Selection Sound #2 - Vadim_Makes_Sound
-pixabay.com/sound-effects/technology-game-ui-confirm-selection-sound-2-547852
-
-Glitter Sparkle - Scratchonix
-pixabay.com/sound-effects/film-special-effects-glitter-sparkle-423283
-
-Holy Spell Cast - DRAGON-STUDIO
+Holy Spell Cast
 pixabay.com/sound-effects/musical-holy-spell-cast-450460
-
-Item Pickup (1) - Yodguard
-pixabay.com/sound-effects/film-special-effects-item-pickup-1-540174
-
-Item Pickup (3) - Yodguard
-pixabay.com/sound-effects/film-special-effects-item-pickup-3-540193
-
-Level-up - Sunovia
-pixabay.com/sound-effects/film-special-effects-level-up-289723
-
-Magic charge mana 2 - FxProSound
-pixabay.com/sound-effects/film-special-effects-magic-charge-mana-2-186628
-
-Magic Twinkle - Universfield
-pixabay.com/sound-effects/film-special-effects-magic-twinkle-244951
-
-Monster Growl - DRAGON-STUDIO
+Monster Growl
 pixabay.com/sound-effects/horror-monster-growl-390285
-
-One page book flip - freesound_community
-pixabay.com/sound-effects/film-special-effects-one-page-book-flip-101928
-
-Page flip 1 - OxidVideos
-pixabay.com/sound-effects/film-special-effects-page-flip-1-178322
-
-Page flip2 - OxidVideos
-pixabay.com/sound-effects/film-special-effects-page-flip2-178323
-
-power up (Type 1) - RibhavAgrawal
-pixabay.com/sound-effects/film-special-effects-power-up-type-1-230548
-
-Steam Hissing - DRAGON-STUDIO
+Steam Hissing
 pixabay.com/sound-effects/film-special-effects-steam-hissing-386157
 
-Unlock stinger - Sunovia
+### freesound_community
+Crumble #2
+pixabay.com/sound-effects/film-special-effects-crumble-2-82156
+One page book flip
+pixabay.com/sound-effects/film-special-effects-one-page-book-flip-101928
+
+### FxProSound - Magic charge mana 2
+pixabay.com/sound-effects/film-special-effects-magic-charge-mana-2-186628
+
+### OxidVideos
+Page flip 1
+pixabay.com/sound-effects/film-special-effects-page-flip-1-178322
+Page flip2
+pixabay.com/sound-effects/film-special-effects-page-flip2-178323
+
+### RibhavAgrawal - power up (Type 1)
+pixabay.com/sound-effects/film-special-effects-power-up-type-1-230548
+
+### Scratchonix - Glitter Sparkle
+pixabay.com/sound-effects/film-special-effects-glitter-sparkle-423283
+
+### spinopel - Break the glass
+pixabay.com/sound-effects/break-the-glass-456388
+
+### Sunovia
+Level-up
+pixabay.com/sound-effects/film-special-effects-level-up-289723
+Unlock stinger
 pixabay.com/sound-effects/film-special-effects-unlock-stinger-289722
 
-Wet Squelch - Universfield
+### Universfield
+Magic Twinkle
+pixabay.com/sound-effects/film-special-effects-magic-twinkle-244951
+Wet Squelch
 pixabay.com/sound-effects/film-special-effects-wet-squelch-276679
+
+### Vadim_Makes_Sound - Game UI Confirm Selection Sound #2
+pixabay.com/sound-effects/technology-game-ui-confirm-selection-sound-2-547852
+
+### Yodguard
+Coin Collect (3)
+pixabay.com/sound-effects/film-special-effects-coin-collect-3-540190
+Item Pickup (1)
+pixabay.com/sound-effects/film-special-effects-item-pickup-1-540174
+Item Pickup (3)
+pixabay.com/sound-effects/film-special-effects-item-pickup-3-540193
 
 ---
 
@@ -572,7 +523,7 @@ suno.com/album/468ee47b-014a-4b98-9cd2-02b9469f55a8
 ---
 
 # STORY
-Story by ArxNWorks
+Story by Shawn Nicolen
 
 ---
 
