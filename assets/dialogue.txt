@@ -38,15 +38,15 @@ SWORD: THE SWORD OF WOE.
 [intro]
 ; THE OPENING SCROLL: the story that rises on the screen when a new game is begun, before the grave on the hill.  A line is a paragraph.  Write it in ordinary sentence case.
 In Bohemia, in ages past, there were learned men who sought the Great Work of alchemy: a means to control the powers of the universe.
-There, young man came home from a frozen war in Hungary, carrying a mysterious silver blade that presages sorrow. Together with a daughter of these learned men, they found happiness and saw something of the world together. 
+There, a young man came home from a frozen war in Hungary, carrying a mysterious silver blade that presages woe. Together with a daughter of these learned men, they found happiness and saw something of the world together. 
 In the summer of 1541 they came home to Prague.
 That was the summer the sun went down behind the hills and did not rise again. From that unnatural darkness emerged the fortress of night: 
 Arx Noctis.
 From its terrible gates emerged monsters and a twisting influence that has altered the land into a place of nightmares. 
 The dead climb out of their graves and walk down into the city. 
 She was among the first to fall.
-You left your name at her side, Stranger. You carry only your blade and your sorrow.
-Tonight you kneel on the hill above Prague, where she lies, and vow vengeance against the dark. 
+At her grave, he left his name behind and became The Stranger. He carries only his blade and his sorrow.
+Now he kneels on the hill above Prague, where she lies, and vows vengeance against the dark. 
 ; (the lines that stood here before, kept in case you want any of them back)
 ; THE SUN HAS CEASED RISING OVER BOHEMIA.
 ; IT WAS TAKEN BY THE LORD OF ARX NOCTIS, WHO WALLED THE DAWN BEHIND HIS THRONE.

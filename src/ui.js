@@ -754,7 +754,7 @@ const INTRO = [
   'Tonight you kneel on the hill above Prague, where she lies.',
 ];
 const introText = () => dlines('intro') || INTRO;
-const SCROLL = { wide: 300, size: 1.25, row: 15, gap: 16, speed: 0.25, rush: 2.6, rest: 0.62 };          // (rest: how far down the screen the last line comes to a stand)
+const SCROLL = { wide: 300, size: 1.25, row: 15, gap: 16, speed: 0.2, rush: 2.6, rest: 0.62 };          // (rest: how far down the screen the last line comes to a stand)
 export class IntroCrawl {
   constructor(g) {
     this.g = g; this.t = 0; this.y = 0; this.boost = 0; this.stood = 0; this.leaving = 0; this.rows = [];
