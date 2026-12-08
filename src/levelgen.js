@@ -149,7 +149,7 @@ const SPEC = {
   // beyond the Mother: THE WEEPING FALLS, a short way down among waterfalls to two pools.  A sign in the middle of the floor points the way: to the LEFT a waystone, to the RIGHT a shrine to save at
   wf: { kind: 'shaft', zone: 7, name: 'The Weeping Falls', w: [28, 32], T: 7, S: 6, G: 6, levels: [3, 3], bends: [0, 0], lastOpen: 'M', bottomEdge: true, bottomSpur: true, floorPools: true, cascades: true, signpost: 'falls', signText: 'TO THE LEFT - THE WAYSTONE.  TO THE RIGHT - THE SHRINE, AND PAST IT THE FERRY.', torchEvery: 2, abilities: ['djump'], theme: 'swamp', opts: { ...LOOK[7], ambient: 0.4, weather: null, fog: 0.35 }, foes: [] },
   sf: { kind: 'sanctuary', zone: 7, name: 'Falls Shrine', openL: true, openR: true },
-  // past the shrine, THE BLACK WATER: a river crossed on a raft (ferry.js) - a long ride, with boughs to leap, things that climb aboard, spiders that let themselves down, and smiles that watch from the dark and
+  // past the shrine, THE BLACK WATER: a river crossed on a raft (ferry.js) - a long ride, with things that climb aboard, spiders that let themselves down, bats, drowned ghosts, and smiles that watch from the dark and
   // spit what the wizards throw.  On the far bank a waystone, and a find.
   rv: { kind: 'river', zone: 7, name: 'The Black Water', theme: 'swamp', abilities: ['djump'], opts: { ...LOOK[7], ambient: 0.36, weather: null, fog: 0.3, wisps: 2 } },
   rl: { kind: 'teleport', zone: 7, name: 'Waystone Far Bank', outdoor: true, deadRight: true, w: [30, 32], find: { kind: 'tinctura', id: 'rl_tinct' }, abilities: ['djump'], opts: LOOK[7] },
@@ -1602,15 +1602,14 @@ function genCavern(id, spec, r) {
 
 // ------------------------------------------------------------------------------------------------ THE BLACK WATER: a bank at each end and a raft between (ferry.js)
 // The ride IS the way across, so what is proved is the two banks, with the river filled in as though the raft were under him all the way.  def.ferry: the raft's two moorings (the middle of its deck, in pixels), its deck,
-// width and speed; the things that stand across the way (to be leapt: 'bough' or 'trunk'); and what comes aboard, by how far along the ride it comes (0..1, from whichever bank he left).
+// width and speed; and what comes for him, by how far along the ride it comes (0..1, from whichever bank he left).
 function genRiver(id, spec, r) {
   const W = r.i(162, 168), H = 14, BASE = 12, J = 12, RAFT = 104;
   const b = new B(id, spec.name, spec.zone, W, H, { ...spec.opts, theme: spec.theme });
   b.floor(0, J, BASE).floor(W - J, W, BASE);
-  const x0 = J * 16 + RAFT / 2 + 1, x1 = (W - J) * 16 - RAFT / 2 - 1, way = x1 - x0;
-  const snags = []; for (let i = 0, at = 0.09; i < 8 && at < 0.93; i++) { snags.push({ x: Math.round(x0 + way * at + r.i(-14, 14)), kind: i % 3 === 2 ? 'trunk' : 'bough' }); at += 0.106 + r.i(-8, 8) / 1000; }
-  const boarders = [[0.13, 'spider'], [0.23, 'thing'], [0.34, 'spider'], [0.45, 'thing'], [0.57, 'spider'], [0.62, 'spider'], [0.73, 'thing'], [0.84, 'spider']].map(([at, kind]) => ({ at, kind }));
-  b.def.ferry = { x0, x1, y: BASE * 16, w: RAFT, speed: 0.56, snags, boarders };
+  const x0 = J * 16 + RAFT / 2 + 1, x1 = (W - J) * 16 - RAFT / 2 - 1;
+  const boarders = [[0.07, 'bats'], [0.13, 'spider'], [0.23, 'thing'], [0.29, 'bats'], [0.34, 'spider'], [0.4, 'ghost'], [0.45, 'thing'], [0.51, 'bats'], [0.57, 'spider'], [0.62, 'spider'], [0.68, 'ghost'], [0.73, 'thing'], [0.79, 'bats'], [0.84, 'spider']].map(([at, kind]) => ({ at, kind }));
+  b.def.ferry = { x0, x1, y: BASE * 16, w: RAFT, speed: 0.56, boarders };
   b.def.rivers = [{ x0: J * 16, x1: (W - J) * 16, y: BASE * 16 + 9, vx: -0.35 }];
   for (let x = 20; x < W - 20; x += r.i(9, 15)) b.d('img', x, BASE + 1, { img: 'swamp_trees', back: true, sink: 3, scale: 0.42 + 0.3 * r.f() });          // (drowned trees standing out of the water behind)
   const g = new Array(W).fill(BASE), flat = []; for (let x = 3; x < J - 3; x++) flat.push(x, W - 1 - x);

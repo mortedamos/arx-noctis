@@ -1,7 +1,7 @@
 // THE RAFT ON THE BLACK WATER (def.ferry: levelgen genRiver).  It stands in for the room's moving platforms (room.movers): it carries whoever stands on it.
 //  * It waits at the bank he came by; a moment after he steps aboard it casts off, and the silent ferryman poles it over.  It always comes to the bank he is standing on.
-//  * Boughs and fallen trunks stand across the way, to be leapt (the ferryman only bows his head).
 //  * Swamp things haul themselves aboard; spiders let themselves down out of the dark.
+//  * Bats come at him from both ends of the dark, and drowned ones rise off the water ahead.
 //  * In the dark behind, smiles come and go (smiles.js): they cannot be struck, and they spit what the wizards and the portraits throw.
 //  * Over the side costs blood, and he finds himself on the raft again.
 import { BEAST_TYPES } from './beasts.js';
@@ -9,14 +9,13 @@ import { Smiles } from './smiles.js';
 import { Audio_ as A } from './audio.js';
 import { GRAV } from './physics.js';
 import { COLORS } from './fx.js';
-import { W, H, T, clamp, rand, overlap, approach } from './util.js';
+import { W, H, T, clamp, rand, approach } from './util.js';
 
 const WAIT = 34;          // steps he must stand on it before it casts off
 const FAR_LINE = 20;          // how far above the deck the river's far edge lies
 const SPLASH = [[0.55, 0.68, 0.85], [0.18, 0.28, 0.4]];
 const hs = (a, b) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };
 const ease = q => { q = clamp(q, 0, 1); return q * q * (3 - 2 * q); };
-const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
 const dot = (x, px, py, col) => { x.fillStyle = col; x.fillRect(Math.round(px), Math.round(py), 1, 1); };
 
 // ------------------------------------------------------------------------------------------------ what comes aboard
@@ -70,36 +69,13 @@ class Dropper extends deckPhysics(BEAST_TYPES.swampspider) {
 for (const [cls, base] of [[Climber, 'SwampThing'], [Dropper, 'SwampSpider']]) Object.defineProperty(cls, 'name', { value: base });          // (what they are hurt most by goes by the name of their kind: vuln.js)
 BEAST_TYPES.raftthing = Climber; BEAST_TYPES.raftspider = Dropper;
 
-// ------------------------------------------------------------------------------------------------ the pictures of what stands across the way
-// a gnarled limb reaching over the deck at shin height (box: 9 wide), or the end of a great fallen trunk (box: 18 wide)
-const SNAG = { bough: { w: 9, h: 12, lift: 5, ax: 12, ay: 22 }, trunk: { w: 18, h: 19, lift: 4, ax: 12, ay: 22 } };          // (ax, ay: where in its picture the middle of that box lies)
-function paintSnag(kind) {
-  if (kind === 'bough') {          // the end of the limb at (12, 22), where it must be leapt; from there it runs up and away to the right, to the tree it grew from
-    const [c, x] = mk(46, 34), run = [[4, 25, 2.2], [12, 22, 4.6], [20, 19, 3.2], [29, 12, 2.8], [38, 8, 3.4], [45, 3, 3.8]];
-    for (let i = 0; i + 1 < run.length; i++) { const [x0, y0, r0] = run[i], [x1, y1, r1] = run[i + 1], n = Math.ceil(Math.hypot(x1 - x0, y1 - y0)); for (let k = 0; k <= n; k++) { const px = x0 + (x1 - x0) * k / n, py = y0 + (y1 - y0) * k / n, r = r0 + (r1 - r0) * k / n; for (let j = -Math.round(r); j <= Math.round(r); j++) dot(x, px, py + j, j <= -Math.round(r) ? '#a8946c' : j === 1 - Math.round(r) ? '#6e5a3e' : j >= Math.round(r) - 1 ? '#100b07' : hs(Math.round(px), Math.round(py + j)) < 0.3 ? '#2c2015' : '#473522'); } }
-    for (const [ax, ay, dx, dy, n] of [[11, 18, -0.5, -1, 8], [13, 26, -0.2, 1, 6], [5, 25, -1, 0.2, 5], [27, 12, -0.6, -1, 9], [24, 18, 0.5, 1, 6], [36, 8, 0.3, -1, 7]]) for (let i = 0; i < n; i++) dot(x, ax + dx * i + (i > n / 2 ? 1 : 0), ay + dy * i, i < n / 2 ? '#6e5a3e' : '#8a7656');          // broken twigs
-    for (const [mx0, my0] of [[16, 18], [31, 9]]) for (let i = 0; i < 6; i++) { dot(x, mx0 + i, my0 + hs(i, mx0) * 2, '#5a7a4a'); if (hs(i, my0) < 0.5) for (let j = 1; j < 2 + hs(my0, i) * 5; j++) dot(x, mx0 + i, my0 + 4 + j, '#33482f'); }          // moss, hanging
-    return c;
-  }
-  // the trunk: its broken end at (12, 22), where it must be leapt; the length of it runs back up to the right, to the roots that hold it
-  const [c, x] = mk(48, 36), mx = 12, my = 22, R = 10;
-  for (let i = 0; i <= 32; i++) { const px = mx + i, py = my - i * 0.42, r = R - i * 0.07; for (let j = -Math.round(r); j <= Math.round(r); j++) { const bark = hs(Math.floor((i + j * 0.3) / 4), j); dot(x, px, py + j, j <= 1 - Math.round(r) ? '#9a8660' : j <= 3 - Math.round(r) ? '#5e4c34' : j >= Math.round(r) - 1 ? '#0e0a06' : bark < 0.28 ? '#1e150d' : bark > 0.8 ? '#4c3a26' : '#35271a'); } }          // the bark
-  for (let y = -R; y <= R; y++) for (let px = -R; px <= R; px++) { const d = Math.hypot(px * 1.25, y); if (d > R) continue; dot(x, mx + px, my + y, d > R - 2 ? (y < 0 ? '#7a6644' : '#241a10') : Math.floor(d / 2.2 + hs(px, y) * 0.4) % 2 ? '#6e5636' : '#92764c'); }          // the broken end, ringed
-  for (let i = -6; i <= 6; i++) dot(x, mx + i * 0.4 + (i % 3 === 0 ? 1 : 0), my + i, '#241a10');          // a split
-  for (const [bx, by, n] of [[24, 8, 7], [36, 3, 5]]) for (let i = 0; i < n; i++) { dot(x, bx - i * 0.4, by - i, '#35271a'); dot(x, bx - i * 0.4 + 1, by - i, '#5e4c34'); }          // stumps of limbs
-  for (let i = 0; i < 26; i++) { const u = hs(i, 7) * 28; dot(x, mx + u, my - u * 0.42 - R + 1 + hs(i, 8) * 3, '#5a7a4a'); }          // moss
-  return c;
-}
-const SNAG_PICS = {};
-const snagPic = kind => SNAG_PICS[kind] || (SNAG_PICS[kind] = paintSnag(kind));
-
 // ------------------------------------------------------------------------------------------------ the raft itself
 export class Ferry {
   constructor(g, def, pos) {
     const d = def.ferry; this.g = g; this.d = d; this.def = def; this.t = 0; this.v = 0; this.course = 0; this.stood = 0; this.moored = false; this.next = 0; this.voyage = 0; this.from = 0;
     const back = pos.x > def.w * T / 2;          // (he came by the far bank: the raft waits there)
     this.slab = { d: { light: [0.5, 0.66, 0.92] }, x: back ? d.x1 : d.x0, y: d.y, dx: 0, dy: 0, w: d.w, active: true }; this.list = [this.slab];
-    this.face = back ? -1 : 1; this.bow = 0; this.snags = d.snags.map(s => ({ ...s, hit: 0 })); this.smiles = new Smiles(g);
+    this.face = back ? -1 : 1; this.smiles = new Smiles(g);
     this.bankL = d.x0 - d.w / 2 - 1; this.bankR = d.x1 + d.w / 2 + 1;
   }
   aboard(p) { const s = this.slab; return p.ride === s || (Math.abs(p.x - s.x) <= s.w / 2 + 6 && p.y <= s.y + 4 && p.y > s.y - 100); }
@@ -118,14 +94,8 @@ export class Ferry {
     const x = this.course ? clamp(s.x + this.v, d.x0, d.x1) : s.x; s.dx = x - s.x; s.x = x;
     if (this.course && Math.abs(goal - s.x) < 0.2) { s.x = goal; this.course = 0; this.v = 0; this.stood = 0; this.moored = p.ride === s; this.face = goal === d.x0 ? 1 : -1; }
     const under = this.course && aboard, way = d.x1 - d.x0, along = way ? Math.abs(s.x - this.from) / way : 0;
-    // what comes aboard
+    // what comes for him, and what comes aboard
     if (under) while (this.next < d.boarders.length && along >= d.boarders[this.next].at) this.board(g, d.boarders[this.next++].kind);
-    // what stands across the way
-    for (const o of this.snags) {
-      const k = SNAG[o.kind]; if (o.hit === this.voyage || p.dead || !this.course) continue;
-      if (overlap({ x: o.x - k.w / 2, y: s.y - k.lift - k.h, w: k.w, h: k.h }, p.hurtbox) && p.hurt(o.kind === 'trunk' ? 11 : 8, p.x + this.course * 10, { kb: 0.7, unblockable: true })) { o.hit = this.voyage; A.sfx('break'); g.fx.burst(o.x, s.y - 12, 9, [[0.5, 0.4, 0.28], [0.2, 0.15, 0.1]], { speed: 1.8, s0: 6, s1: 1.5 }); }
-    }
-    const man = this.ferrymanX(); let near = 0; for (const o of this.snags) near = Math.max(near, 1 - Math.abs(o.x - man - this.face * 4) / 34); this.bow += (ease(near * 1.6) - this.bow) * 0.14;
     this.smiles.step(g, under && along > 0.05 && along < 0.94, this.course);
     // what lies on the deck goes with it
     for (const k of g.pickups) if (k.y >= s.y - 44 && k.y <= s.y + 6 && Math.abs(k.x - s.x) <= s.w / 2 + 26) { k.x += s.dx; k.x = clamp(k.x, s.x - s.w / 2 + 6, s.x + s.w / 2 - 6); }
@@ -141,6 +111,12 @@ export class Ferry {
     if (kind === 'thing') {
       const side = (g.player.x - s.x) * ahead > 22 ? -ahead : ahead, e = g.spawnEnemy('raftthing', 0, 0, { slab: s });          // (over the bow, unless he is standing there: the ferryman has the stern)
       e.x = s.x + side * (s.w / 2 - 9); e.y = s.y + 40; A.sfx('splash');
+    } else if (kind === 'bats') {          // two out of the dark, one from ahead and one from behind
+      for (const side of [ahead, -ahead]) { const e = g.spawnEnemy('bat', 0, 0); e.x = clamp(g.player.x + side * (W / 2 + 14), 24, g.room.pw - 24); e.y = s.y - rand(62, 100); e.state = 'fly'; e.harmless = false; }
+      A.sfx('flap');
+    } else if (kind === 'ghost') {          // a drowned one rises off the water AHEAD (it is slower than the raft: from behind it would never arrive)
+      const e = g.spawnEnemy('ghost', 0, 0, { green: true }); e.x = clamp(s.x + ahead * rand(112, 150), 24, g.room.pw - 24); e.y = s.y - 8;
+      g.fx.burst(e.x, s.y + 6, 12, SPLASH, { speed: 1.4, s0: 6, s1: 1.5, up: -0.8 }); A.sfx('ghost');
     } else {
       const e = g.spawnEnemy('raftspider', 0, 0, { slab: s }), at = clamp(g.player.x - s.x + (Math.random() < 0.5 ? -1 : 1) * rand(18, 34), -s.w / 2 + 12, s.w / 2 - 12);
       e.x = s.x + at; e.y = s.y - 168;
@@ -161,12 +137,6 @@ export class Ferry {
     ctx.fillStyle = 'rgba(120,150,190,0.16)'; ctx.fillRect(0, far, W, 1);
     for (let i = 0; i < 96; i++) { const y = far + Math.floor(Math.pow(hs(i, 1), 1.3) * (H - far)), depth = (y - far) / Math.max(1, H - far), len = 2 + Math.floor(hs(i, 3) * 10); ctx.fillStyle = `rgba(110,140,180,${(0.07 + 0.18 * hs(i, 4)).toFixed(3)})`; ctx.fillRect(((hs(i, 2) * 420 - cx * (0.35 + depth * 0.65) - t * (0.08 + depth * 0.25)) % 420 + 420) % 420 - 18, y, len, 1); }
     this.smiles.draw(ctx, cx, cy, t);
-    for (const o of this.snags) {          // the drowned tree each one grows from, standing behind
-      const x = Math.round(o.x - cx); if (x < -30 || x > W + 30) continue;
-      const tx = x + (o.kind === 'bough' ? 32 : 33), tall = o.kind === 'bough' ? 52 : 30;
-      for (let y = floor - tall; y < floor + 8; y++) { const lean = Math.round((floor - y) * 0.1), half = 4 + (y > floor - 7 ? Math.round((y - floor + 7) * 0.4) : 0); ctx.fillStyle = '#17110c'; ctx.fillRect(tx + lean - half, y, half * 2, 1); ctx.fillStyle = '#4a3c2a'; ctx.fillRect(tx + lean - half, y, 1, 1); ctx.fillStyle = '#2a2016'; ctx.fillRect(tx + lean - half + 1, y, 2, 1); }
-      ctx.fillStyle = '#2a2016'; for (let i = 0; i < 13; i++) { ctx.fillRect(tx + Math.round(tall * 0.1) + i, floor - tall - Math.round(i * 0.8), 2, 2); ctx.fillRect(tx + Math.round(tall * 0.1) - i, floor - tall + 3 - Math.round(i * 0.45), 2, 2); }
-    }
     this.raft(ctx, Math.round(s.x - cx - s.w / 2), floor, s.w);
     this.ferryman(ctx, Math.round(this.ferrymanX() - cx), floor); this.g.fx.light(this.ferrymanX(), s.y - 26, 30, 0.45, [0.55, 0.68, 0.95]);
   }
@@ -186,23 +156,14 @@ export class Ferry {
   }
   // as tall as the hero: hooded, ragged, his back to whoever rides; he never turns round
   ferryman(ctx, X, floor) {
-    const tall = 45 - Math.round(this.bow * 13), top = floor - tall, dip = this.course ? Math.sin(this.t * 0.045) : 0, f = this.face;
+    const tall = 45, top = floor - tall, dip = this.course ? Math.sin(this.t * 0.045) : 0, f = this.face;
     for (let y = 0; y < tall; y++) {
-      const half = y < 10 ? 1 + y * 0.58 : y < 13 ? 7 : 5.6 + (y - 13) * 0.12 + Math.sin(y * 0.8) * 0.5, lean = (tall - y) * (0.05 + 0.02 * dip + this.bow * 0.28);
+      const half = y < 10 ? 1 + y * 0.58 : y < 13 ? 7 : 5.6 + (y - 13) * 0.12 + Math.sin(y * 0.8) * 0.5, lean = (tall - y) * (0.05 + 0.02 * dip);
       for (let i = -Math.round(half); i <= Math.round(half); i++) { if (y > tall - 11 && hs(i + 20, Math.floor(y / 3)) < (y - tall + 11) * 0.035) continue; const lit = i >= Math.round(half) - 1, edge = i <= -Math.round(half) + 1; dot(ctx, X + f * (i + lean), top + y, lit ? '#6f87b0' : edge ? '#384662' : Math.abs(i - 1) < 1 && y > 12 ? '#2c3246' : Math.abs(i + 3) < 1 && y > 18 ? '#10121c' : hs(i * 2, y) < 0.2 ? '#11131d' : '#1d2133'); }
     }
-    for (let y = 3; y < 9; y++) for (let i = 0; i < 4; i++) dot(ctx, X + f * (i + this.bow * 11 + dip), top + y, '#010103');          // the hood is empty of light
-    ctx.fillStyle = '#3a4560'; for (let i = -5; i <= 4; i++) ctx.fillRect(Math.round(X + f * (i + this.bow * 8)), top + 10 + Math.abs(i >> 2), 1, 1);          // the edge of the hood, over his shoulders
-    for (let i = 0; i < 64; i++) { const px = X + f * (18 - i * (0.5 + 0.12 * dip)), py = floor - 47 + i + Math.round(this.bow * 6 * (1 - i / 64)); dot(ctx, px, py, '#8a7048'); dot(ctx, px + 1, py, '#3c2e1c'); }          // the pole, down into the water behind him
+    for (let y = 3; y < 9; y++) for (let i = 0; i < 4; i++) dot(ctx, X + f * (i + dip), top + y, '#010103');          // the hood is empty of light
+    ctx.fillStyle = '#3a4560'; for (let i = -5; i <= 4; i++) ctx.fillRect(X + f * i, top + 10 + Math.abs(i >> 2), 1, 1);          // the edge of the hood, over his shoulders
+    for (let i = 0; i < 64; i++) { const px = X + f * (18 - i * (0.5 + 0.12 * dip)), py = floor - 47 + i; dot(ctx, px, py, '#8a7048'); dot(ctx, px + 1, py, '#3c2e1c'); }          // the pole, down into the water behind him
     for (let i = 0; i < 3; i++) dot(ctx, X + f * (7 - i), floor - tall + 20 + i * 0.4, '#a8a6b2');          // his hands on it
-  }
-  // in front of the hero: the limbs that reach over the deck
-  drawFront(ctx, cx, cy) {
-    const floor = Math.round(this.slab.y - cy);
-    for (const o of this.snags) {
-      const x = Math.round(o.x - cx); if (x < -30 || x > W + 30) continue;
-      const k = SNAG[o.kind], pic = snagPic(o.kind); ctx.drawImage(pic, x - k.ax, floor - k.lift - Math.round(k.h / 2) - k.ay);
-      this.g.fx.light(o.x, this.slab.y - 14, 26, 0.45, [0.6, 0.72, 0.9]);          // (a little cold light on each, so that it can be seen coming)
-    }
   }
 }

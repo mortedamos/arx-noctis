@@ -40,7 +40,7 @@ function dots(ctx, list, x, y, tn, a, wob, hot) {
 }
 
 const GATHER = 70, STAY = 250, LEAVE = 85, FLARE = 160, SPIT = FLARE + 32, LIFE = GATHER + STAY + LEAVE;
-const COUNT = 4, DMG = 7;
+const COUNT = 5, DMG = 7;
 // THE LADY'S FADE (talkface.js): eased from one random height to the next, now and then far out of the world and always back again
 const waver = () => ({ from: rand(0.25, 1), to: rand(0.25, 1), t: rand(0, 80), dur: rand(90, 190) });
 const drift = s => { if (++s.t >= s.dur) { const far = s.to > 0.6 && Math.random() < 0.4; s.from = s.to; s.to = far ? rand(0.2, 0.4) : rand(0.68, 1); s.t = 0; s.dur = far || s.from < 0.6 ? rand(110, 190) : rand(90, 210); } };

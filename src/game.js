@@ -1011,7 +1011,6 @@ export class Game {
     this.ghost.draw(ctx, cx, cy);                                                                    // (she floats a little behind the hero - and is only seen in a blue light)
     if (this.cutscene && this.cutscene.scene) this.cutscene.scene.drawWorld(ctx, cx, cy);
     p.draw(ctx, cx, cy);
-    if (this.ferry) this.ferry.drawFront(ctx, cx, cy);                                              // (the limbs that reach over the raft)
     drawForeground(ctx, r, cx, cy, t);                                                              // (out-of-focus shapes close to the lens, over everything but the picture's edges are kept clear)
     for (const d of r.decos) if (d.fore) drawDeco(ctx, d, cx, cy, t, r);                              // the foreground: things the hero walks BEHIND (fences)
     for (const e of this.enemies) if (e.isBoss) e.drawIntent(ctx, cx, cy);                              // attack icon + name over its head
