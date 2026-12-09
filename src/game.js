@@ -114,7 +114,7 @@ export class Game {
     // The game is drawn in 384x216 'logical' pixels onto a K-times larger canvas (so the gothic text can be smooth and crisp);
     // sprites are snapped to the logical grid so pixel art looks exactly as before.
     for (const c of [this.ctx, this.top]) { const di = c.drawImage; c.drawImage = function (img, ...a) { if (a.length === 2 || a.length === 4) { a[0] = Math.round(a[0]); a[1] = Math.round(a[1]); } else if (a.length === 8) { a[4] = Math.round(a[4]); a[5] = Math.round(a[5]); } return di.call(this, img, ...a); }; }
-    this.fx = new FX(document.getElementById('fx')); this.fx.onThunder = p => A.sfx('thunder', { power: p }); this.fx.postEnabled = () => A.settings.glow !== false; this.fx.initPost(this.canvas);
+    this.fx = new FX(document.getElementById('fx')); this.fx.onThunder = p => { if (!(A.cur && A.cur.id === 'credits')) A.sfx('thunder', { power: p }); }; /* (the credits song is left alone: the storm's lightning still shows, without its thunder) */this.fx.postEnabled = () => A.settings.glow !== false; this.fx.initPost(this.canvas);
     Input.init(); Touch.init(this); await A.init(); if (new URLSearchParams(location.search).get('cloak') === '0') A.settings.cloak = false; await loadFonts(); await loadDialogue(); loadLetters(); this.resize(); addEventListener('resize', () => this.resize());
     // Losing focus (clicking another window, switching tabs/apps) mutes all sound and pauses a running game; sound returns when focus does.
     // (`?nopause` in the URL turns this off - handy for automated testing in a background tab.)
