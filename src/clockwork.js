@@ -1,4 +1,4 @@
-// The works of the Brazen Hierophant: the PENDULUM he sets swinging, THE HOURS (two great hands of light, and a third that sweeps the whole dial) and the cog BELT his floor turns into.
+// The works of the Brazen Hierophant: the PENDULUM he sets swinging and THE HOURS (two great hands of light, and a third that sweeps the whole dial).  Here too is the cog BELT the Boiler Golem's floor turns into.
 // The solid things are painted dot by dot at the game's own scale and then turned, so that they sit with the sprites; the light they give off is the effects layer's.
 // None of them is a projectile: he owns them (see BossColossus), so no sword, Lacuna Shard or boss damage factor touches them.  Their damage is whatever he hands them.
 import { gearSprite } from './world.js';

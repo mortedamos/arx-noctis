@@ -312,10 +312,12 @@ export class Game {
   }
   // SECRET CODES, typed on the seed screen (the one NEW GAME opens) instead of a seed: the castle is a random one, and ...
   //   02151979  everything is yours from the start: every power, every relic, every page, every key, a full satchel, every waystone attuned, the whole map charted, and your life, mana and sword as strong as if every upgrade lying in the castle had been taken
-  //             (the bosses are all still there to be fought, and what they leave behind is still theirs to give)
+  //             (the bosses are all still there to be fought, and what they leave behind is still theirs to give).  From then on, in that browser, the end-credits song also plays whenever the credits are opened from the title
   codeFor(text) { return { '02151979': 'all' }[text] || null; }
+  songUnlocked() { try { return this.song || localStorage.getItem('shadowkeep.song') === '1'; } catch { return !!this.song; } }
   applyCode(code) {
     if (code !== 'all') return; const S = this.save;
+    this.song = true; try { localStorage.setItem('shadowkeep.song', '1'); } catch { /* private mode: for this visit only */ }
     for (const k of Object.keys(S.abilities)) S.abilities[k] = true;
     for (const f of ['got_mantle', 'got_lantern', 'got_shard', 'got_spring', 'got_alembic', 'got_astrolabe', 'got_ouroboros', 'got_shoes', 'got_athanor', 'got_signet']) S.flags[f] = true;
     for (let n = 1; n <= PAGE_COUNT; n++) { S.flags['page' + n] = true; markPage(n); }

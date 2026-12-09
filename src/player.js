@@ -274,7 +274,7 @@ export class Player extends Entity {
       if (this.x < c.x0 - (c.vx < 0 ? past : 0) || this.x > c.x1 + (c.vx > 0 ? past : 0) || this.y > c.y + 4 || this.y < c.y - 40 || (this.onGround && this.y < c.y - 4)) continue;
       drift = c.vx * (this.onGround ? 1 : 0.4); break;
     }
-    if (!drift && room.belt && this.onGround && Math.abs(this.y - room.belt.y) < 3) drift = room.belt.vx;          // (the Hierophant's floor, turned into a cog belt, carries whoever stands on it)
+    if (!drift && room.belt && this.onGround && Math.abs(this.y - room.belt.y) < 3) drift = room.belt.vx;          // (the Boiler Golem's floor, turned into a cog belt, carries whoever stands on it)
     if (drift) { const v0 = this.vx; this.vx = v0 + drift; moveX(this, room); if (this.vx !== 0) this.vx = v0; } else moveX(this, room);
     if (this.flungT > 0) { this.flungT--; if (this.hitX) this.slamWall(); else if (Math.abs(this.vx) > 2.4 && this.t % 2 === 0) g.fx.smoke(this.x - Math.sign(this.vx) * 4, this.y - 12, 1, { s0: 6, s1: 19, c0: [0.78, 0.75, 0.7], c1: [0.32, 0.3, 0.3], a: 0.5, l: 0.7 }); }          // (flung: a wake of dust behind him)
     moveY(this, room);

@@ -352,7 +352,7 @@ export class Boss extends Enemy {
     this.intent = kind; this.tellP = p; if (warns) this.warns = warns;
     if (this._tellKind !== kind) { this._tellKind = kind; A.sfx('tell'); g.fx.ring(this.x, this.cy, 34, c, 22, 0.2, 6); this.flashT = 4; }
     g.fx.glow(this.x, this.cy, 34 + this.w * 0.5 + p * 22, c, 0.16 + 0.34 * p);
-    if (this.t % 3 === 0) g.fx.emit({ x: this.x + rand(-this.w / 2, this.w / 2), y: this.y - rand(0, this.h), vx: 0, vy: -rand(0.5, 1.3), life: 24, s0: 5, s1: 1, c0: c, a0: 0.9, a1: 0, kind: 1 });
+    if (this.t % 3 === 0) g.fx.emit({ x: this.x + rand(-this.w / 2, this.w / 2), y: this.y - rand(0, this.h), vx: 0, vy: -rand(0.5, 1.3), life: 24, s0: this.softMotes ? 7 : 5, s1: 1, c0: c, a0: 0.9, a1: 0, kind: this.softMotes ? 0 : 1 });          // (soft ones for a boss who is all smoke: the others' are square)
   }
   drawWarn(ctx, cx, cy) {
     if (!this.warns || !this.warns.length) return; const t = this.t, p = this.tellP, c = (ATTACKS[this.intent] || ATTACKS[this.lastAtk] || ATTACKS.charge).rgb, a =0.1 + 0.2 * p + 0.05 * Math.sin(t * 0.5);
@@ -903,17 +903,17 @@ export class BossRimewyrm extends Boss {
 // ============================================================================================== 4. THE BRAZEN HIEROPHANT  (code id: colossus)
 // Zora's father, master of the Underworks: a man with a staff that holds the smoke of his furnace (LuizMelo's "Evil Wizard 2": the hiero_* sheets).  Before the fight his daughter speaks to him, and he will not hear.
 //   STAGE 1, THE MASTER   NIGREDO (his staff sweeps a bank of black smoke along the floor), ALBEDO (flasks of quicksilver that break into a hanging vapour), STEAM VENTS, GEARS, and now and then THE HOURS.
-//   STAGE 2, THE WORKS    at two thirds, knocking.  The platforms fall and the floor turns into a cog belt; he takes to the SLAM, the PENDULUM and RUBEDO (the red stone of his staff, loose and hunting), and
+//   STAGE 2, THE WORKS    at two thirds, knocking.  The platforms fall; he takes to the SLAM, the PENDULUM and RUBEDO (the red stone of his staff, loose and hunting), and
 //                         SUBLIMATION (crowd him and he goes up in smoke and comes down elsewhere).  Now and again someone knocks, and he turns to answer.
 //   STAGE 3, THE FATHER   at one third he knows who it was.  He tries to TURN BACK the hours to that night: they stick at three minutes to four, every time, and while they strain he is wide open.
 // Beaten, he is only a man on his knees; she comes to him.  He stays where he lay.  His alchemy is drawn in three.js (alchemy.js); what of it can hurt is in alchemyworks.js, the clock's in clockwork.js.
 const KNOCKED = [['Who is there?', 'Not now.', 'In a moment.'], ['I am coming!', 'Wait for me!', 'Do not go!']];          // (what he calls to the door, in the second stage and in the third)
 export class BossColossus extends Boss {
   constructor(g, x, y, o) {
-    super(g, x, y, 24, 54, o); this.hp = this.maxHp = 420; this.dmg = 16; this.xp = 260; this.bossName = 'THE BRAZEN HIEROPHANT'; this.voice = 'colossus'; this.sub = 'MASTER OF THE UNDERWORKS'; this.dir = -1; this.deathFx = COLORS.purple; this.ice = { w: 44, h: 66 }; this.gravity = false; this.music = 'boss_hierophant';
+    super(g, x, y, 24, 54, o); this.hp = this.maxHp = 420; this.dmg = 16; this.xp = 260; this.bossName = 'THE BRAZEN HIEROPHANT'; this.voice = 'colossus'; this.sub = 'MASTER OF THE UNDERWORKS'; this.dir = -1; this.deathFx = COLORS.purple; this.ice = { w: 44, h: 66 }; this.gravity = false; this.music = 'boss_hierophant'; this.softMotes = true; this.triggerDist = 125; /* (closer than the others: he is to be well in view when she speaks to him) */
     this.stage = 1; this.since = 1; this.crowd = 0; this.stepCd = 0; this.knockCd = 700; this.knocked = 0; this.alpha = 1; this.flying = false; this.holding = false; this.anim = 'idle'; this.f = 0;          // (since: attacks since the last clock)
     this.hub = null; this.clock = null; this.back = null; this.pend = null; this.shield = false; this.blockT = -99;
-    this.plats = []; this.chunks = []; this.collapseT = 0; this.belt = null; this.lost = null; this.rising = null; this.restored = false;
+    this.plats = []; this.chunks = []; this.collapseT = 0; this.lost = null; this.rising = null; this.restored = false;
     this.circle = null; this.sky = null; this.door = null; this.smoke = null;
   }
   get spd() { return this.stage === 3 ? 1.35 : this.stage === 2 ? 1.18 : 1; }
@@ -929,6 +929,12 @@ export class BossColossus extends Boss {
   glide(tx, ty, max, k = 0.04) { this.vx += (clamp((tx - this.x) * k, -max, max) - this.vx) * 0.12; this.vy += (clamp((ty - this.y) * k, -max, max) - this.vy) * 0.12; }
   pose(anim, f) { this.anim = anim; this.f = f; }
   loop(anim, n, rate) { this.pose(anim, Math.floor(this.t / rate) % n); }
+  // Nothing of his stands frozen on one drawing, and his blows run through every frame the artist drew (k, st = steps since the thing began):
+  sway(anim, frames, rate) { this.pose(anim, frames[Math.floor(this.t / rate) % frames.length]); }
+  aloft(st) { if (st < 8) this.pose('whirl', 0); else this.sway('whirl', [1, 2, 3, 2], 7); }          // the staff goes up, and is held there, working
+  drawBack(st) { if (st < 16) this.pose('swing', Math.max(0, Math.floor(st / 8))); else this.sway('swing', [2, 1], 9); }
+  fling(k) { this.pose('swing', k < 4 ? 3 : k < 7 ? 4 : k < 10 ? 5 : k < 13 ? 6 : 7); }
+  sweep(k) { this.pose('whirl', k < 5 ? 4 : k < 10 ? 5 : k < 15 ? 6 : 7); }
   say(words) { this.g.popup(this.x, this.y - 70, words, '#ecdcf8', 'hand', 130); }
 
   // ---------------------------------------------------------------- the circles under him and about the clock, and the door
@@ -941,9 +947,8 @@ export class BossColossus extends Boss {
   skyOff() { if (this.sky) { this.sky.drop(); this.sky = null; } }
   showDoor() {          // behind him, on the side away from the hero
     if (this.door && !this.door.gone) return this.door;
-    doorArt();
     const g = this.g, side = Math.sign(this.x - g.player.x) || 1; let x = this.x + side * 54; if (x < 70 || x > g.room.pw - 70) x = this.x - side * 54;
-    return (this.door = { x, a: 0, shake: 0, gone: false, light: g.fx.alchemy.door({ x, y: this.groundY(), w: 140, h: 112, rise: 0.03, fall: 0.03, owner: this }) });
+    return (this.door = { x, a: 0, shake: 0, gone: false, light: g.fx.alchemy.door({ x, y: this.groundY(), w: 140, h: 112, img: doorArt(), him: this, hero: g.player, rise: 0.03, fall: 0.03, owner: this }) });
   }
   knock(hard) { const g = this.g, d = this.showDoor(); A.sfx('knock'); d.shake = 10; d.light.pulse = 1; g.shake(hard ? 3 : 1.5, 8); g.fx.ring(d.x + 10, this.groundY() - 34, 26, [0.6, 0.78, 1], 18, 0.18); }
   shutDoor() { if (this.door) { this.door.gone = true; this.door.light.drop(); } }
@@ -1022,13 +1027,12 @@ export class BossColossus extends Boss {
       return [tx, ty, art];
     }) };
     g.shake(6, 22); A.sfx('break'); A.sfx('crumble'); A.sfx('gear');
-    if (!this.belt) { this.belt = new CogBelt(this.groundY(), r.pw); g.popup(this.x, this.y - 66, 'THE FLOOR TURNS', '#ffd070'); }
   }
   raise(g) {          // up out of the wreck again, as the hours run back
     if (!this.lost || this.rising) return;
     const floor = this.groundY();
     this.rising = { t: 0, bits: this.lost.tiles.map(([tx, ty, art], i) => ({ tx, ty, art, x0: tx * 16 + 8 + rand(-30, 30), y0: floor - 5, rot0: rand(-3, 3), d: (i % 4) * 7 + rand(0, 14) })) };
-    this.belt = null; g.room.belt = null; A.sfx('seal');
+    A.sfx('seal');
   }
   restore(g) {          // they are whole, and the candles on them are lit
     const r = g.room, L = this.lost; this.rising = null; if (!L) return;
@@ -1041,7 +1045,7 @@ export class BossColossus extends Boss {
     if (this.rising) this.restore(g);
     if (this.restored && !this.dyingNow) { this.restored = false; this.plats = this.lost.tiles; this.collapse(g); }
   }
-  stepWorks(g) {          // what he has set going runs on its own: the pendulum, the platforms, the belt, the door
+  stepWorks(g) {          // what he has set going runs on its own: the pendulum, the platforms, the door
     if (this.pend) { this.pend.step(g); if (this.pend.done) this.pend = null; }
     if (this.collapseT > 0) {
       this.collapseT--;
@@ -1053,8 +1057,7 @@ export class BossColossus extends Boss {
     for (const c of this.chunks) { c.vy += 0.22; c.x += c.vx; c.y += c.vy; c.rot += c.vr; if (c.y > floor - 6) { c.done = true; g.fx.burst(c.x, floor - 3, 7, [[0.65, 0.55, 0.4], [0.3, 0.25, 0.2]], { speed: 1.6, s0: 10, s1: 2, up: 0.6 }); } }
     if (this.chunks.some(c => c.done)) this.chunks = this.chunks.filter(c => !c.done);
     if (this.rising) { const R = this.rising; R.t++; if (R.t % 12 === 0 && R.t < 90) { A.sfx('gear'); g.shake(1, 6); } if (R.t >= 100) this.restore(g); }
-    if (this.belt) g.room.belt = { y: floor, vx: this.belt.step(g) };
-    const d = this.door; if (d) { d.a = clamp(d.a + (d.gone ? -0.035 : 0.035), 0, 1); if (d.shake > 0) d.shake--; if (d.gone && d.a <= 0) this.door = null; }
+    const d = this.door; if (d) { d.a = clamp(d.a + (d.gone ? -0.035 : 0.035), 0, 1); if (d.shake > 0) d.shake--; d.light.x = d.x + (d.shake > 0 ? (d.shake % 4 < 2 ? 1 : -1) : 0); if (d.gone && d.a <= 0) this.door = null; }
   }
 
   // ---------------------------------------------------------------- what he does
@@ -1098,7 +1101,7 @@ export class BossColossus extends Boss {
         }
         this.vx = 0;
         if (this.st < T0) {
-          const reach = 150; this.pose('whirl', this.st < 10 ? 0 : Math.min(3, 1 + Math.floor((this.st - 10) / 8))); this.cast([0.75, 0.2, 0.85]);
+          const reach = 150; this.aloft(this.st); this.cast([0.75, 0.2, 0.85]);
           this.tell('nigredo', this.st / T0, [{ type: 'rect', x: this.dir > 0 ? this.x : this.x - reach, y: floor - 30, w: reach, h: 30 }]);
           if (this.st % 3 === 0) g.fx.smoke(this.x - this.dir * 18 + rand(-6, 6), this.y - 72, 1, { c0: [0.34, 0.06, 0.36], c1: [0.1, 0.02, 0.12], s0: 8, s1: 20, a: 0.6, l: 0.7 });
           break;
@@ -1107,7 +1110,7 @@ export class BossColossus extends Boss {
           this.castOff(); A.sfx('whoosh'); A.sfx('cast'); g.shake(3, 10); g.addProjectile(new NigredoBank(this.x + this.dir * 20, floor, this.dir, 14, 134));
           if (overlap({ x: this.dir > 0 ? this.x - 8 : this.x - 56, y: floor - 60, w: 64, h: 60 }, p.hurtbox)) p.hurt(this.dmg, this.x);          // (the staff itself)
         }
-        this.pose('whirl', this.st < T0 + 5 ? 4 : this.st < T0 + 10 ? 5 : this.st < T0 + 15 ? 6 : 7);
+        if (this.st < T0 + 30) this.sweep(this.st - T0); else this.loop('idle', 8, 8);
         if (this.stage === 3 && !this.again && this.st === T0 + 24) { this.again = true; this.faceP(); this.st = 2; break; }          // (in his panic he sweeps twice)
         if (this.st > T0 + 54) { this.again = false; this.state = 'idle'; this.st = -8; }
         break; }
@@ -1116,28 +1119,28 @@ export class BossColossus extends Boss {
         this.vx = 0; if (this.st === 1) { this.faceP(); this.marks = null; }
         if (!this.marks || this.st < T0 - 22) { const side = Math.sign(this.x - p.x) || 1; this.marks = [0, -side * 104, side * 104].slice(0, n).map(off => clamp(p.x + off, 48, pw - 48)); }
         const rings = this.marks.map(x => ({ type: 'ring', x, y: floor, r: 32 }));
-        if (this.st < T0) { this.pose('swing', Math.min(2, Math.floor(this.st / 8))); this.tell('albedo', this.st / T0, rings); this.cast([0.7, 0.8, 1]); break; }
+        if (this.st < T0) { this.drawBack(this.st); this.tell('albedo', this.st / T0, rings); this.cast([0.7, 0.8, 1]); break; }
         this.castOff(); const k = this.st - T0;
-        if (k % 16 === 0 && k / 16 < n) { A.sfx('whoosh'); g.addProjectile(new Flask(this.x + this.dir * 22, this.y - 56, this.marks[k / 16], floor, 9)); g.fx.sparks(this.x + this.dir * 22, this.y - 56, 8, [[1, 1, 1], [0.6, 0.7, 0.9]], 2.4); }
-        this.pose('swing', k < n * 16 && k % 16 < 9 ? 3 : 7);
+        if (k % 16 === 0 && k / 16 < n) { A.sfx('whoosh'); g.addProjectile(new Flask(this.x + this.dir * 22, this.y - 56, this.marks[k / 16], floor, 9)); g.fx.sparks(this.x + this.dir * 22, this.y - 56, 8, [[1, 1, 1], [0.6, 0.7, 0.9]], 2.4, { kind: 0, size: 5 }); }
+        if (k < n * 16) this.fling(k % 16); else if (k < n * 16 + 12) this.pose('swing', 7); else this.loop('idle', 8, 8);
         if (k < n * 16 + 44) this.warns = rings;
         if (k > n * 16 + 34) { this.state = 'idle'; this.st = -8; }
         break; }
       case 'rubedo': {          // THE REDDENING: the stone in his staff swells, breaks loose, and comes after you (cut it down)
         const T0 = 52;
-        this.vx = 0; if (this.st === 1) this.faceP(); this.pose('whirl', 0);
+        this.vx = 0; if (this.st === 1) this.faceP(); if (this.st < T0) this.aloft(this.st); else if (this.st < T0 + 12) this.pose('whirl', 7); else this.loop('idle', 8, 8);
         if (this.st === 2) g.addProjectile(new RedStone(this, 13));
         if (this.st < T0) { this.tell('rubedo', this.st / T0); this.cast([1, 0.22, 0.16]); } else this.castOff();
         if (this.st > T0 + 18) { this.state = 'idle'; this.st = -8; }
         break; }
       case 'sublime': {          // SUBLIMATION: he goes up into his own smoke and comes down across the hall
         this.vx = 0;
-        if (this.st === 1) { this.faceP(); A.sfx('cast'); A.sfx('steam'); this.smoke = [g.fx.alchemy.cloud({ type: 2, x: this.x, y: floor + 2, w: 48, h: 88, grow: 0, owner: this })]; }
+        if (this.st === 1) { this.faceP(); A.sfx('cast'); A.sfx('steam'); this.smoke = [g.fx.alchemy.cloud({ type: 2, x: this.x, y: floor + 2, w: 48, h: 88, grow: 0, owner: this, hero: p, fall: 0.04 })]; }
         if (!this.smoke) { this.state = 'idle'; this.st = -8; break; }
-        if (this.st < 26) { this.tell('sublime', this.st / 26); this.pose('whirl', 0); this.smoke[0].grow = Math.min(1.2, this.st / 18); this.alpha = clamp(1 - (this.st - 10) / 14, 0, 1); if (this.st >= 14) this.invuln = true; break; }
+        if (this.st < 26) { this.tell('sublime', this.st / 26); this.aloft(this.st); this.smoke[0].grow = Math.min(1.2, this.st / 18); this.alpha = clamp(1 - (this.st - 10) / 14, 0, 1); if (this.st >= 14) this.invuln = true; break; }
         if (this.st === 26) {
           const left = p.x - 170, right = p.x + 170; let tx = this.x < p.x ? right : left; if (tx < 60 || tx > pw - 60) tx = tx === right ? left : right;
-          this.x = clamp(tx, 60, pw - 60); this.invuln = true; this.smoke[0].drop(); this.smoke.push(g.fx.alchemy.cloud({ type: 2, x: this.x, y: floor + 2, w: 48, h: 88, grow: 0, owner: this })); A.sfx('steam');
+          this.x = clamp(tx, 60, pw - 60); this.invuln = true; this.smoke[0].drop(); this.smoke.push(g.fx.alchemy.cloud({ type: 2, x: this.x, y: floor + 2, w: 48, h: 88, grow: 0, owner: this, hero: p, fall: 0.04 })); A.sfx('steam');
         }
         this.smoke[1].grow = Math.min(1.2, (this.st - 24) / 12); this.alpha = clamp((this.st - 36) / 14, 0, 1); this.faceP(); this.loop('idle', 8, 8);
         if (this.st === 42) this.smoke[1].drop();
@@ -1155,7 +1158,7 @@ export class BossColossus extends Boss {
           this.pose(this.vy > 0.5 ? 'fall' : 'jump', Math.floor(this.t / 6) % 2);
           break;
         }
-        this.pose('whirl', 7); this.vx = 0;
+        this.sweep(this.st - T0); this.vx = 0;
         if (this.st === T0) {
           this.flying = false; this.vy = 0; this.y = floor; const mx = this.x + this.dir * 26;
           A.sfx('boom'); g.shake(8, 22); g.blow(mx, floor - 4, 1.2); g.fx.ring(mx, floor - 4, 70, [0.8, 0.4, 0.9], 22, 0.15); g.fx.sparks(mx, floor - 10, 24, [[1, 0.8, 0.5], [0.6, 0.15, 0.65]], 5, { gy: 0.2 });
@@ -1165,8 +1168,8 @@ export class BossColossus extends Boss {
         break; }
       case 'vents': {
         this.vx = 0; if (this.st === 1) this.faceP();
-        if (this.st < 34) { this.pose('whirl', 0); this.tell('vents', this.st / 34); this.cast([0.8, 0.85, 0.95]); break; }
-        this.pose('whirl', 7);
+        if (this.st < 34) { this.aloft(this.st); this.tell('vents', this.st / 34); this.cast([0.8, 0.85, 0.95]); break; }
+        if (this.st < 62) this.pose('whirl', 7); else this.loop('idle', 8, 8);
         if (this.st === 34) {
           this.castOff(); A.sfx('steam'); A.sfx('boom'); g.shake(3, 10); g.fx.ring(this.x + this.dir * 24, floor - 3, 40, [0.85, 0.9, 1], 18, 0.2);
           const n = this.stage === 1 ? 3 : 4; for (let i = 0; i < n; i++) { const x = clamp(i === 0 ? p.x : p.x + rand(-130, 130), 30, pw - 30); g.addProjectile(new Column(x, floor, 'steam', { warn: 62 + i * 14, active: 44, dmg: 12, w: 30, h: 150 })); }
@@ -1176,14 +1179,14 @@ export class BossColossus extends Boss {
       case 'gears': {
         const times = this.stage === 1 ? [46, 74] : [46, 68, 90];
         this.vx = 0;
-        if (this.st < 46) { this.faceP(); this.pose('swing', Math.min(2, Math.floor(this.st / 8))); this.tell('gears', this.st / 46); this.cast([1, 0.75, 0.3]); break; }
-        this.castOff(); const since = this.st - times.filter(t => t <= this.st).pop(); this.pose('swing', since < 9 ? 3 : since < 16 ? 7 : 2);
+        if (this.st < 46) { this.faceP(); this.drawBack(this.st); this.tell('gears', this.st / 46); this.cast([1, 0.75, 0.3]); break; }
+        this.castOff(); const since = this.st - times.filter(t => t <= this.st).pop(); if (since < 17) this.fling(since); else if (this.st < times[times.length - 1]) this.sway('swing', [2, 1], 9); else this.loop('idle', 8, 8);
         if (times.includes(this.st)) { A.sfx('gear'); this.faceP(); const vx = clamp((p.x - this.x) / 75, -2.8, 2.8); g.addProjectile(Object.assign(new Projectile(this.x + this.dir * 24, this.y - 58, vx, -3.2, 'gear', { dmg: 12, life: 400, scale: 1.5 }), { w: 15, h: 15 })); g.fx.sparks(this.x + this.dir * 24, this.y - 58, 8, COLORS.gold, 3); }
         if (this.st > times[times.length - 1] + 34) { this.state = 'idle'; this.st = -10; }
         break; }
       case 'pendulum': {          // he winds the works from above the middle of its swing: the blade passes under his feet
         if (this.st === 1) { this.pend = new Pendulum(clamp(p.x, 190, pw - 190), floor, { swings: this.stage === 3 ? 4 : 3, half: this.stage === 3 ? 76 : 88, side: Math.random() < 0.5 ? -1 : 1, dmg: this.dmg, warn: 64 }); A.sfx('steam'); }
-        const pd = this.pend; this.faceP(); this.pose('whirl', 0);
+        const pd = this.pend; this.faceP(); this.aloft(this.st);
         if (!pd) { this.flying = false; this.state = 'idle'; this.st = -12; break; }
         this.flying = true; this.glide(pd.px, floor - 74, 2.6, 0.05); this.cast([1, 0.75, 0.3]); if (this.st < pd.warn) this.tell('pendulum', this.st / pd.warn);
         break; }
@@ -1192,7 +1195,7 @@ export class BossColossus extends Boss {
         this.flying = true; this.faceP();
         if (this.st <= T0 - 18) this.hub = { x: clamp(g.camera.x + 192, 70, pw - 70), y: floor - 92 };
         if (this.st < T0) { this.pose('jump', Math.floor(this.t / 6) % 2); this.glide(this.hub.x, this.hub.y + 30, 6, 0.09); this.tell('clock', this.st / T0); break; }
-        this.vx = this.vy = 0; this.x = this.hub.x; this.y = this.hub.y + 30; this.pose('whirl', 0); this.skyOn(this.hub, [1, 0.72, 0.3], 0.006);
+        this.vx = this.vy = 0; this.x = this.hub.x; this.y = this.hub.y + 30; this.aloft(this.st - T0); this.skyOn(this.hub, [1, 0.72, 0.3], 0.006);
         if (this.st === T0) { this.clock = new ClockHands(this.hub.x, this.hub.y, Math.round(this.dmg * 0.9)); this.shield = true; this.cry(); g.fx.ring(this.hub.x, this.hub.y, 100, [1, 0.85, 0.45], 30, 0.12); }
         this.clock.step(g);
         if (this.clock.done) { this.clock = null; this.shield = false; this.flying = false; this.skyOff(); this.state = 'idle'; this.st = -20; this.since = 0; }
@@ -1203,11 +1206,12 @@ export class BossColossus extends Boss {
         if (this.st === T0) { this.back = new TurnBack(this.hub.x, this.hub.y, Math.round(this.dmg * 0.9)); this.shield = true; this.cry(); this.say(this.knocked++ % 2 ? 'Again. Turn back!' : 'Turn back!'); g.fx.ring(this.hub.x, this.hub.y, 100, [1, 0.55, 0.35], 30, 0.12); }
         const B = this.back, k = B.t - BACK.fade - BACK.back; B.step(g); this.skyOn(this.hub, [1, 0.45, 0.25], k >= 0 ? 0 : -0.03);
         if (this.sky) this.sky.spinV = k >= 0 ? 0 : -0.03;
-        if (k < 0) { this.vx = this.vy = 0; this.x = this.hub.x; this.y = this.hub.y + 30; this.pose('whirl', 0); this.faceP(); }
+        if (k < 0) { this.vx = this.vy = 0; this.x = this.hub.x; this.y = this.hub.y + 30; this.aloft(this.st - T0); this.faceP(); }
         if (B.t === BACK.fade + 6) this.raise(g);
         if (k >= 0 && k < BACK.stuck) {          // they strain; he is dragged down; and there is the door
           if (k === 0) { this.shield = false; this.harmless = true; this.flying = false; this.vy = 0; this.showDoor(); }
-          this.vx = 0; if (this.door) this.dir = Math.sign(this.door.x - this.x) || this.dir; this.pose('swing', 7);
+          this.vx = 0; if (this.door) this.dir = Math.sign(this.door.x - this.x) || this.dir;
+          if ((k > 78 && k < 96) || (k > 146 && k < 164)) this.loop('idle', 8, 8); else this.sway('swing', [7, 6], 13);          // (he reaches for it, falters, reaches again)
           if (k === 24 || k === 48 || k === 72) this.knock(true);
           if (k === 96) this.say('Let me open it!');
           if (k === 164) this.say('Only wait...');
@@ -1233,7 +1237,7 @@ export class BossColossus extends Boss {
         if (this.st >= 72 && this.st < 98 && this.door) this.dir = Math.sign(this.door.x - this.x) || this.dir;
         if (this.st === 96) { const tk = STORY.talk[this.bossName], lines = tk && tk['stage' + n]; if (lines && lines.length) g.talk(lines); }
         if (this.st === 98) { A.duckTarget = 1; if (n === 3 && A.resolve('boss_hierophant2')) A.play('boss_hierophant2', { fade: 0.6 });          /* (the hours turn, and so does the music - if that track has been made) */ this.faceP(); this.shutDoor(); this.surge(g, n); if (n === 2) { this.plats = []; for (let ty = 0; ty < g.room.h; ty++) for (let tx = 0; tx < g.room.w; tx++) if (g.room.get(tx, ty) === TILE.PLAT) this.plats.push([tx, ty]); this.collapseT = 70; } }
-        if (this.st > 98) { this.pose('whirl', 0); this.cast(n === 2 ? [1, 0.7, 0.3] : [1, 0.35, 0.25], 90); }
+        if (this.st > 98) { this.aloft(this.st - 98); this.cast(n === 2 ? [1, 0.7, 0.3] : [1, 0.35, 0.25], 90); }
         if (this.st > (n === 2 ? 176 : 124)) { this.castOff(); this.invuln = false; this.harmless = false; this.knockCd = 800; this.state = n === 3 ? 'rewind' : 'idle'; this.st = n === 3 ? 0 : -16; }
         break; }
     }
@@ -1242,7 +1246,7 @@ export class BossColossus extends Boss {
   // ---------------------------------------------------------------- the end of him
   die() {
     if (this.dying) return;
-    const g = this.g; this.dyingNow = true; this.clearWorks(); this.shutDoor(); this.collapseT = 0; this.belt = null; g.room.belt = null; A.duckTarget = 1;
+    const g = this.g; this.dyingNow = true; this.clearWorks(); this.shutDoor(); this.collapseT = 0; A.duckTarget = 1;
     super.die(); this.state = 'fallen';
   }
   dyingSeq() {
@@ -1254,7 +1258,7 @@ export class BossColossus extends Boss {
     const sx = this.x + this.dir * 22;          // (where the head of his staff is)
     if (n < 34) { this.pose('hit', Math.floor(n / 5) % 3); this.flashT = n % 8 < 3 ? 4 : 0; if (n % 8 === 0) { g.fx.sparks(sx, this.y - 58, 10, [[1, 0.4, 0.4], [0.5, 0.08, 0.55]], 3.4); A.sfx('boom'); g.shake(3, 8); } return; }
     this.flashT = 0;
-    if (n === 34) { A.sfx('shatter'); g.fx.flash([1, 0.25, 0.3], 0.45); g.fx.ring(sx, this.y - 62, 70, [0.9, 0.2, 0.35], 30, 0.14); this.fume = g.fx.alchemy.cloud({ type: 2, x: sx, y: this.y - 24, w: 60, h: 150, grow: 0, rise: 0.2, fall: 0.012, owner: this }); }
+    if (n === 34) { A.sfx('shatter'); g.fx.flash([1, 0.25, 0.3], 0.45); g.fx.ring(sx, this.y - 62, 70, [0.9, 0.2, 0.35], 30, 0.14); this.fume = g.fx.alchemy.cloud({ type: 2, x: sx, y: this.y - 24, w: 60, h: 150, grow: 0, rise: 0.2, fall: 0.012, owner: this, hero: g.player }); }
     if (this.fume) { this.fume.grow = Math.min(1.3, (n - 34) / 36); if (n > 92) { this.fume.drop(); this.fume = null; } }
     if (n < 78) { this.pose('death', n < 44 ? 0 : n < 55 ? 1 : n < 66 ? 2 : 3); if (n % 2 === 0) g.fx.smoke(sx + rand(-8, 8), this.y - rand(54, 74), 1, { c0: [0.34, 0.06, 0.36], c1: [0.08, 0.02, 0.1], s0: 8, s1: 24, a: 0.6, l: 1.2 }); return; }
     if (n === 78) { g.slow = 0; this.pose('death', 3); }          // (the smoke is gone: a man on his knees)
@@ -1289,8 +1293,6 @@ export class BossColossus extends Boss {
   }
 
   drawWarn(ctx, cx, cy) {          // (all of this lies behind him and behind the hero)
-    if (this.belt) this.belt.draw(ctx, cx, cy);
-    const d = this.door; if (d) drawSheet(ctx, 'hiero_door', 0, d.x - cx + (d.shake > 0 ? (d.shake % 4 < 2 ? 1 : -1) : 0), this.groundY() - cy, { alpha: d.a * 0.88 });
     super.drawWarn(ctx, cx, cy);
     if (this.clock) this.clock.draw(ctx, cx, cy);
     if (this.back) this.back.draw(ctx, cx, cy);
@@ -1730,13 +1732,27 @@ export class BossVampire extends Boss {
 // ============================================================================================== THE BOILER GOLEM
 // A hulking brass-and-iron golem with a red boiler on its back (sprites: Old Golem by Eddie's Workshop).  The vapour that the art drew at its mouth and the explosion it died in were taken OUT of the sheets: steam, fire and smoke are all
 // three.js effects now (fx.smoke / fx.fire / fx.fireOrb ...).  IRON FIST: a blow at chest height (DUCK under it).  UPPERCUT: a low scooping blow (JUMP it).  FIREBALL: it spits a lobbed fireball.  STEAM VENTS: columns of scalding steam burst
-// from the floor where the boiler overflows.  In the second half the boiler runs hot: it moves and strikes quicker, spits three fireballs and the vents burst in greater number.  When it falls the boiler goes up.
+// from the floor where the boiler overflows.  In the second half the boiler runs hot: it moves and strikes quicker, spits three fireballs and the vents burst in greater number, and the loft's floor turns into a cog
+// belt that carries whoever stands on it (not the golem: it is too heavy).  When it falls the boiler goes up.
 export class BossGolem extends Boss {
   constructor(g, x, y, o) {
     super(g, x, y, 44, 84, o); this.hp = this.maxHp = 640; this.dmg = 14; this.xp = 200; this.bossName = 'THE BOILER GOLEM'; this.voice = 'golem'; this.sub = 'WHO STILL KEEPS THE FIRES'; this.dir = -1; this.deathFx = COLORS.fire; this.ice = { w: 70, h: 96 };
-    this.hitDone = false; this.heat = 0;
+    this.hitDone = false; this.heat = 0; this.belt = null; this.beltT = 0;
   }
   get spd() { return this.phase === 2 ? 1.2 : 1; }
+  // THE FLOOR TURNS, half way through the fight (clockwork.js, CogBelt): a second of grinding gives warning.  When the golem dies it runs down, and it is gone in the flash of the boiler going up
+  onPhase2() { super.onPhase2(); this.beltT = 60; }
+  stepFloor(g) {
+    const floor = g.room.ph - 32;
+    if (this.beltT > 0) {
+      if (this.beltT % 14 === 0) { g.shake(2, 8); A.sfx('gear'); }
+      if (this.beltT % 4 === 0) g.fx.sparks(g.camera.x + rand(0, 384), floor - 1, 2, COLORS.gold, 1.8, { gy: 0.1 });
+      if (--this.beltT === 0) { this.belt = new CogBelt(floor, g.room.pw); g.popup(g.camera.x + 192, floor - 70, 'THE FLOOR TURNS', '#ffd070'); }
+    }
+    if (this.belt) g.room.belt = { y: floor, vx: this.belt.step(g) };
+  }
+  die() { if (!this.dying) { this.beltT = 0; if (this.belt) { this.belt.speed = 0; this.belt.next = Infinity; } } super.die(); }
+  drawWarn(ctx, cx, cy) { if (this.belt) this.belt.draw(ctx, cx, cy); super.drawWarn(ctx, cx, cy); }          // (the belt lies under him, the hero and the danger zones)
   tele(k) { return Math.round({ punch: 56, scoop: 60, fireball: 58, vents: 30, gearslam: 62 }[k] / this.spd); }
   dangerous() { return (this.state === 'punch' || this.state === 'scoop' || this.state === 'gearslam') && this.st >= this.tele(this.state) && this.st < this.tele(this.state) + 14; }
   // where things are on the sprite, from its feet (the art faces left; `dir` turns it round)
@@ -1745,7 +1761,9 @@ export class BossGolem extends Boss {
   steam(x, y, n = 1, big = 1) { this.g.fx.smoke(x, y, n, { s0: 5 * big, s1: 15 * big, c0: [0.92, 0.94, 0.98], c1: [0.55, 0.58, 0.64], a: 0.34, l: 0.9, drift: -this.dir * 0.05 }); }
   update() {
     super.update(); const g = this.g;
-    if (this.dying || this.dead) return;
+    if (this.dead) return;
+    this.stepFloor(g);          // (a machine of its own: it goes on while the golem is frozen or reeling)
+    if (this.dying) return;
     const rate = this.state === 'dormant' ? 14 : this.phase === 2 ? 3 : 6;          // the boiler breathes: a thin wisp now and then asleep, steady once awake, a roar in the second half
     if (this.t % rate === 0) for (const i of [0, 1]) { const v = this.vent(i); this.steam(v.x, v.y, 1, this.phase === 2 ? 1.3 : 1); }
     if (this.phase === 2 && this.state !== 'dormant') { const v = this.vent(0); g.fx.glow(v.x, v.y + 12, 26, [1, 0.3, 0.1], 0.18 + 0.06 * Math.sin(this.t * 0.2)); }          // (red hot)
@@ -1805,6 +1823,7 @@ export class BossGolem extends Boss {
       if (d === 1 || d === 30) A.sfx('steam'); if (d % 9 === 0) g.shake(2, 6);
       if (d >= 40) { const k = (d - 40) / 30; g.fx.glow(cx, cy, 14 + 26 * k, [1, 0.45 + 0.4 * k, 0.15 + 0.5 * k], 0.4 + 0.5 * k); if (d % 3 === 0) g.fx.fire(cx, cy + 6, { scale: 0.5 + k * 0.6, n: 1 }); g.fx.sparks(cx, cy, 2, COLORS.fire, 3); }
     } else if (d === 70) {
+      this.belt = null; g.room.belt = null;
       A.sfx('boom'); A.sfx('thunder'); g.shake(11, 46); g.blow(cx, cy, 1.7); g.fx.flash([1, 0.9, 0.7], 1.0); g.fx.ring(cx, cy, 170, [1, 0.8, 0.5], 40, 0.12); g.fx.ring(cx, cy, 100, [1, 0.5, 0.2], 28, 0.2);
       g.fx.burst(cx, cy, 46, COLORS.fire, { speed: 5.5, s0: 26, l0: 20, l1: 44 }); g.fx.burst(cx, cy, 24, [[1, 0.95, 0.7], [1, 0.5, 0.15]], { speed: 3, s0: 20 }); g.fx.sparks(cx, cy, 44, COLORS.gold, 7, { gy: 0.12 });
       for (let i = 0; i < 7; i++) g.fx.fire(cx + rand(-26, 26), cy + rand(-20, 24), { scale: 1.7, n: 3 });

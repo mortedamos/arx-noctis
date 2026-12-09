@@ -1,6 +1,5 @@
 // THE DOOR the Brazen Hierophant hears knocking: the door of the room he would not leave, as he remembers it from the inside - weathered stone, black oak, iron, and a ring to knock with.
-// (He himself is LuizMelo's "Evil Wizard 2": the hiero_* sheets.)  Painted once, when first asked for, and kept as a sheet like any other sprite.
-import { addSheet, SHEET } from './assets.js';
+// (He himself is LuizMelo's "Evil Wizard 2": the hiero_* sheets.)  Painted once, when first asked for, and kept: three.js shows it as a ghost (alchemy.js, 'door').
 import { masonry, grain } from './masonry.js';
 
 export const DOOR_W = 56, DOOR_H = 86;
@@ -31,6 +30,5 @@ function door() {
   return cv;
 }
 
-export function doorArt() {
-  if (!SHEET.hiero_door) addSheet('hiero_door', door(), 1, DOOR_W, DOOR_H, { face: 1, ax: 0.5, ay: 1 });
-}
+let ART = null;
+export function doorArt() { return ART || (ART = door()); }

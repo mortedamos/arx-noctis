@@ -296,9 +296,10 @@ export class TitleScreen {
     this.homeHint = isIOS() && !isStandalone();          // (an iPhone in Safari: the save is not safe there for long - see pwa.js)
     this.opts = optionsMenu(() => { this.mode = 'main'; });
   }
-  // the credits are read from credits.txt (a plain text file the game's owner can edit) each time they are opened
+  // the credits are read from credits.txt (a plain text file the game's owner can edit) each time they are opened.  Where the secret code has been used (game.js, codeFor), their song plays over them here too
   openCredits() {
     this.mode = 'credits'; loadCredits(this.cr = { lines: null, scroll: 0, t: 0 });
+    if (this.g.songUnlocked() && A.resolve('credits')) { this.sang = true; A.play('credits', { fade: 0.4 }); }
   }
   // the keys of the New Game screen (drawn in the game, never a pop-up window): BEGIN at the top (a castle by chance); below "or...", the seed keypad - ten numbers in two rows, then DEL, BEGIN WITH SEED and BACK.
   // Each is { k, x, y, w, h } in game pixels.  It is pressed by a tap, by a mouse click, or by moving the cursor (this.padI) with the arrows / the controller's D-pad and pressing OK; typing numbers works as well
@@ -314,7 +315,7 @@ export class TitleScreen {
     else if (this.mode === 'credits') {
       const c = this.cr;
       if (c.lines) { const view = H - 44 - 30, max = Math.max(0, c.lines.height - view); c.t++; if (Input.held.down) c.scroll += 2; else if (Input.held.up) c.scroll -= 2; else if (c.t > 100) c.scroll += 0.2; c.scroll = clamp(c.scroll, 0, max); }
-      if (Input.pressed.back || Input.pressed.confirm || Input.taps.length) { this.mode = 'main'; A.sfx('back'); }
+      if (Input.pressed.back || Input.pressed.confirm || Input.taps.length) { this.mode = 'main'; A.sfx('back'); if (this.sang) { this.sang = false; A.play('title', { fade: 0.8 }); } }
     }
     else if (this.mode === 'seed') {
       const B = this.seedPad(), hit = p => B.findIndex(b => p.x >= b.x && p.x < b.x + b.w && p.y >= b.y && p.y < b.y + b.h); let fresh = false, go = false, leave = false, backspace = false, typed = false;
@@ -801,8 +802,8 @@ export class GameOver {
 const DAWN_END = 720, FADE_END = 170;
 export class Ending {
   constructor(g) { this.g = g; this.t = 0; this.menu = null; this.cr = null; this.F = farewell(g.save); this.phase = 'dawn'; this.p = 0; this.i = 0; this.dlg = null; this.hummed = false; }
-  // after the ending, CONTINUE rolls the credits (credits.txt) over the dawn, and the credits song plays once over them - here only, at the end of a game, never from the title's CREDITS (the ending music goes on
-  // instead if there is no such song).  The roll is paced to the song.  UP / DOWN speed it up, ESC leaves.  At the end: back to the title.
+  // after the ending, CONTINUE rolls the credits (credits.txt) over the dawn, and the credits song plays once over them - at the end of a game, and not from the title's CREDITS unless the secret code has been used
+  // (the ending music goes on instead if there is no such song).  The roll is paced to the song.  UP / DOWN speed it up, ESC leaves.  At the end: back to the title.
   startCredits() {
     this.menu = null; if (A.resolve('credits')) { if (A.cur) A.cur.vol *= A.hush; A.play('credits', { fade: 0.4 }); }          // (the hushed ending music goes out from where it is, without swelling first)
     A.hush = 1; loadCredits(this.cr = { lines: null, scroll: -(H - 24 - 14), t: 0, done: false, pace: 0 }); A.sfx('select');

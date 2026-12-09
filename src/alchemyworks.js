@@ -21,11 +21,11 @@ export class NigredoBank {
   get box() { if (this.t < 3 || this.t > this.HOT) return NOWHERE; const w = this.reach; return { x: this.dir > 0 ? this.x : this.x - w, y: this.y - 24, w, h: 24 }; }          // (and what hurts is lower than what is seen)
   update(g) {
     this.t++;
-    if (!this.h) this.h = g.fx.alchemy.cloud({ type: 0, x: this.x + this.dir * this.len / 2, y: this.y + 2, w: this.len + 20, h: 56, dir: this.dir, grow: 0, rise: 0.3, fall: 0.045, owner: this });
+    if (!this.h) this.h = g.fx.alchemy.cloud({ type: 0, x: this.x + this.dir * this.len / 2, y: this.y + 2, w: this.len + 20, h: 56, dir: this.dir, grow: 0, rise: 0.3, fall: 0.045, owner: this, hero: g.player });
     this.h.grow = Math.min(1.08, this.t / this.GROW); this.h.alpha = this.t > this.HOT ? Math.max(0.2, 1 - (this.t - this.HOT) / 22) : 1;
     const w = this.reach, x = this.x + this.dir * w;
-    if (this.t < this.GROW) { g.fx.sparks(x, this.y - rand(2, 26), 2, VIOLET, 1.6, { gy: -0.02 }); }
-    if (this.t % 3 === 0 && this.t < this.LIVE) g.fx.emit({ x: this.x + this.dir * rand(6, Math.max(7, w)), y: this.y - rand(4, 30), vx: this.dir * rand(0.1, 0.5), vy: -rand(0.2, 0.7), life: rand(22, 40), s0: 4, s1: 1, c0: [0.9, 0.25, 0.3], c1: [0.35, 0.03, 0.35], a0: 0.8, a1: 0, kind: 6 });
+    if (this.t < this.GROW) { g.fx.sparks(x, this.y - rand(2, 26), 2, VIOLET, 1.6, { gy: -0.02, kind: 0, size: 6 }); }          // (kind 0: round and soft - the plain spark is a square)
+    if (this.t % 3 === 0 && this.t < this.LIVE) g.fx.emit({ x: this.x + this.dir * rand(6, Math.max(7, w)), y: this.y - rand(4, 30), vx: this.dir * rand(0.1, 0.5), vy: -rand(0.2, 0.7), life: rand(22, 40), s0: 5, s1: 1, c0: [0.9, 0.25, 0.3], c1: [0.35, 0.03, 0.35], a0: 0.8, a1: 0, kind: 0 });
     g.fx.light(this.x + this.dir * w * 0.6, this.y - 16, 60, 0.45, [0.7, 0.25, 0.8]);
     if (this.t > this.LIVE) this.dead = true;          // (the handle fades by itself)
   }
@@ -60,7 +60,7 @@ export class Flask {
   }
   explode(g) {
     if (this.dead) return; this.dead = true;
-    A.sfx('shatter'); g.fx.sparks(this.x, this.y, 18, SILVER, 3.2, { gy: 0.14 }); g.fx.ring(this.x, this.y, 22, [0.8, 0.88, 1], 14, 0.2);
+    A.sfx('shatter'); g.fx.sparks(this.x, this.y, 18, SILVER, 3.2, { gy: 0.14, kind: 0, size: 6 }); g.fx.ring(this.x, this.y, 22, [0.8, 0.88, 1], 14, 0.2);
     if (!this.reflected) g.addProjectile(new Quicksilver(this.x, this.floor));          // (a flask turned aside breaks harmlessly)
   }
   draw(ctx, cx, cy) { ctx.save(); ctx.translate(Math.round(this.x - cx), Math.round(this.y - cy)); ctx.rotate(this.rot); ctx.drawImage(flaskArt(), -4, -6); ctx.restore(); }
@@ -73,7 +73,7 @@ export class Quicksilver {
   get box() { return this.t > this.FORM && this.t < this.LIFE ? { x: this.x - 30, y: this.y - 28, w: 60, h: 28 } : NOWHERE; }
   update(g) {
     this.t++;
-    if (!this.h) this.h = g.fx.alchemy.cloud({ type: 1, x: this.x, y: this.y + 1, w: 86, h: 50, grow: 0, rise: 0.12, fall: 0.025, owner: this });
+    if (!this.h) this.h = g.fx.alchemy.cloud({ type: 1, x: this.x, y: this.y + 1, w: 86, h: 50, grow: 0, rise: 0.12, fall: 0.025, owner: this, hero: g.player });
     this.h.grow = Math.min(1, this.t / this.FORM);
     if (this.t % 6 === 0) g.fx.emit({ x: this.x + rand(-28, 28), y: this.y - rand(0, 18), vx: rand(-0.12, 0.12), vy: -rand(0.1, 0.45), life: rand(30, 55), s0: 3.5, s1: 1, c0: SILVER[0], c1: SILVER[1], a0: 0.85, a1: 0, kind: 6 });
     g.fx.light(this.x, this.y - 14, 55, 0.4, [0.7, 0.8, 1]);
