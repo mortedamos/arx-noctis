@@ -95,7 +95,7 @@ export function drawBanner(ctx, b) {
   ctx.globalAlpha = 1;
 }
 export function drawPopups(ctx, list, cx, cy) {
-  for (const p of list) { const a = Math.min(1, p.life / 20), said = p.font && hasFace('hand'); drawText(ctx, said ? handText(sentenceCase(p.text)) : p.text, p.x - cx, p.y - cy - (60 - p.life) * 0.35, { align: 'center', color: p.color, outline: '#000', alpha: a, font: said ? 'hand' : undefined }); }          // (p.font: something somebody calls out - lettered like all speech)
+  for (const p of list) { const a = Math.min(1, p.life / 20), said = p.font && hasFace('hand'); drawText(ctx, said ? handText(sentenceCase(p.text)) : p.text, p.x - cx, p.y - cy - (p.max > 55 ? Math.min(12, (p.max - p.life) * 0.18) : (60 - p.life) * 0.35), { align: 'center', color: p.color, outline: '#000', alpha: a, font: said ? 'hand' : undefined }); }          // (p.font: something somebody calls out - lettered like all speech)
 }
 // a small UP arrow on a plate that bobs over anything the player can use with UP (doors, altars, tablets, chests, waystones, people); a word under it for the ones worth naming
 function arrowPlate(ctx, X, Y) {
@@ -801,14 +801,23 @@ export class GameOver {
 const DAWN_END = 720, FADE_END = 170;
 export class Ending {
   constructor(g) { this.g = g; this.t = 0; this.menu = null; this.cr = null; this.F = farewell(g.save); this.phase = 'dawn'; this.p = 0; this.i = 0; this.dlg = null; this.hummed = false; }
-  // after the ending, CONTINUE rolls the credits (credits.txt) over the dawn; the ending music goes on playing underneath.  UP / DOWN speed it up, ESC leaves.  At the end: back to the title.
-  startCredits() { this.menu = null; A.hush = 1; loadCredits(this.cr = { lines: null, scroll: -(H - 24 - 14), t: 0, done: false }); A.sfx('select'); }
+  // after the ending, CONTINUE rolls the credits (credits.txt) over the dawn, and the credits song plays once over them - here only, at the end of a game, never from the title's CREDITS (the ending music goes on
+  // instead if there is no such song).  The roll is paced to the song.  UP / DOWN speed it up, ESC leaves.  At the end: back to the title.
+  startCredits() {
+    this.menu = null; if (A.resolve('credits')) { if (A.cur) A.cur.vol *= A.hush; A.play('credits', { fade: 0.4 }); }          // (the hushed ending music goes out from where it is, without swelling first)
+    A.hush = 1; loadCredits(this.cr = { lines: null, scroll: -(H - 24 - 14), t: 0, done: false, pace: 0 }); A.sfx('select');
+  }
+  // how far the roll climbs in one frame: so that the last line leaves a few seconds before the song's last note (the usual pace if the song's length is not known)
+  pace(c) {
+    if (!c.pace) { const s = A.cur && A.cur.id === 'credits' ? A.cur.el.duration : 0; if (s > 60 && Number.isFinite(s)) c.pace = clamp((c.lines.height + 24 - c.scroll) / Math.max(1, (s - A.cur.el.currentTime - 9) * 60), 0.2, 0.45); }
+    return c.pace || 0.32;
+  }
   enter(phase) { this.phase = phase; this.p = 0; }
   update() {
     this.t++;
     if (this.cr) {
       const c = this.cr; c.t++;
-      if (c.lines && !c.done) { c.scroll += Input.held.down ? 1.6 : Input.held.up ? -0.6 : 0.32; c.scroll = Math.max(-(H - 38), c.scroll); if (c.scroll > c.lines.height + 24) { c.done = true; this.menu = new Menu([{ label: 'RETURN TO TITLE', action: () => this.g.toTitle() }]); } }
+      if (c.lines && !c.done) { c.scroll += Input.held.down ? 1.6 : Input.held.up ? -0.6 : this.pace(c); c.scroll = Math.max(-(H - 38), c.scroll); if (c.scroll > c.lines.height + 24) { c.done = true; this.menu = new Menu([{ label: 'RETURN TO TITLE', action: () => this.g.toTitle() }]); } }
       if (Input.pressed.esc || (!c.done && Input.taps.length)) { this.g.toTitle(); return; } if (this.menu) this.menu.update(this.g); return;
     }
     this.p += this.phase !== 'speak' && (Input.held.confirm || Input.held.attack || Input.held.jump) ? 4 : 1;

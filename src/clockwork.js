@@ -117,6 +117,57 @@ export class ClockHands {
   }
 }
 
+// ================================================================================================ TURN BACK
+// His last working: the hours run BACKWARD, to the night she knocked.  A red hand goes once round the wrong way (a dash goes through it) while the two great hands spin, ghostly and harmless; and then they
+// stick, every time, at three minutes to four.  While they strain there he cannot let go of them, and nothing shields him.
+export const BACK = { fade: 56, back: 200, stuck: 210, out: 36 };
+export const STUCK_H = (3 * 30 + 57 / 2) * DEG, STUCK_M = 57 * 6 * DEG;
+export class TurnBack {
+  constructor(x, y, dmg) { this.x = x; this.y = y; this.dmg = dmg; this.t = 0; this.done = false; this.phase = 'fade'; this.second = 0; this.ha = STUCK_H + 1.5 * TAU; this.ma = STUCK_M + 6 * TAU; }
+  step(g) {
+    const T = BACK, a = T.fade, b = a + T.back, c = b + T.stuck, t = ++this.t, p = g.player, fx = g.fx;
+    this.phase = t < a ? 'fade' : t < b ? 'back' : t < c ? 'stuck' : 'out';
+    if (t === 2 || t === a) A.sfx('toll');
+    if (this.phase === 'fade' && t % 12 === 0) A.sfx('tick');
+    if (this.phase === 'back') {
+      const k = (t - a) / T.back, e = 1 - (1 - k) * (1 - k);          // (fast at first, slowing as they near that minute)
+      this.ha = STUCK_H + (1 - e) * 1.5 * TAU; this.ma = STUCK_M + (1 - e) * 6 * TAU; this.second = -k * TAU;
+      if ((t - a) % 8 === 0) A.sfx('tick');
+      const [dx, dy] = dirOf(this.second); for (const s of [60, 130, 210]) fx.glow(this.x + dx * s, this.y + dy * s, 18, [1, 0.3, 0.2], 0.4);
+      for (let i = 0; i < 3; i++) { const r = rand(40, 150), q = rand(0, TAU); fx.emit({ x: this.x + Math.sin(q) * r, y: this.y - Math.cos(q) * r, vx: -Math.cos(q) * 2.2 - Math.sin(q) * 0.6, vy: -Math.sin(q) * 2.2 + Math.cos(q) * 0.6, life: 22, s0: 4, s1: 1, c0: [1, 0.9, 0.55], c1: [0.8, 0.45, 0.1], a0: 0.9, a1: 0, kind: 1 }); }          // (motes streaming round the wrong way)
+      // the red hand: whoever it crosses (a dash goes clean through)
+      if (!p.dead && t - a > 10 && rayHits(this.x, this.y, dx, dy, p.hurtbox, SPEC.second.hurt)) {
+        if (p.dashT > 0) { if (t % 2 === 0) fx.sparks(p.x, p.y - 18, 3, COLORS.gold, 2.6); }
+        else if (p.hurt(this.dmg, p.x - (Math.sign(dy) || 1) * 8)) fx.sparks(p.x, p.y - 18, 14, COLORS.gold, 4);
+      }
+    }
+    if (t === b) { A.sfx('toll'); A.sfx('block'); g.shake(6, 24); fx.flash([1, 0.85, 0.55], 0.35); fx.ring(this.x, this.y, 130, [1, 0.8, 0.4], 28, 0.1); }
+    if (this.phase === 'stuck') {          // they strain at it
+      const j = (t - b) % 22, kick = j < 8 ? Math.abs(Math.sin(j * 1.2)) * 0.07 : 0; this.ha = STUCK_H + kick * 0.25; this.ma = STUCK_M + kick;
+      if (j === 0) { A.sfx('tick'); A.sfx('gear'); g.shake(1.5, 6); const [dx, dy] = dirOf(this.ma); fx.sparks(this.x + dx * 80, this.y + dy * 80, 8, COLORS.gold, 3); }
+    }
+    if (t === c) { A.sfx('toll'); fx.ring(this.x, this.y, 150, [1, 0.5, 0.3], 30, 0.08); }
+    fx.light(this.x, this.y, 150, 0.8, [1, 0.82, 0.5]);
+    if (t >= c + T.out) this.done = true;
+  }
+  draw(ctx, cx, cy) {
+    const T = BACK, t = this.t, a = T.fade, b = a + T.back, c = b + T.stuck, x = Math.round(this.x - cx), y = Math.round(this.y - cy);
+    const fade = this.phase === 'out' ? Math.max(0, 1 - (t - c) / T.out) : 1, born = Math.min(1, t / 30);
+    ctx.save(); ctx.imageSmoothingEnabled = false;
+    ctx.globalAlpha = 0.75 * born * fade;
+    for (let i = 0; i < 60; i++) { const [dx, dy] = dirOf(i * 6 * DEG), big = i % 5 === 0, r = 98; ctx.fillStyle = big ? '#ffe9a8' : '#a87c30'; ctx.fillRect(Math.round(x + dx * r) - (big ? 1 : 0), Math.round(y + dy * r) - (big ? 1 : 0), big ? 3 : 1, big ? 3 : 1); }
+    for (const [txt, i] of [['XII', 0], ['III', 3], ['VI', 6], ['IX', 9]]) { const [dx, dy] = dirOf(i * 30 * DEG); drawText(ctx, txt, Math.round(x + dx * 86), Math.round(y + dy * 86) - 4, { align: 'center', color: '#e8c070', outline: '#1a0c04', font: 'body' }); }
+    const hand = (kind, ang, alpha) => { const art = handArt(kind); ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x, y); ctx.rotate(ang - Math.PI / 2); ctx.drawImage(art, 0, -20); ctx.restore(); };
+    if (this.phase === 'back') for (let i = 3; i >= 1; i--) { hand('minute', this.ma + i * 0.16, 0.14 - i * 0.03); hand('hour', this.ha + i * 0.05, 0.14 - i * 0.03); }          // (the trail of their spinning)
+    const great = this.phase === 'stuck' ? 0.66 : this.phase === 'out' ? 0.6 * fade : 0.34 * born;          // (ghostly while they spin, and spent when they stick: only the red hand ever hurts)
+    hand('hour', this.ha, great); hand('minute', this.ma, great);
+    if (this.phase === 'fade') { hand('second', 0, 0.15 + 0.55 * t / a); const k = t % 20; ctx.globalAlpha = 0.9; ctx.fillStyle = '#ffd0a0'; for (let i = 0; i < 3; i++) { const [dx, dy] = dirOf(-(10 + i * 9 + k * 0.4) * DEG), r = 70; ctx.fillRect(Math.round(x + dx * r) - 1, Math.round(y + dy * r) - 1, 3, 3); } }          // (three dots run from twelve the WRONG way)
+    else if (this.phase === 'back') { for (let i = 3; i >= 1; i--) hand('second', this.second + i * 3.5 * DEG, 0.2 - i * 0.045); hand('second', this.second, 1); }
+    ctx.globalAlpha = born * fade; const sp = gearSprite(15, 10, 0); ctx.translate(x, y); ctx.rotate(this.phase === 'stuck' ? Math.sin(t * 0.8) * 0.06 : -t * 0.05); ctx.drawImage(sp, -sp.width / 2, -sp.height / 2);
+    ctx.restore();
+  }
+}
+
 // ================================================================================================ THE PENDULUM
 // Hung far above the roof, so that it sweeps a wide, shallow arc: low enough at the bottom of the swing to be jumped or dashed, high above a standing man at either end.
 // A blow from it throws him, like the Boiler Golem's fists.  A DASH takes him clear of it whichever way he goes - through it or away: dash while it is coming and it cannot touch him until it is well past.

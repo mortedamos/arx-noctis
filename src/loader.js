@@ -25,9 +25,9 @@ export const STAGES = [
   { id: 'chapel', zone: [3], music: ['zone3'], sfx: ['boss_angel', 'boss_angel_die'] },
   { id: 'crypts', zone: [4], music: ['zone4'], sfx: ['boss_vampire', 'boss_vampire_die'] },
   { id: 'ice', zone: [11], music: ['zone11'], sfx: ['shatter', 'boss_rimewyrm', 'boss_rimewyrm_die'] },
-  { id: 'clockwork', zone: [8], music: ['zone8'], sfx: ['gear', 'steam', 'boss_colossus', 'boss_colossus_die'] },
+  { id: 'clockwork', zone: [8], music: ['zone8', 'boss_hierophant', 'boss_hierophant2'], sfx: ['gear', 'steam', 'boss_colossus', 'boss_colossus_die'] },
   { id: 'library', zone: [10], music: ['zone10'], sfx: ['page', 'ink', 'boss_librarian', 'boss_librarian_die'] },
-  { id: 'throne', zone: [5], music: ['zone5', 'boss_final', 'ending'], sfx: ['boss_shadow', 'boss_shadow_die', 'boss_beast', 'boss_beast_die'] },
+  { id: 'throne', zone: [5], music: ['zone5', 'boss_final', 'ending', 'credits'],sfx: ['boss_shadow', 'boss_shadow_die', 'boss_beast', 'boss_beast_die'] },
   { id: 'rest', zone: [], music: ['disco', 'title'], sfx: 'rest' },          // ('title' last: it is already streaming when the game opens, and it is only heard again on QUIT TO TITLE)
 ];
 // what every zone needs, wherever the hero is: right after the zone's own music.  (A track whose file has not been made yet is represented by the stand-ins that play for it: see Audio_.urlsFor.)

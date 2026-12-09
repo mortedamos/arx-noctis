@@ -5,7 +5,7 @@ const EXTS = ['.mp3', '.ogg', '.wav', '.m4a', '.flac', '.opus'];
 // The final boss, and a second boss theme, fall back to the ordinary boss track first; the Keeper's shop falls back to the sanctuary's.  Short stings and the title / intro / ending never fall back.
 const INDOOR_VOL = 0.4;          // the background music's volume inside a building: 60% quieter
 const GENERAL = ['general_track_1', 'general_track_2', 'general_track_3', 'general_track_4'];
-const FALLBACK_FIRST = { boss_final: ['boss'], boss2: ['boss'], shop: ['save'], zone12: ['zone1'], ballroom: ['zone2'] };          // (the Parapets are meant to sound like the Graveyard Approach: its track plays until theirs is made; so does the Great Hall's until the Ballroom's waltz is)
+const FALLBACK_FIRST = { boss_final: ['boss'], boss2: ['boss'], boss_hierophant: ['boss'], boss_hierophant2: ['boss_hierophant', 'boss'], shop: ['save'], zone12: ['zone1'], ballroom: ['zone2'] };          // (the Parapets are meant to sound like the Graveyard Approach: its track plays until theirs is made; so does the Great Hall's until the Ballroom's waltz is)
 const isLevelTrack = id => /^(zone\d+|save|shop|ballroom|boss\w*)$/.test(id);
 // recorded sound effects (the synthesized ones are in S below).  name -> file in assets/sfx/.  A new one is one line here; Audio_.sample('name') plays it, Audio_.preload('name') fetches it ahead of time.
 const SAMPLES = { record_scratch: 'assets/sfx/record_scratch.mp3' };
@@ -222,6 +222,7 @@ export const Audio_ = {
     item() { [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, f, 0.2, 'triangle', 0.13, i * 0.08)); this.bell(1047, 0.06, 1.2, 0.3); },
     ability() { [262, 330, 392, 523, 659, 784, 1047, 1319, 1568].forEach((f, i) => { this.tone(f, f * 1.005, 0.5, 'sawtooth', 0.06, i * 0.1); this.tone(f * 2, f * 2, 0.5, 'sine', 0.08, i * 0.1); }); this.noise(1.6, 400, 4000, 0.1, 'bandpass', 0.8, 0.2); },
     door() { this.noise(0.8, 220, 70, 0.3, 'lowpass', 0.8); this.tone(90, 50, 0.7, 'sawtooth', 0.1); },
+    knock() { for (const [d, v] of [[0, 1], [0.16, 0.22], [0.31, 0.08]]) { this.tone(150, 62, 0.13, 'sine', 0.5 * v, d); this.tone(410, 230, 0.05, 'triangle', 0.16 * v, d); this.noise(0.07, 700, 180, 0.3 * v, 'lowpass', 0.9, d); } },          // a hand on an oak door, and the stone passage answering (the Hierophant)
     seal() { this.tone(90, 400, 0.6, 'sawtooth', 0.12); this.noise(0.6, 300, 3000, 0.12, 'bandpass', 1.5); },
     unseal() { this.tone(500, 80, 0.7, 'sawtooth', 0.1); this.noise(0.7, 3000, 300, 0.1, 'bandpass', 1.5); },
     break() { this.noise(0.4, 1200, 120, 0.3, 'lowpass', 0.8); this.tone(120, 40, 0.3, 'square', 0.14); },

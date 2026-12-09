@@ -19,6 +19,8 @@ save | save_sanctuary.mp3 | LOOP
 shop | shop_keeper.mp3 | LOOP
 boss | boss_battle.mp3 | LOOP
 boss2 | boss_battle_2.mp3 | LOOP
+boss_hierophant | boss_hierophant.mp3 | LOOP
+boss_hierophant2 | boss_hierophant_turnback.mp3 | LOOP
 general_track_1 | general_track_1.mp3 | LOOP
 general_track_2 | general_track_2.mp3 | LOOP
 general_track_3 | general_track_3.mp3 | LOOP
@@ -26,3 +28,4 @@ general_track_4 | general_track_4.mp3 | LOOP
 boss_final | boss_shadow_lord.mp3 | LOOP
 sting_gameover | sting_game_over.mp3 | STING
 ending | ending_dawn.mp3 | LOOP
+credits | Arx Noctis (credits).mp3 | STING

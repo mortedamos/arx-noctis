@@ -60,6 +60,9 @@ Object.assign(META, { hero_idle: { ax: 0.5 }, hero_run: { ax: 0.5 }, hero_attack
 export const KNIGHT_SHEETS = ['idle', 'run', 'draw', 'slash1', 'slash2', 'slash3', 'thrust', 'heavy', 'arc', 'sweep', 'art', 'roll', 'jump', 'parry', 'hurt', 'death', 'buff'].map(n => 'bk_' + n);
 Object.assign(META, Object.fromEntries(KNIGHT_SHEETS.map(id => [id, { ax: 0.3697 }])));
 
+// the Brazen Hierophant (LuizMelo's "Evil Wizard 2", CC0, cut by tools/cut-wizard.ps1): 170x156 cells, faces right, his feet on row 142 and the middle of him on column 51 (the rest is room for his smoke)
+Object.assign(META, Object.fromEntries(['idle', 'run', 'jump', 'fall', 'swing', 'whirl', 'hit', 'death'].map(n => ['hiero_' + n, { ax: 51 / 170, ay: 143 / 156 }])));
+
 // the swamp creature and the Ars Notoria battle sprites are drawn facing LEFT (the townsfolk face RIGHT - the Gothicvania Town demo flips them with scale.x = -1 to go left)
 const FACES_LEFT = /^(ars_|swamp_thing)/;
 
@@ -85,6 +88,7 @@ export async function loadAll(progress = () => {}) {
       progress(++done / total);
     }),
     ...ENV.map(async name => { IMG[name] = await loadImg(`assets/env/${name}.png`); progress(++done / total); }),
+    ...['hiero_smoke', 'hiero_smoke_still'].map(name => loadImg(`assets/sprites/${name}.png`).then(img => { IMG[name] = img; }).catch(() => {})),          // (where the smoke on the Hierophant's staff lies, frame by frame: drawn by three.js - tools/split-wizard-smoke.mjs)
     loadImg('assets/portraits/pixel/portraits.png').then(img => { PORTRAIT.img = img; }).catch(() => {}),                                  // (without the atlas the portraits are just empty frames)
     fetch('assets/portraits/pixel/portraits.json').then(r => r.json()).then(j => { PORTRAIT.w = j.w; PORTRAIT.h = j.h; PORTRAIT.chars = j.chars.map(c => c.id); }).catch(() => {}),
     ...['stranger', 'lady'].map(id => loadImg(`assets/portraits/talk/${id}.png`).then(img => addFace(id, img)).catch(() => {})),          // (the faces beside their words: talkface.js; without them the boxes are plain)

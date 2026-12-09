@@ -9,7 +9,7 @@
 ;    [tablet <id>]            a gravestone or tablet (her voice).  Written in mixed case; she has no colons (they turn into dashes).  A line that starts "The Lady:" (or "Her Voice:") puts that name over the box; without it the box says HER VOICE.
 ;    [sign <door>]            a signpost, by the door it points to (hall, mire, chapel, crypts, orloj, clockwork, library, throne, or a room id for THE KEEPER's door)
 ;    [convo <id>]             a spoken exchange at a gravestone.  One line per speaker:  WHO: what they say.   "The Lady" and "HER VOICE" are her: in her own handwriting.
-;    [boss <NAME> before]     what is said before a boss fight (once), one line per speaker  WHO: words.   [boss <NAME> after] is said as it dies.   NAME is the name over the boss's health bar.
+;    [boss <NAME> before]     what is said before a boss fight (once), one line per speaker  WHO: words.   [boss <NAME> after] is said as it dies ([... stage2] and [... stage3] as a fight turns: the Hierophant's only).   NAME is the name over the boss's health bar.
 ;    [npc <room>]             a person indoors, by the id of their room:   TITLE: ...   TEXT: what they say the first time   AGAIN: what they say after
 ;    [villager <kind> street|home|again|shop|title]   the townsfolk (woman, bearded, hatman, oldman): every line is one alternative, picked at random
 ;    [keeper greet|thanks|poor|full]                   the Keeper (the merchant in the dark): every line is one alternative
@@ -246,10 +246,34 @@ The Rimewyrm: An end... The sword is kind, after all...
 The Brazen Hierophant: Welcome, Stranger. You are too late. The Great Work is done!
 The Stranger: Your work stopped the sun. It allowed Arx Noctis to rise!
 The Brazen Hierophant: Unforeseen, but not unwelcome. Our new lord promises much. We have already achieved much.
-The Stranger: Achieved? The shadow has taken your daughter. Has taken my... 
+The Stranger: Achieved? The shadow has taken your daughter. Has taken my...
+; she comes out beside him here, before the fight: from her first line on, she can be seen
+The Lady: Father.
+The Brazen Hierophant: ...No. A fault in the glass. A vapour, nothing more.
+The Lady: I came to your door that night. Did you not hear me?
+The Brazen Hierophant: The furnace is loud. I heard nothing. Nothing!
 
+; two thirds of his life left: three knocks, and then these
+[boss THE BRAZEN HIEROPHANT stage2]
+The Brazen Hierophant: Who is there? ...Not now. The vessel must not cool.
+The Stranger: She is knocking. Can you hear her this time?
+The Brazen Hierophant: A year the furnace has not gone cold. I will not be called away!
+
+; one third left: he knows who it was, and he panics
+[boss THE BRAZEN HIEROPHANT stage3]
+The Brazen Hierophant: The knocking... it does not stop. That was her. That was her voice.
+The Brazen Hierophant: What have I done? My child. What have I done!
+The Brazen Hierophant: The hours. I made them stand still once. I can turn them back!
+The Brazen Hierophant: Back to that night. I will open the door. I will open it!
+
+; he is beaten, and on his knees: she comes to him
 [boss THE BRAZEN HIEROPHANT after]
-The Brazen Hierophant: Then it is you. The Great Work... has cost me everything...
+The Brazen Hierophant: Then it is you.
+The Lady: Father... what did you do? What had you become?
+The Brazen Hierophant: I heard you. I heard you knocking.
+The Brazen Hierophant: The stone was turning red. I thought, one moment more, and she need never die.
+The Brazen Hierophant: The Great Work... has cost me everything...
+The Lady: I know, Father. Let the fire go out.
 
 [boss THE SHADOW LORD before]
 The Shadow Lord: So. The last spark of the old world. I have watched you, Stranger.
@@ -300,10 +324,6 @@ The Lady: His road begins in Prague, behind the high door above Smouldering Lane
 ; ...added to the one above if he has not found the Key of Tin
 [guide tin]
 The Lady: That door is locked. The Key of Tin lies at the top of the Bone Stair.
-
-; the Hierophant has fallen: what she says first, as she comes out to him (where to go next follows)
-[guide hierophant]
-The Lady: Father... what did you do? What had you become?
 
 ; the Hierophant has fallen; the Count still lives
 [guide air]

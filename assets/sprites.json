@@ -718,5 +718,53 @@
   "n": 12,
   "w": 119,
   "h": 60
+ },
+ "hiero_idle": {
+  "file": "sprites/hiero_idle.png",
+  "n": 8,
+  "w": 170,
+  "h": 156
+ },
+ "hiero_run": {
+  "file": "sprites/hiero_run.png",
+  "n": 8,
+  "w": 170,
+  "h": 156
+ },
+ "hiero_jump": {
+  "file": "sprites/hiero_jump.png",
+  "n": 2,
+  "w": 170,
+  "h": 156
+ },
+ "hiero_fall": {
+  "file": "sprites/hiero_fall.png",
+  "n": 2,
+  "w": 170,
+  "h": 156
+ },
+ "hiero_swing": {
+  "file": "sprites/hiero_swing.png",
+  "n": 8,
+  "w": 170,
+  "h": 156
+ },
+ "hiero_whirl": {
+  "file": "sprites/hiero_whirl.png",
+  "n": 8,
+  "w": 170,
+  "h": 156
+ },
+ "hiero_hit": {
+  "file": "sprites/hiero_hit.png",
+  "n": 3,
+  "w": 170,
+  "h": 156
+ },
+ "hiero_death": {
+  "file": "sprites/hiero_death.png",
+  "n": 7,
+  "w": 170,
+  "h": 156
  }
 }

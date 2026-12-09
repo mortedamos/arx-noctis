@@ -12,6 +12,7 @@ import { FlameBlades } from './flameblade.js';
 import { SaltGrains } from './salt.js';
 import { Ash } from './ash.js';
 import { Chips } from './chips.js';
+import { Alchemy } from './alchemy.js';
 
 const FXS = 2;   // effect canvas is rendered at 2x the pixel-art resolution (soft glows over crisp sprites)
 
@@ -400,6 +401,7 @@ export class FX {
     this.salt = new SaltGrains(this.scene);      // thrown salt and the beds it lies in (see salt.js)
     this.ash = new Ash(this.scene, FXS);          // the slain coming apart (see ash.js)
     this.chips = new Chips(this.scene);           // what flies out of broken blocks (see chips.js)
+    this.alchemy = new Alchemy(this.scene);       // the Brazen Hierophant's circles, vapours and red stone (see alchemy.js)
     this.alpha = new PSystem(800, false, this.scene, 1);
     this.add = new PSystem(5000, true, this.scene, 2);
     this.quads = []; this.quadPool = []; this.bolts = []; this.lights = []; this.flameList = [];
@@ -426,7 +428,7 @@ export class FX {
   // wipe everything (used when changing rooms)
   reset() {
     this.water = []; this.waterU.uN.value = 0; this.waterMesh.visible = false;
-    this.slashes.reset(); this.salt.reset(); this.ash.reset(); this.chips.reset(); this.blades.reset(); this.shafts.reset(); this.skyClouds.reset(); this.ripples.length = 0;
+    this.slashes.reset(); this.salt.reset(); this.ash.reset(); this.chips.reset(); this.alchemy.reset(); this.blades.reset(); this.shafts.reset(); this.skyClouds.reset(); this.ripples.length = 0;
     this.add.n = 0; this.alpha.n = 0; this.gusts.length = 0; this.wisps.set(0); this.lights.length = 0; this.pendingThunder.length = 0; this.flashA = 0; this.hurt = 0;
     for (const q of this.quads) { q.m.visible = false; this.quadPool.push(q.m); } this.quads.length = 0;
     for (const b of this.bolts) { for (const m of b.parts) { this.scene.remove(m); m.material.dispose(); } for (const g of b.geos) g.dispose(); } this.bolts.length = 0;
@@ -644,7 +646,7 @@ export class FX {
   update(dt = 1) {
     this.time += dt / 60;
     for (const o of this.water) o.ph += (o.type > 1.5 ? Math.abs(o.v) : o.v) * dt / 60;          // (each stream's pattern flows on at its own speed: see the water shader)
-    this.add.update(dt); this.alpha.update(dt); this.slashes.update(dt); this.salt.update(dt); this.ash.update(dt); this.chips.update(dt);
+    this.add.update(dt); this.alpha.update(dt); this.slashes.update(dt); this.salt.update(dt); this.ash.update(dt); this.chips.update(dt); this.alchemy.update(dt);
     for (let i = this.ripples.length - 1; i >= 0; i--) { const v = this.ripples[i]; v.life += dt; if (v.life >= v.max) this.ripples.splice(i, 1); }
     for (let i = this.gusts.length - 1; i >= 0; i--) {
       const g = this.gusts[i]; g.life += dt; if (g.life > g.max) { this.gusts.splice(i, 1); continue; }
@@ -684,7 +686,7 @@ export class FX {
     if (this.waterMesh.visible) { this.pickWater(); this.waterU.uCam.value.set(this.camX + this.shakeX, this.camY + this.shakeY); this.waterU.uTime.value = this.time; }
     this.add.mat.uniforms.uTime.value = this.time; this.alpha.mat.uniforms.uTime.value = this.time; this.blades.tick(this.time);
     this.skyClouds.tick(this.time, this.camX, this.camY, W, H);
-    this.add.upload(); this.alpha.upload(); this.salt.upload(); this.ash.upload(); this.chips.upload();
+    this.add.upload(); this.alpha.upload(); this.salt.upload(); this.ash.upload(); this.chips.upload(); this.alchemy.upload(this.time);
     for (const q of this.quads) {
       const t = q.hold ? 0.5 : clamp(q.life / q.max, 0, 1), m = q.m, uu = m.userData.mat.uniforms;
       const w = q.w + (q.w1 - q.w) * (q.hold ? 1 : 1 - Math.pow(1 - t, 2)), h = q.h + (q.h1 - q.h) * (q.hold ? 1 : 1 - Math.pow(1 - t, 2));

@@ -14,7 +14,7 @@ import { ENEMY_TYPES } from './enemies.js';
 import { BEAST_TYPES } from './beasts.js';
 import { randomItemId, ITEMS, addItem, itemMax, takeVas, TINCT_COUNT } from './itemdata.js';
 import { saltWorld } from './items.js';
-import { BOSS_TYPES, Column } from './bosses.js';
+import { BOSS_TYPES, Column, HieroRemains } from './bosses.js';
 import { MirrorView } from './mirror.js';
 import { VillageScene, OpeningScene, SwordLightScene } from './scenes.js';
 import { STORY, voiced } from './story.js';
@@ -167,7 +167,7 @@ export class Game {
   }
 
   // -------------------------------------------------------------------------------- helpers used by entities
-  popup(x, y, text, color = '#fff', font) { this.popups.push({ x, y, text, color, font, life: 55 }); }
+  popup(x, y, text, color = '#fff', font, life = 55) { this.popups.push({ x, y, text, color, font, life, max: life }); }          // (life: longer for words somebody calls out, so that they can be read)
   banner(title, sub = '', dur = 190, o = {}) { this.bannerObj = { title, sub, t: 0, dur, ...o }; }
   shake(a, frames) { this.shakeA = Math.max(this.shakeA, a); this.shakeT = Math.max(this.shakeT, frames); }
   // a boss; one that is staggered sags toward its feet and the colour goes out of it
@@ -378,7 +378,7 @@ export class Game {
     if (this.gaze) { this.gaze = null; this.playerFrozen = false; } this.gateAnims = []; this.grateAnim = null; for (const d of this.room.decos) if (d.t === 'grate') d.p = S.flags[d.lever] ? 1 : 0;          // (a grate whose lever has been thrown stays drawn back: p = how far it has slid, 0..1)
     this.keyTold = null; this.blackout = null; this.well = null; this.enemies = []; this.projectiles = []; this.pickups = []; this.props = []; this.popups = []; this.boss = null; this.delayed = []; this.fx.reset(); this.fx.skyClouds.set(def.aloft ? { w: def.w * 16, h: def.h * 16 } : null); this.fx.setWisps(def.wisps || 0); this.flames = roomFlames(this.room); this.smokeSpots = this.room.fireOut ? this.room.decos.filter(d => d.t === 'blaze' && !d.small).map(d => ({ x: d.x, y: d.y })) : []; this.falls = this.room.decos.filter(d => d.t === 'waterfall'); this.iceFalls = this.room.decos.filter(d => d.t === 'frozenfall'); this.fx.setWater(this.waterList()); this.mirrorView = def.mirror ? new MirrorView(def.mirror, !!S.flags['boss_' + id]) : null;          // (the Mirror Room: a great mirror - whole until you walk up to it)
     const dusk = def.zone === 6 && !S.flags.village_fire && !def.keepLook;          // Prague before the Cinder Warden's torches: a calm violet dusk, with golden dust in the air - the monsters are loose, but nothing burns yet
-    A.hush = 1; this.fx.setShadowMask(this.room); this.fx.setAmbient(dusk ? Math.max(def.ambient, 0.42) : def.ambient, dusk ? [0.05, 0.03, 0.12] : this.room.fireOut ? [0.09, 0.05, 0.06] : def.tint, def.vig); if (def.dark) this.fx.setDark(); this.fx.setAmbientFx(dusk ? 'dust' : this.room.fireOut ? 'mist' : def.weather); A.setIndoor(def.indoor); this.fx.setStorm(def.storm, 0.0035);
+    A.hush = 1; if (!A.stingEl) A.duckTarget = 1;          /* (a scene may have hushed the music and been cut short: the Hierophant's knocking) */ this.fx.setShadowMask(this.room); this.fx.setAmbient(dusk ? Math.max(def.ambient, 0.42) : def.ambient, dusk ? [0.05, 0.03, 0.12] : this.room.fireOut ? [0.09, 0.05, 0.06] : def.tint, def.vig); if (def.dark) this.fx.setDark(); this.fx.setAmbientFx(dusk ? 'dust' : this.room.fireOut ? 'mist' : def.weather); A.setIndoor(def.indoor); this.fx.setStorm(def.storm, 0.0035);
     this.fx.setFog(def.theme === 'graveyard' && def.weather === 'rain' ? 0 : def.fog * (def.theme === 'swamp' ? 0.8 * 0.9 : 1),          // (no ground fog in the rain of the Graveyard)
        def.horizon + 4, FOG_COL[def.theme] || FOG_COL.default, def.fogH);          // rolling ground fog in the damp, dead places
     this.room.pitFade = def.pitFade ? { ...def.pitFade, on: true, m: 0, d: 0, base: this.fx.ambBase } : null;          // (a room whose music and light fade as you cross it)
@@ -419,6 +419,7 @@ export class Game {
         if (e && pos.door && s.type !== 'villager' && Math.hypot(e.x - pos.x, e.y - pos.y) < DOOR_CLEAR) this.enemies.splice(this.enemies.indexOf(e), 1);          // coming out of a door: nothing waits for you on the other side (measured from where it really stands)
       }
     }
+    if (id === 'kb' && bossDone && S.flags.hiero_at) this.props.push(new HieroRemains(S.flags.hiero_at[0], this.room.ph - 32, S.flags.hiero_at[1]));          // (the Hierophant lies where he lay down)
     if (def.ballroom) this.ball = new Ballroom(this, def);          // (its dancers come back, and the music takes the Lady: ballroom.js)
     // player
     const dirp = pos.dir || dir; this.player.place(pos.x, pos.y, dirp); this.player.invT = Math.max(this.player.invT, 40);
@@ -659,8 +660,8 @@ export class Game {
     const def = this.room, S = this.save; this.boss = b; HUD.lagBoss = 1;
     for (const s of def.seals) for (let y = s.y0; y <= s.y1; y++) if (def.get(s.x, y) === TILE.EMPTY) def.set(s.x, y, TILE.SEAL);
     A.sfx('seal'); this.fx.flash([0.6, 0.4, 1], 0.3); this.shake(3, 20);
-    A.play(def.id === 't2' ? 'boss_final' : 'boss', { fade: 0.4 }); this.banner(b.bossName, b.sub, 210, { y: 60, color: '#ff9a7a' });
-    const tk = STORY.talk[b.bossName]; if (tk && !S.flags["talk_" + b.bossName]) { S.flags["talk_" + b.bossName] = true; this.talk(tk.before); }          // a few words before the fight (once)
+    A.play(def.id === 't2' ? 'boss_final' : b.music || 'boss', { fade: 0.4 }); this.banner(b.bossName, b.sub, 210, { y: 60, color: '#ff9a7a' });          /* (music: a master with a theme of its own - the Hierophant) */
+    const tk = STORY.talk[b.bossName]; if (tk && !S.flags["talk_" + b.bossName]) { S.flags["talk_" + b.bossName] = true; if (b.opening) b.opening(tk.before); else this.talk(tk.before); }          // a few words before the fight (once; a master with an opening of its own plays that - the Hierophant, whom the Lady speaks to)
   }
   noteKill(e) { if (this.save) noteKill(this, e); }          // (the bestiary counts every creature you defeat)
   bossDying(b) {
@@ -685,7 +686,7 @@ export class Game {
     if (UPGRADES[b.reward]) this.props.push(new Upgrade(b.x, gy - 12, { kind: b.reward, id: 'bu_' + r.id })); else this.props.push(new Relic(b.x, gy, b.reward)); if (b.o && b.o.reward2 && UPGRADES[b.o.reward2] && !S.flags['got_' + b.o.reward2]) this.props.push(new Upgrade(b.x - 44, this.groundBelow(b.x - 44, b.y - 8) - 12, { kind: b.o.reward2, id: 'bu_' + r.id + '_2' }));          // (a second gift lands beside the first: the Librarian leaves the Key of Gold AND the Ouroboros)
     if (b.o && b.o.page && !S.flags['page' + b.o.page]) this.props.push(new Upgrade(b.x + 44, gy - 12, { kind: 'page', n: b.o.page, id: 'page' + b.o.page, secret: true }));          // (Baelphegaz harvests misery: a letter he was carrying falls from him)
     for (const [kind, dx] of [['it_bandage', -26], ['it_' + randomItemId(), 26], ['it_dagger', 38]]) this.pickups.push(new Pickup(kind, b.x + dx, b.cy - 20));       // a boss leaves supplies behind
-    { const tk = STORY.talk[b.bossName]; if (tk && tk.after) this.after(110, () => { if (this.state === "play") this.talk(tk.after); }); }          // and a few more as it dies
+    { const tk = STORY.talk[b.bossName]; if (tk && tk.after && !b.saidLast) this.after(110, () => { if (this.state === "play") this.talk(tk.after); }); }          // and a few more as it dies (unless it has said them already, as it knelt)
     const music = () => { if (this.state === 'dialog' || this.state === 'pause') { this.after(30, music); return; } if (this.state === 'play' && !this.boss) A.play(ZONES[this.room.zone].music, { fade: 2 }); };          // (not while words are up, or the music would never come back)
     this.after(420, music);
   }

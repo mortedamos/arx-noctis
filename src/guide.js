@@ -10,7 +10,6 @@ const WORDS = {
   'guide chapel open': ['The Lady: Both sigils burn. The chapel door will open to you now.', 'The Lady: Between the Entrance Hall and the Portrait Gallery, draw back the grate, and go down to the foot of the Ossuary.'],
   'guide salt': ['The Lady: One sigil burns on the throne door. The other is the Hierophant\'s, who winds the great works of the clock.', 'The Lady: His road begins in Prague, behind the high door above Smouldering Lane, up through the Orloj Tower.'],
   'guide tin': ['The Lady: That door is locked. The Key of Tin lies at the top of the Bone Stair.'],
-  'guide hierophant': ['The Lady: Father... what did you do? What had you become?'],
   'guide air': ['The Lady: One sigil burns on the throne door. The other is the Count\'s, who keeps his table in the Crypts.', 'The Lady: Their door is in the Barricaded Gallery. Burn the barricade, and go down.'],
   'guide throne open': ['The Lady: Both sigils burn on the throne door. It waits in the Throne Approach, below the Black Stair.', 'The Lady: Break the crystal that bars it with your lightning.'],
   'guide gold': ['The Lady: It is locked as well. The Librarian keeps the Key of Gold, at the top of the Index Stair.'],
@@ -20,7 +19,7 @@ const WORDS = {
 // -> the sections to say, in order, for the master whose flag is `boss` ('boss_h4' ...); [] if there is nothing to say
 export function guideSections(flags, boss) {
   const has = k => !!(flags['has_' + k] || flags['unlocked_' + k]);
-  if (boss === 'boss_kb') return ['guide hierophant', ...(flags.boss_u3 ? ['guide throne open', ...(has('key_gold') ? [] : ['guide gold'])] : ['guide air'])];          // (he was her father: she speaks to him before she says anything of the road)
+  if (boss === 'boss_kb') return flags.boss_u3 ? ['guide throne open', ...(has('key_gold') ? [] : ['guide gold'])] : ['guide air'];          // (what she says to HIM, her father, is said as he dies: [boss THE BRAZEN HIEROPHANT after])
   if (boss === 'boss_h4') return flags.boss_ib ? ['guide chapel open'] : [flags.boss_qb ? 'guide sulphur fire' : 'guide sulphur'];
   if (boss === 'boss_ib') return [flags.boss_h4 ? 'guide chapel open' : 'guide water'];
   if (boss === 'boss_u3' && !flags.boss_kb) return ['guide salt', ...(has('key_crypt') ? [] : ['guide tin'])];

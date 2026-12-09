@@ -3,7 +3,7 @@
 // The file is made of SECTIONS.  A line in square brackets starts one, and the lines under it (until the next bracket) are its words.  Blank lines and lines starting with ; are ignored.
 //     [tablet tab0]                     what a gravestone / tablet says (the id is the one in the level data)
 //     [sign hall]                       a signpost, by the door it stands before
-//     [boss THE CINDER WARDEN before]   a conversation: one line per speaker, "WHO: what they say".  (after = what is said as the boss dies)
+//     [boss THE CINDER WARDEN before]   a conversation: one line per speaker, "WHO: what they say".  (after = what is said as the boss dies; stage2 / stage3 = as the fight turns)
 //     [npc ga]                          a person indoors, by room:  TITLE: ...   TEXT: ...   AGAIN: ...
 //     [villager woman street]           a list: every line is one alternative, and one is picked at random
 // See the notes at the top of assets/dialogue.txt.  A section that is missing falls back on the words built into the game.
@@ -51,7 +51,7 @@ function fillStory() {
     let m;
     if ((m = /^tablet (.+)$/.exec(k))) S.tablets[m[1]] = v.join(' ');
     else if ((m = /^convo (.+)$/.exec(k))) S.convos[m[1]] = convo(k).map(says);
-    else if ((m = /^boss (.+) (before|after)$/.exec(k))) (S.talk[m[1]] ||= {})[m[2]] = convo(k).map(says);
+    else if ((m = /^boss (.+) (before|after|stage2|stage3)$/.exec(k))) (S.talk[m[1]] ||= {})[m[2]] = convo(k).map(says);          // (stage2, stage3: said as a master's fight turns - only the Hierophant's, so far)
   }
 }
 

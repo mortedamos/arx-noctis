@@ -16,7 +16,7 @@ Everything in ARX NOCTIS that was not made for it: who made it, the licence it c
 
 | Licence | Used for | What it asks of the game |
 |---|---|---|
-| CC0 / public domain | most of the art (Ansimuz, ETTiNGRiNDER, FreeGameSprites, Szadi art) and most sound effects | nothing; credit is given anyway |
+| CC0 / public domain | most of the art (Ansimuz, ETTiNGRiNDER, LuizMelo, FreeGameSprites, Szadi art) and most sound effects | nothing; credit is given anyway |
 | CC BY 4.0, CC BY 3.0, OGA-BY 3.0 | three art packs and six sounds | credit the creator, link the licence, say what was changed (see [Attribution required](#attribution-required)) |
 | Free for commercial use, on the author's own terms | Anokolisa, Eddie's Workshop, assets2D, Fellor, Icko, CaptainSkolot, Worlds Without End, heosphorus, CraftPix; the fonts Morris Roman, Blackletter, Eroded Motta and Livingstone; the Pixabay sounds | follow each author's note (see [Free for commercial use](#free-for-commercial-use)) |
 | SIL Open Font License 1.1 | Pirata One, Almendra, Elementary Gothic Bookhand | keep the licence text with the font (done) |
@@ -98,6 +98,7 @@ More free art by the author: [Patreon](https://www.patreon.com/cw/ansimuz) and [
 | Pack | Author | Used for |
 |---|---|---|
 | [Haunted Forest Trees](https://opengameart.org/content/haunted-forest-trees) | ETTiNGRiNDER | the gnarled dead trees in the graveyard rooms |
+| [Evil Wizard 2](https://luizmelo.itch.io/evil-wizard-2) | LuizMelo | the **Brazen Hierophant** (`assets/sprites/hiero_*.png`): the eight animations cut to a smaller frame; his smoke, circles, vapours and red stone are drawn in code |
 | [Candelabra](https://freegamesprites.com/en/assets/candelabra) and [Candelabra Stand](https://freegamesprites.com/en/assets/candelabra-stand) | FreeGameSprites.com | the room candelabras (`assets/env/cdl_a.png`, `cdl_b.png`), trimmed and shrunk, with the painted flames removed (the flames are drawn by three.js) |
 | [Sign Post](https://freegamesprites.com/en/assets/sign-post) | FreeGameSprites.com | the signposts at the crossroads and the doors (`assets/env/signpost.png`), trimmed and shrunk |
 
