@@ -9,7 +9,7 @@ const WORDS = {
   'guide water': ['The Lady: One sigil burns on the chapel door. The other belongs to the steed that rides in the Great Hall.'],
   'guide chapel open': ['The Lady: Both sigils burn. The chapel door will open to you now.', 'The Lady: Between the Entrance Hall and the Portrait Gallery, draw back the grate, and go down to the foot of the Ossuary.'],
   'guide salt': ['The Lady: One sigil burns on the throne door. The other is the Hierophant\'s, who winds the great works of the clock.', 'The Lady: His road begins in Prague, behind the high door above Smouldering Lane, up through the Orloj Tower.'],
-  'guide tin': ['The Lady: That door is locked. The Key of Tin lies at the top of the Bone Stair.'],
+  'guide tin': ['The Lady: That door is locked. The Count kept the Key of Tin: take it with you from his crypt.'],
   'guide air': ['The Lady: One sigil burns on the throne door. The other is the Count\'s, who keeps his table in the Crypts.', 'The Lady: Their door is in the Barricaded Gallery. Burn the barricade, and go down.'],
   'guide throne open': ['The Lady: Both sigils burn on the throne door. It waits in the Throne Approach, below the Black Stair.', 'The Lady: Break the crystal that bars it with your lightning.'],
   'guide gold': ['The Lady: It is locked as well. The Librarian keeps the Key of Gold, at the top of the Index Stair.'],

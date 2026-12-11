@@ -4,6 +4,7 @@ import { IMG, SHEET, drawSheet } from './assets.js';
 import { drawClouds } from './clouds.js';
 import { drawAloftSky, drawRoofs } from './aloft.js';
 import { LIBRARY_THEME, ICE_THEME, BLACK_ICE_THEME, bookTile, drawIceBlock, drawFloorBlock, drawLibrary, drawIceCave, drawForeground } from './newzones.js';
+import { plankWall, plankRail } from './woodwork.js';
 import { drawCharnelVault, dressCharnel } from './charnelvault.js';
 import { masonryTile, grain } from './masonry.js';
 export { drawForeground };
@@ -293,7 +294,7 @@ const THEME = {
 // panel strips from the kit-piece backgrounds, repeated horizontally with parallax
 const PANELS = {
   hall: { img: () => IMG.gcastle_background, rects: [[192, 0, 80, 160], [288, 0, 80, 160], [16, 0, 160, 160], [192, 0, 80, 160], [384, 0, 80, 160], [288, 0, 80, 160], [192, 0, 80, 160], [16, 0, 160, 160]], base: '#05080a' },
-  chapel: { img: () => IMG.church_backgrounds, rects: [[0, 0, 160, 192], [176, 0, 128, 192], [0, 0, 160, 192], [464, 0, 80, 192], [176, 0, 128, 192], [560, 0, 64, 192]], base: '#0f0d1c' },
+  chapel: { img: () => IMG.church_backgrounds, rects: [[0, 0, 160, 192], [176, 0, 128, 192], [0, 0, 160, 192], [464, 0, 80, 192], [176, 0, 128, 192], [560, 0, 64, 192]], base: '#0f0d1c', gap: 0 },          // (every panel stands on the same flat wall, so edge to edge they are one wall: a gap showed as a dark stripe)
   throne: { img: () => extra().throne_bg, rects: [[320, 0, 128, 192], [176, 0, 128, 192], [0, 0, 160, 192], [176, 0, 128, 192], [320, 0, 128, 192], [464, 0, 80, 192]], base: '#150a14', gap: 0, fill: true },          // (the Shadow Throne's panels meet edge to edge, and run up to the top of a tall room)
   underworks: { img: () => extra().under_tint_bg, rects: [[16, 176, 128, 128], [160, 176, 64, 128], [304, 176, 64, 128], [16, 176, 128, 128], [384, 176, 64, 128], [16, 176, 128, 128]], base: '#040708' },
 };
@@ -308,23 +309,17 @@ function interiorBrick(th) {
   return INTERIOR_CACHE[th] = c;
 }
 // ---------------------------------------------------------------- the inside of a house: wooden walls
-// Vertical planks (a 64 px tile, repeated), a dark wainscot under a chair rail, a skirting board, and a small shuttered window in every bay, with the night outside it and a faint warm spill of light on the boards.
-let HOUSE_TILE = null;
-function houseWall() {
-  if (HOUSE_TILE) return HOUSE_TILE; const c = canvasOf(64, 64), g = c.getContext('2d'), cols = ['#4a2f1c', '#43291a', '#4f3421', '#3f271a'];
-  for (let i = 0; i < 4; i++) {
-    const x0 = i * 16; g.fillStyle = cols[i]; g.fillRect(x0, 0, 16, 64); g.fillStyle = '#25150c'; g.fillRect(x0, 0, 1, 64); g.fillStyle = 'rgba(255,205,150,0.08)'; g.fillRect(x0 + 1, 0, 2, 64);
-    for (let k = 0; k < 6; k++) { const h = hash1(i * 7.3 + k * 3.1), y = Math.floor(hash1(i * 2.2 + k * 5.7) * 58); g.fillStyle = 'rgba(20,10,4,0.32)'; g.fillRect(x0 + 3 + Math.floor(h * 10), y, 1, 3 + Math.floor(h * 7)); }          // grain
-    g.fillStyle = '#1a0f08'; g.fillRect(x0 + 8, 5, 1, 1); g.fillRect(x0 + 8, 37, 1, 1);          // nail heads
-  }
-  return (HOUSE_TILE = c);
-}
+// Upright planks of all widths (woodwork.js), a dark wainscot under a chair rail, a skirting board, and a small shuttered window in every bay, with the night outside it and a faint warm spill of light on the boards.
+const HW = 256, HH = 128, RW = 512;
+let HOUSE = null;
+const houseWood = () => HOUSE || (HOUSE = { wall: plankWall(HW, HH, 4), rail: plankRail(RW, 5, 9), skirt: plankRail(RW, 11, 12) });
+const wrapped = (v, n) => ((v % n) + n) % n;
 function drawHouse(g, room, camX, camY, t) {
-  const tile = houseWall(), ox = -(Math.floor(camX) % 64), fy = Math.round(room.horizon - camY);          // fy: the floor line
-  g.fillStyle = '#3a2416'; g.fillRect(0, 0, W, H); for (let x = ox - 64; x < W + 64; x += 64) for (let y = 0; y < H + 64; y += 64) g.drawImage(tile, x, y - 64 + (Math.floor(-camY) % 64));
+  const wood = houseWood(), fy = Math.round(room.horizon - camY);          // fy: the floor line
+  g.fillStyle = '#3a2416'; g.fillRect(0, 0, W, H); for (let x = -wrapped(Math.floor(camX), HW); x < W; x += HW) for (let y = -wrapped(Math.floor(camY), HH); y < H; y += HH) g.drawImage(wood.wall, x, y);
   g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(0, fy - 56, W, 56);                                                  // the wainscot: darker boards below the rail
-  g.fillStyle = '#2a190d'; g.fillRect(0, fy - 60, W, 5); g.fillStyle = '#5a3c24'; g.fillRect(0, fy - 60, W, 1); g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(0, fy - 55, W, 2);          // the chair rail
-  g.fillStyle = '#21130a'; g.fillRect(0, fy - 11, W, 11); g.fillStyle = '#4a3220'; g.fillRect(0, fy - 11, W, 1);       // the skirting board
+  g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(0, fy - 55, W, 2);
+  for (let x = -wrapped(Math.floor(camX), RW); x < W; x += RW) { g.drawImage(wood.rail, x, fy - 60); g.drawImage(wood.skirt, x, fy - 11); }          // the chair rail and the skirting board
   const wx = Math.floor(camX);
   for (let bx = Math.floor((wx - 60) / 150) * 150; bx < wx + W + 60; bx += 150) {                                    // a window in each bay
     const x = bx + 58 + Math.floor(hash1(bx * 0.07) * 40) - wx, y = fy - 132, fl = 0.85 + 0.15 * Math.sin(t * 0.05 + bx);

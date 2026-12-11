@@ -7,12 +7,13 @@ import { drawSheet, drawKey, IMG, SHEET } from './assets.js';
 import { ICON } from './procart.js';
 import { Audio_ as A } from './audio.js';
 import { COLORS } from './fx.js';
-import { T, rand, dist, overlap, TAU, choice } from './util.js';
+import { T, rand, randi, dist, overlap, TAU, choice } from './util.js';
 import { ENCH, ENCH_TYPES, ENCH_BIAS, TUNE } from './enchant.js';
 import { ITEMS, ITEM_ORDER, addItem, itemFull, randomItemId, takeVas, VAS_NAME, TINCT, TINCT_COUNT } from './itemdata.js';
 import { letterTitle, markPage } from './letters.js';
 import { drawDeco } from './decor.js';
 import { candleArt, CANDLE_H } from './candleart.js';
+import { bellArt, bellRope, PIVOT_Y, CLAPPER_Y, LEVER } from './bellart.js';
 
 export const ABILITIES = {
   djump: { name: 'AETHER FEATHER', desc: 'PRESS JUMP AGAIN IN MIDAIR TO DOUBLE JUMP.', icon: 'feather', color: [0.6, 0.85, 1] },
@@ -22,7 +23,7 @@ export const ABILITIES = {
   dawn: { name: 'AZOTH', desc: 'THE LIGHT THAT WAKES THE SUN.', icon: 'orb', color: [1, 0.9, 0.5] },
 };
 export const UPGRADES = {
-  silberzahn: { name: 'SILBERZAHN', desc: 'THE SILVER TOOTH. YOUR SWORD.', icon: 'atkup', color: [0.82, 0.9, 1] },          // (its id is the flag 'got_silberzahn': the Player reads it)
+  silberzahn: { name: 'SILBERZAHN', desc: 'SILVERFANG. YOUR SWORD.', icon: 'atkup', color: [0.82, 0.9, 1] },          // (its id is the flag 'got_silberzahn': the Player reads it)
   hpup: { name: 'ELIXIR VITAE', desc: 'MAX HP UP', icon: 'hpup', color: [1, 0.3, 0.35] },
   mpup: { name: 'QUINTESSENCE', desc: 'MAX MP UP', icon: 'mpup', color: [0.4, 0.7, 1] },
   atkup: { name: 'SAL MARTIS', desc: 'SWORD POWER UP', icon: 'atkup', color: [1, 0.85, 0.4] },
@@ -35,6 +36,7 @@ export const UPGRADES = {
   alembic: { name: 'ALEMBIC STRIKE', desc: 'IN THE AIR, HOLD DOWN AND ATTACK TO STRIKE BENEATH YOU', icon: 'alembic', color: [0.55, 0.95, 0.7] },
   astrolabe: { name: 'ASTROLABE', desc: "THE ORLOJ'S LITTLE SISTER. YOUR MAP NOW MARKS WHAT YOU HAVE LEFT BEHIND: TREASURE NOT TAKEN, AND THE ROOMS BESIDE THE ONES YOU KNOW.", icon: 'astrolabe', color: [1, 0.85, 0.45] },          // (its id is the flag 'got_astrolabe': the map reads it)
   goldkey: { name: 'KEY OF GOLD', desc: 'THE LAST KEY: IT OPENS THE DOOR OF THE SHADOW THRONE.', icon: 'key', color: KEYS.find(k => k.id === 'key_gold').rgb.map(v => v / 255) },          // (the Librarian's: its id is the flag 'has_key_gold'; the colour is its lock's)
+  tinkey: { name: 'KEY OF TIN', desc: 'IT OPENS THE HIGH DOOR IN SMOULDERING LANE, WHICH LEADS UP THE ORLOJ TOWER.', icon: 'key', color: KEYS.find(k => k.id === 'key_crypt').rgb.map(v => v / 255) },          // (the Crimson Count's: its id is the flag 'has_key_crypt')
   frostkey: { name: 'KEY OF ANTIMONY', desc: 'IT OPENS THE LIBRARY OF AGES, DEEP IN ARX NOCTIS.', icon: 'key', color: KEYS.find(k => k.id === 'key_frost').rgb.map(v => v / 255) },          // (the Rimewyrm's: its id is the flag 'has_key_frost')
   ouroboros: { name: 'OUROBOROS', desc: 'THE SERPENT THAT EATS ITS OWN TAIL. DASH IN THE AIR AND A JUMP IS GIVEN BACK TO YOU, AND A DOUBLE JUMP, AND ANOTHER DASH: FOR AS LONG AS YOU CARE TO KEEP GOING.', icon: 'ouroboros', color: [0.55, 0.9, 0.5] },          // (its id is the flag 'got_crampons': the Player reads it)
   seal: { name: 'TEMPORAL SEAL', desc: '', icon: 'seal', color: [0.82, 0.62, 1] },          // (the puzzle rooms' prize; each adds to how long a sword enchantment lasts - enchant.js.  No line under its name: the timer on screen shows what it does)
@@ -70,7 +72,7 @@ export class Pickup extends Entity {
     if (--this.life <= 0) this.dead = true;
     if (d < 11 && !p.dead && !this.blocked) this.collect(g, p);
     const col = this.ench ? this.ench.rgb : (this.item ? [0.85, 0.9, 1] : { heart: [1, 0.3, 0.35], potion: [1, 0.3, 0.35], mana: [0.4, 0.7, 1], coin: [1, 0.85, 0.3], gem: [0.4, 0.95, 1] }[this.kind]);
-    if (col) g.fx.glow(this.x, this.y - 6, this.ench ? 22 : 12, col, this.ench ? 0.55 : 0.35);
+    if (col) g.fx.glow(this.x, this.y - 6, this.ench ? 14 : 11, col, this.ench ? 0.14 : 0.2);          // (a sword gem's aura is behind it: see draw)
     if (this.ench) { g.fx.light(this.x, this.y - 6, 46, 0.6); if (this.t % 6 === 0) g.fx.emit({ x: this.x + rand(-6, 6), y: this.y - 6 + rand(-6, 6), vx: 0, vy: -rand(0.2, 0.6), life: 30, s0: 5, s1: 1, c0: col, a0: 1, a1: 0, kind: 6 }); }
   }
   collect(g, p) {
@@ -95,6 +97,7 @@ export class Pickup extends Entity {
   draw(ctx, cx, cy) {
     if (this.life < 150 && Math.floor(this.life / 5) % 2) return;
     const bob = this.magnet ? 0 : Math.sin(this.t * 0.1) * 1;
+    if (this.ench) aura(ctx, this.x - cx, this.y - 6 - cy + bob, this.ench.rgb, 18, 0.55);
     if (this.kind === 'gem') { drawSheet(ctx, 'szadi_gem', Math.floor(this.t / 6) % 5, this.x - cx, this.y - 6 - cy + bob, { ay: 0.5, scale: 1.8 }); return; }       // Szadi's sparkling diamond
     drawSheet(ctx, 'icons', iconFrame(this.item ? ITEMS[this.item].icon : this.ench ? this.kind : { heart: 'heart', potion: 'potion', mana: 'mana', coin: 'coin', gem: 'gem' }[this.kind]), this.x - cx, this.y - 6 - cy + bob, { ay: 0.5, scale: this.ench ? 1.35 : this.item ? 1.15 : 1 });
   }
@@ -292,15 +295,18 @@ export class Bell {
     }
     return true;
   }
-  update(g) { this.t++; this.sw *= 0.985; this.swing = Math.sin(this.t * 0.22) * 0.32 * this.sw; if (!g.save.flags[this.id] && this.t % 12 === 0) g.fx.emit({ x: this.x + rand(-8, 8), y: this.y - rand(20, 44), vx: 0, vy: -rand(0.1, 0.4), life: 50, s0: 5, s1: 1, c0: [1, 0.85, 0.5], a0: 0.8, a1: 0, kind: 6 }); }
-  draw(ctx, cx, cy) {
-    const x = Math.round(this.x - cx), y = Math.round(this.y - cy);
-    ctx.fillStyle = '#2a1c12'; ctx.fillRect(x - 22, y - 56, 4, 56); ctx.fillRect(x + 18, y - 56, 4, 56); ctx.fillStyle = '#3d2a1a'; ctx.fillRect(x - 24, y - 58, 48, 5); ctx.fillStyle = '#1a100a'; ctx.fillRect(x - 24, y - 53, 48, 1);          // the frame
-    ctx.save(); ctx.translate(x, y - 53); ctx.rotate(this.swing);
-    ctx.fillStyle = '#6b4a1e'; ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(5, 1); ctx.lineTo(9, 10); ctx.quadraticCurveTo(14, 26, 17, 36); ctx.lineTo(-17, 36); ctx.quadraticCurveTo(-14, 26, -9, 10); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#a8742a'; ctx.beginPath(); ctx.moveTo(-3, 2); ctx.lineTo(1, 2); ctx.lineTo(3, 11); ctx.quadraticCurveTo(7, 26, 9, 35); ctx.lineTo(-10, 35); ctx.quadraticCurveTo(-8, 26, -5, 11); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#4a3010'; ctx.fillRect(-17, 34, 34, 3); ctx.fillStyle = '#d8a850'; ctx.fillRect(-14, 20, 28, 1); ctx.fillRect(-12, 25, 24, 1); ctx.fillStyle = '#2a1a08'; ctx.fillRect(-1, 37, 2, 5);          // the bell, its bands and clapper
-    ctx.restore();
+  update(g) {
+    this.t++; this.sw *= 0.985; this.swing = Math.sin(this.t * 0.22) * 0.32 * this.sw; this.tongue = Math.sin(this.t * 0.22 - 1.4) * 0.42 * this.sw;          // (the clapper comes after the bell)
+    g.fx.light(this.x, this.y - 34, 62, 0.34, [0.26, 0.18, 0.1]);          // (a little light finds the bronze: faint in colour, so that nothing is washed over)
+    if (!g.save.flags[this.id] && this.t % 12 === 0) g.fx.emit({ x: this.x + rand(-8, 8), y: this.y - rand(20, 44), vx: 0, vy: -rand(0.1, 0.4), life: 50, s0: 5, s1: 1, c0: [1, 0.85, 0.5], a0: 0.8, a1: 0, kind: 0 });          // (round motes: a four-pointed glint on a bell reads as a cross)
+  }
+  draw(ctx, cx, cy) {          // (the art: bellart.js)
+    const x = Math.round(this.x - cx), y = Math.round(this.y - cy), art = bellArt(), a = this.swing;
+    ctx.drawImage(art.frame, x - 40, y - 70);
+    const turn = (px, py) => [x + px * Math.cos(a) - py * Math.sin(a), y + PIVOT_Y + px * Math.sin(a) + py * Math.cos(a)];          // a point of the swinging part, from its pivot
+    const [hx, hy] = turn(0, CLAPPER_Y - PIVOT_Y); ctx.save(); ctx.translate(hx, hy); ctx.rotate(this.tongue || 0); ctx.drawImage(art.clapper, -4, 0); ctx.restore();
+    ctx.save(); ctx.translate(x, y + PIVOT_Y); ctx.rotate(a); ctx.drawImage(art.swinging, -24, -6); ctx.restore();
+    const [lx, ly] = turn(LEVER[0], LEVER[1]); bellRope(ctx, lx, ly, x + 31, y - 17 + (ly - (y + PIVOT_Y + LEVER[1])), Math.sin(this.t * 0.18) * 2.2 * this.sw);
   }
 }
 
@@ -358,14 +364,22 @@ export class Waystone {
 }
 
 // ------------------------------------------------------------------------------------------------ lore tablet
+// Stones that are no longer set up (by their id): the rooms are built exactly as before - the place is only left bare - so no castle, and no saved hero, is moved by it.  Their words are gone from dialogue.txt.
+export const GONE_TABLETS = new Set(['tab1', 'tabcharnel', 'tab4', 'tab5', 'tab9', 'tab14', 'tab19']);
+// "The gate is worked from the other side": where the lever's flag is `<room>_gate`.  Once that is thrown the stone fades away (and is not set up again).
+export const GATE_TABLETS = new Set(['tabdrowned', 'tabplunge', 'tabparapet']);
 export class Tablet {
-  constructor(x, y, o) { this.x = x; this.y = y; this.text = (o.sign && dtext('sign ' + o.sign)) || STORY.tablets[o.id] || o.text; this.id = o.id; this.sign = /^sign_/.test(o.id || ''); this.narr = !!o.narr; this.convo = STORY.convos && STORY.convos[o.id] || null; this.after = o.after || null; this.afterText = this.after ? STORY.tablets[o.id + ' after'] || o.afterText : null; this.t = 0; this.dead = false; }          // (after: a flag of the save that changes what the stone says, to [tablet <id> after])          // (a signpost is a sign; every gravestone and tablet is her: see story.js)
+  constructor(x, y, o) { this.x = x; this.y = y; this.text = (o.sign && dtext('sign ' + o.sign)) || STORY.tablets[o.id] || o.text; this.id = o.id; this.sign = /^sign_/.test(o.id || ''); this.narr = !!o.narr; this.convo = STORY.convos && STORY.convos[o.id] || null; this.after = o.after || null; this.afterText = this.after ? STORY.tablets[o.id + ' after'] || o.afterText : null; this.t = 0; this.dead = false; this.gate = o.gate || null; this.fade = 0; }          // (gate: a flag - the lever's - that, once set and the gate risen, fades the stone away for good)          // (after: a flag of the save that changes what the stone says, to [tablet <id> after])          // (a signpost is a sign; every gravestone and tablet is her: see story.js)
   get box() { return this.narr ? { x: this.x - 20, y: this.y - 30, w: 40, h: 30 } : { x: this.x - 12, y: this.y - 26, w: 24, h: 26 }; }          // (a narr stone is only a place to read: the picture is the grave scenery already there, and the words are the game speaking, not her)
-  update(g) { this.t++; if (!this.sign && !this.narr) { const unread = !g.save.flags['read_' + this.id]; g.fx.glow(this.x, this.y - 13, 22 + 2 * Math.sin(this.t * 0.05), [0.6, 0.8, 1], (unread ? 0.3 : 0.14) + 0.04 * Math.sin(this.t * 0.04)); }          // (her stones glow faintly, softly: that is what tells them from the headstones that are only scenery, and from signs)
-    if (this.t % 10 === 0 && !g.save.flags['read_' + this.id]) g.fx.emit({ x: this.x + rand(-5, 5), y: this.y - 18, vx: 0, vy: -rand(0.2, 0.5), life: 40, s0: 5, s1: 1, c0: [0.7, 0.85, 1], a0: 0.8, a1: 0, kind: 6 }); }
-  interact(g) { g.save.flags['read_' + this.id] = true; if (this.convo) { if (g.save.flags.got_lantern) g.player.lanFlare = 260; else g.ghost.reveal(900); const c = this.convo, run = i => { if (i >= c.length) return; const [who, words, font] = c[i]; g.showDialog(words, font ? { name: who, font, onClose: () => run(i + 1) } : { name: who, onClose: () => run(i + 1) }); }; run(0); A.sfx('select'); return true; }          // (a talking gravestone: two voices)
+  get open() { return this.fade > 0; }          // (a stone that is fading is no longer read: Game.nearInteractable passes over whatever is `open`)
+  update(g) { this.t++;
+    if (this.gate && g.save.flags[this.gate] && !(g.gaze && !g.gaze.opened)) { this.fade = Math.min(1, this.fade + 1 / 70); if (this.fade >= 1) { this.dead = true; return; } }          // (the stone that says a gate is worked from the other side: once the gate is up it has nothing left to say, and goes with it)
+    if (!this.sign && !this.narr) { const unread = !g.save.flags['read_' + this.id]; g.fx.glow(this.x, this.y - 13, 22 + 2 * Math.sin(this.t * 0.05), [0.6, 0.8, 1], ((unread ? 0.3 : 0.14) + 0.04 * Math.sin(this.t * 0.04)) * (1 - this.fade)); }          // (her stones glow faintly, softly: that is what tells them from the headstones that are only scenery, and from signs)
+    if (this.t % 10 === 0 && !this.fade && !g.save.flags['read_' + this.id]) g.fx.emit({ x: this.x + rand(-5, 5), y: this.y - 18, vx: 0, vy: -rand(0.2, 0.5), life: 40, s0: 5, s1: 1, c0: [0.7, 0.85, 1], a0: 0.8, a1: 0, kind: 6 }); }
+  interact(g) { if (this.fade > 0) return false; g.save.flags['read_' + this.id] = true; if (this.convo) { if (g.save.flags.got_lantern) g.player.lanFlare = 260; else g.ghost.reveal(900); const c = this.convo, run = i => { if (i >= c.length) return; const [who, words, font] = c[i]; g.showDialog(words, font ? { name: who, font, onClose: () => run(i + 1) } : { name: who, onClose: () => run(i + 1) }); }; run(0); A.sfx('select'); return true; }          // (a talking gravestone: two voices)
     if (this.narr) { g.showDialog(this.after && g.save.flags[this.after] ? this.afterText : this.text, { font: 'mixed' }); A.sfx('select'); return true; } if (!this.sign) { if (g.save.flags.got_lantern) g.player.lanFlare = 260; else g.ghost.reveal(280); } if (this.sign) g.showDialog(this.text, {}); else { const [who, words, font] = voiced(this.text); g.showDialog(words, font ? { name: who, font } : { name: who }); }          A.sfx('select'); return true; }          // (her words are in her own handwriting)
-  draw(ctx, cx, cy) {
+  draw(ctx, cx, cy) { if (this.fade <= 0) { this.paint(ctx, cx, cy); return; } const a = ctx.globalAlpha; ctx.globalAlpha = a * (1 - this.fade); this.paint(ctx, cx, cy); ctx.globalAlpha = a; }
+  paint(ctx, cx, cy) {
     if (this.narr) return;
     const x = this.x - cx, y = this.y - cy;
     if (this.sign && IMG.signpost) { const im = IMG.signpost; ctx.drawImage(im, Math.round(x - im.width / 2), Math.round(y - im.height + 1)); return; }          // (a signpost is a wooden post and board - FreeGameSprites, CC0 - never a stone; her words are on the headstones below)
@@ -433,6 +447,14 @@ export class Lever {
   }
 }
 
+// THE AURA OF A THING TO BE PICKED UP is painted into the scene BEHIND it.  (The effects layer lies over every sprite, so a glow made there lies ON the thing, and a bright one blots it out.)
+const AURAS = {};
+function aura(ctx, x, y, color, r, a) {
+  const rgb = color.map(v => Math.round(v * 255)).join(','); let c = AURAS[rgb];
+  if (!c) { c = AURAS[rgb] = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(' + rgb + ',1)'); gr.addColorStop(0.45, 'rgba(' + rgb + ',0.5)'); gr.addColorStop(1, 'rgba(' + rgb + ',0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a; ctx.drawImage(c, x - r, y - r, r * 2, r * 2); ctx.restore();
+}
+
 // ------------------------------------------------------------------------------------------------ permanent upgrade (floating item)
 export class Upgrade {
   constructor(x, y, o) { this.x = x; this.y = y; this.kind = o.kind; this.id = o.id; this.n = o.n; this.t = 0; this.dead = false; this.U = o.kind === 'page' ? pageUpgrade(o.n) : o.kind === 'key' ? keyUpgrade(o.id) : UPGRADES[o.kind]; }
@@ -441,14 +463,14 @@ export class Upgrade {
     this.t++; const bob = Math.sin(this.t * 0.07) * 2, p = g.player; this.by = bob;
     const isKey = this.U.icon === 'key';          // (a key's glow is kept soft so the colour of the key itself - the colour of its lock - still reads)
     const soft = isKey || this.U.soft;          // (so is a dark jar's, which would else be lit to a white blot)
-    g.fx.glow(this.x, this.y - 8 + bob, soft ? 20 : 26, this.U.color, soft ? 0.22 : 0.5); g.fx.light(this.x, this.y - 8, 50, soft ? 0.45 : 0.7);
+    g.fx.light(this.x, this.y - 8, 50, soft ? 0.45 : 0.7, this.U.color.map(v => v * 0.25));
     if (this.t % 5 === 0) g.fx.emit({ x: this.x + rand(-9, 9), y: this.y - 8 + rand(-6, 6), vx: 0, vy: -rand(0.1, 0.5), life: 36, s0: 5, s1: 1, c0: this.U.color, a0: 0.9, a1: 0, kind: 6 });
     if (this.id && this.id.startsWith('bu_') && this.t > 150 && !p.dead) { const dx = p.x - this.x, dy = p.y - 16 - (this.y - 8), dd = Math.hypot(dx, dy) || 1, sp = Math.min(dd, 1.6); this.x += dx / dd * sp; this.y += dy / dd * sp; }          // (a boss's gift drifts to the hero if left lying: it can never be walked past - the dark rooms ahead need the lantern)
     if (!p.dead && dist(p.x, p.y - 16, this.x, this.y - 8) < 14) this.collect(g);
   }
   collect(g) {
     this.dead = true; const S = g.save, hadLantern = !!S.flags.got_lantern; g.save.flags[this.id] = true;
-    if (this.kind === 'hpup') { S.maxHp += 20; S.hp = S.maxHp; } else if (this.kind === 'mpup') { S.maxMp += 10; S.mp = S.maxMp; } else if (this.kind === 'atkup') S.atk += 2; else if (this.kind === 'alembic') S.flags.got_alembic = true; else if (this.kind === 'mantle') S.flags.got_mantle = true; else if (this.kind === 'lantern') S.flags.got_lantern = true; else if (this.kind === 'shard') S.flags.got_shard = true; else if (this.kind === 'spring') S.flags.got_spring = true; else if (this.kind === 'athanor') S.flags.got_athanor = true; else if (this.kind === 'signet') S.flags.got_signet = true; else if (this.kind === 'astrolabe') S.flags.got_astrolabe = true; else if (this.kind === 'goldkey') S.flags.has_key_gold = true; else if (this.kind === 'frostkey') S.flags.has_key_frost = true; else if (this.kind === 'hoard') { S.gold += 400; g.popup(this.x, this.y - 30, '+400 GOLD', '#ffd860'); } else if (this.kind === 'ouroboros') S.flags.got_ouroboros = true; else if (this.kind === 'seal') { S.flags.seals = (S.flags.seals || 0) + 1; if (g.player.ench) g.player.ench.t += TUNE.sealTime; } else if (this.kind === 'key') S.flags['has_' + keyBase(this.id)] = true;
+    if (this.kind === 'hpup') { S.maxHp += 20; S.hp = S.maxHp; } else if (this.kind === 'mpup') { S.maxMp += 10; S.mp = S.maxMp; } else if (this.kind === 'atkup') S.atk += 2; else if (this.kind === 'alembic') S.flags.got_alembic = true; else if (this.kind === 'mantle') S.flags.got_mantle = true; else if (this.kind === 'lantern') S.flags.got_lantern = true; else if (this.kind === 'shard') S.flags.got_shard = true; else if (this.kind === 'spring') S.flags.got_spring = true; else if (this.kind === 'athanor') S.flags.got_athanor = true; else if (this.kind === 'signet') S.flags.got_signet = true; else if (this.kind === 'astrolabe') S.flags.got_astrolabe = true; else if (this.kind === 'goldkey') S.flags.has_key_gold = true; else if (this.kind === 'frostkey') S.flags.has_key_frost = true; else if (this.kind === 'tinkey') S.flags.has_key_crypt = true; else if (this.kind === 'hoard') { const n = randi(300, 500); S.gold += n; g.popup(this.x, this.y - 30, '+' + n + ' GOLD', '#ffd860'); } else if (this.kind === 'ouroboros') S.flags.got_ouroboros = true; else if (this.kind === 'seal') { S.flags.seals = (S.flags.seals || 0) + 1; if (g.player.ench) g.player.ench.t += TUNE.sealTime; } else if (this.kind === 'key') S.flags['has_' + keyBase(this.id)] = true;
     A.sfx('item'); g.fx.ring(this.x, this.y - 8, 44, this.U.color, 30); g.fx.flash(this.U.color, 0.3); g.fx.sparks(this.x, this.y - 8, 18, [[1, 1, 0.8], this.U.color], 3);
     let words = this.U.desc;
     if (this.kind === 'tinctura') { const n = S.flags.tinct = Math.min(TINCT_COUNT, (S.flags.tinct || 0) + 1); words = 'THROWN ITEMS +' + Math.round(n * TINCT * 100) + '% (' + n + ' OF ' + TINCT_COUNT + ')'; }
@@ -458,6 +480,7 @@ export class Upgrade {
     if (this.kind === 'lantern' && !hadLantern) g.lanternScene();          // (only the first time: a hero given the lantern by a secret code has no scene to see)
   }
   draw(ctx, cx, cy) {
+    const soft = this.U.icon === 'key' || this.U.soft; aura(ctx, this.x - cx, this.y - 8 - cy + (this.by || 0), this.U.color, soft ? 17 : 22, (soft ? 0.26 : 0.46) + 0.05 * Math.sin(this.t * 0.09));
     if (this.kind === 'shoes') drawSheet(ctx, 'pedestal', 0, this.x - cx, this.y + 12 - cy);          // (the shoes stand on a little pedestal of their own)
     if (this.U.icon === 'key') { drawKey(ctx, this.U.color.map(v => Math.round(v * 255)), this.x - cx, this.y - 8 - cy + (this.by || 0), 1.4); return; }          // (a key wears the colour of its lock)
     drawSheet(ctx, 'icons', iconFrame(this.U.icon), this.x - cx, this.y - 8 - cy + (this.by || 0), { ay: 0.5, scale: 1.4 });
@@ -470,10 +493,10 @@ export class Relic {
   get box() { return { x: this.x - 8, y: this.y - 16, w: 16, h: 16 }; }
   update(g) {
     this.t++; const p = g.player, bob = Math.sin(this.t * 0.06) * 3; this.by = bob; const col = this.A.color;
-    if (!this.ray) this.ray = g.fx.quad({ kind: 'rays', x: this.x, y: this.y - 14, w: 120, h: 120, color: col, life: 1, hold: true, spin: 0.01, p: [0, 8], a0: 0.5, a1: 0.5, order: 2 });
-    this.ray.x = this.x; this.ray.y = this.y - 14 + bob; g.fx.glow(this.x, this.y - 14 + bob, 40, col, 0.6); g.fx.light(this.x, this.y - 14, 90, 1);
+    if (!this.ray) this.ray = g.fx.quad({ kind: 'rays', x: this.x, y: this.y - 14, w: 112, h: 112, color: col, life: 1, hold: true, spin: 0.01, p: [0, 8, 0.34], a0: 0.24, a1: 0.24, order: 2 });
+    this.ray.x = this.x; this.ray.y = this.y - 24 + bob; g.fx.light(this.x, this.y - 14, 90, 1, col.map(v => v * 0.2));          // (the rays stand round it, not over it)
     if (this.t % 4 === 0) g.fx.emit({ x: this.x + rand(-12, 12), y: this.y - 14 + rand(-12, 12), vx: 0, vy: -rand(0.2, 0.7), life: 50, s0: 6, s1: 1, c0: col, a0: 1, a1: 0, kind: 6 });
     if (!p.dead && dist(p.x, p.y - 16, this.x, this.y - 14) < 16) { this.dead = true; if (this.ray) this.ray.kill = true; g.gainAbility(this.kind, this.x, this.y - 14); }
   }
-  draw(ctx, cx, cy) { drawSheet(ctx, 'pedestal', 0, this.x - cx, this.y - cy); drawSheet(ctx, 'icons', iconFrame(this.A.icon), this.x - cx, this.y - 24 - cy + (this.by || 0), { ay: 0.5, scale: 1.8 }); }
+  draw(ctx, cx, cy) { aura(ctx, this.x - cx, this.y - 24 - cy + (this.by || 0), this.A.color, 30, 0.5 + 0.06 * Math.sin(this.t * 0.08)); drawSheet(ctx, 'pedestal', 0, this.x - cx, this.y - cy); drawSheet(ctx, 'icons', iconFrame(this.A.icon), this.x - cx, this.y - 24 - cy + (this.by || 0), { ay: 0.5, scale: 1.8 }); }
 }

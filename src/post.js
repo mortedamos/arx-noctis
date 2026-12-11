@@ -10,7 +10,7 @@ import * as THREE from 'three';
 
 const PV = `varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.0,1.0); }`;
 const BASE = `precision highp float; varying vec2 vUv; uniform sampler2D uTex; void main(){ gl_FragColor=vec4(texture2D(uTex,vUv).rgb,1.0); }`;
-const BRIGHT = `precision highp float; varying vec2 vUv; uniform sampler2D uTex; void main(){ vec3 c=texture2D(uTex,vUv).rgb; float l=dot(c,vec3(0.299,0.587,0.114)); float k=smoothstep(0.42,0.9,l); gl_FragColor=vec4(c*k,1.0); }`;
+const BRIGHT = `precision highp float; varying vec2 vUv; uniform sampler2D uTex; void main(){ vec3 c=texture2D(uTex,vUv).rgb; float l=dot(c,vec3(0.299,0.587,0.114)); float k=smoothstep(0.62,1.0,l); gl_FragColor=vec4(c*k,1.0); }`;
 const BLUR = `precision highp float; varying vec2 vUv; uniform sampler2D uTex; uniform vec2 uDir;
 void main(){ vec3 s=texture2D(uTex,vUv).rgb*0.2270; s+=(texture2D(uTex,vUv+uDir*1.3846).rgb+texture2D(uTex,vUv-uDir*1.3846).rgb)*0.3162; s+=(texture2D(uTex,vUv+uDir*3.2308).rgb+texture2D(uTex,vUv-uDir*3.2308).rgb)*0.0703; gl_FragColor=vec4(s,1.0); }`;
 const FINAL = `precision highp float; varying vec2 vUv; uniform sampler2D uTex; uniform sampler2D uBloom; uniform float uTime; uniform float uAb; uniform float uBloomK; uniform float uAspect;
@@ -126,7 +126,7 @@ export class Post {
       q.set(v.x - camX, v.y - camY, 10 + 170 * v.power * e, 6.5 * Math.min(1.4, v.power) * Math.pow(1 - t, 1.3));
     }
     const want = 0.0009 + Math.max(0, fx.hurt) * 0.014 + Math.max(0, fx.flashA) * 0.007; this.ab += (want - this.ab) * 0.5; U.uAb.value = this.ab < 0.0012 ? 0 : this.ab;          // (tiny offsets are rounded away so the pixel art stays crisp)
-    U.uBloomK.value = fx.bloomK === undefined ? 0.55 : fx.bloomK;
+    U.uBloomK.value = fx.bloomK === undefined ? 0.42 : fx.bloomK;
     U.uFail.value = fx.failK; U.uBeat.value = fx.beat;
     r.setRenderTarget(null); r.clear(); r.render(this.pFinal.s, this.cam);
   }

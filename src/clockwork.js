@@ -244,16 +244,12 @@ export class Pendulum {
 }
 
 // ================================================================================================ THE BELT
-// The floor turned into a cog belt: it carries whoever stands on it, and now and then (with a rattle and a blink of its arrows) it turns the other way.
+// The floor turned into a cog belt: it carries whoever stands on it, always the same way (which way is picked as it starts).
 export class CogBelt {
-  constructor(floor, width, speed = 0.9) { this.floor = floor; this.width = width; this.speed = speed; this.t = 0; this.dir = Math.random() < 0.5 ? -1 : 1; this.v = 0; this.off = 0; this.next = 300; this.WARN = 54; }
-  get warning() { return this.next <= this.WARN; }
+  constructor(floor, width, speed = 0.9) { this.floor = floor; this.width = width; this.speed = speed; this.t = 0; this.dir = Math.random() < 0.5 ? -1 : 1; this.v = 0; this.off = 0; }
   // returns the speed to carry the hero with this frame
   step(g) {
-    this.t++; this.next--;
-    if (this.next === this.WARN) A.sfx('gear');
-    if (this.warning && this.next % 9 === 0) A.sfx('tick');
-    if (this.next <= 0) { this.dir = -this.dir; this.next = Math.round(rand(250, 390)); A.sfx('gear'); g.shake(2, 10); }
+    this.t++;
     this.v += clamp(this.dir * this.speed - this.v, -0.07, 0.07); this.off += this.v;
     const cam = g.camera; if (this.t % 5 === 0) g.fx.sparks(cam.x + rand(0, 384), this.floor - 1, 1, COLORS.gold, 1.2, { gy: 0.08 });
     return this.v;
@@ -270,12 +266,9 @@ export class CogBelt {
     }
     const sp = gearSprite(6, 8, 0);
     for (let x = Math.floor(x0 / 48) * 48 + 24; x < x1; x += 48) { if (x < x0) continue; ctx.save(); ctx.translate(Math.round(x - cx), y + 8); ctx.rotate(this.off / 6); ctx.drawImage(sp, -sp.width / 2, -sp.height / 2); ctx.restore(); }
-    // arrows over it, showing which way it runs; they blink and turn red before it reverses
-    const hot = this.warning, show = !hot || Math.floor(this.next / 6) % 2 === 0;
-    if (show) {
-      ctx.fillStyle = hot ? '#ff6040' : '#ffd070'; const d = this.dir;
-      for (let x = Math.floor(x0 / 64) * 64 - 64 + wrap(this.off, 64); x < x1; x += 64) { if (x < x0 + 4 || x > x1 - 6) continue; const sx = Math.round(x - cx); ctx.globalAlpha = 0.75; for (let r = -3; r <= 3; r++) ctx.fillRect(sx + d * (3 - Math.abs(r)), y - 8 + r, 2, 1); }
-    }
+    // arrows over it, showing which way it runs
+    ctx.fillStyle = '#ffd070'; const d = this.dir;
+    for (let x = Math.floor(x0 / 64) * 64 - 64 + wrap(this.off, 64); x < x1; x += 64) { if (x < x0 + 4 || x > x1 - 6) continue; const sx = Math.round(x - cx); ctx.globalAlpha = 0.75; for (let r = -3; r <= 3; r++) ctx.fillRect(sx + d * (3 - Math.abs(r)), y - 8 + r, 2, 1); }
     ctx.restore();
   }
 }

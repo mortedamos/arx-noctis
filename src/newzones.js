@@ -1,30 +1,15 @@
 // Art for the Library of Ages and the Frozen Caverns, drawn in code like the Cistern and the Clockwork Dungeon: tile themes (ground and thin platforms), the ice barrier tile, and the parallax
 // backgrounds.  The books and the ice are made of rectangles on purpose: it keeps them in step with the rest of the castle's pixel look, and every colour is one place to change.
 import { W, H, T, hash1 } from './util.js';
+import { woodFloor, woodPanel, woodShelf, woodLedge, woodUpright } from './woodwork.js';
 
 const canvasOf = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
 // ---------------------------------------------------------------------------------------------- the Library: tile theme
 const SPINES = ['#7a2424', '#24456e', '#2f6a3a', '#6a3a7a', '#8a6a1e', '#4a4a56', '#9a4a2a', '#2a5a62'];
-export const LIBRARY_THEME = {
-  solid(g, tx, ty, nb, depth) {
-    const x = tx * T, y = ty * T, h = hash1(tx * 7.1 + ty * 3.7);
-    if (depth === 0) {                                                       // polished floorboards, with brass nails and a bright lip
-      g.fillStyle = '#4a2e18'; g.fillRect(x, y, T, T); g.fillStyle = '#74492a'; g.fillRect(x, y, T, 5); g.fillStyle = '#b07a42'; g.fillRect(x, y, T, 1); g.fillStyle = '#8a5a32'; g.fillRect(x, y + 1, T, 1);
-      g.fillStyle = '#2a180c'; g.fillRect(x + ((tx & 1) ? 5 : 11), y + 1, 1, 4); g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(x, y + 5, T, 1);
-      if (h < 0.3) { g.fillStyle = '#e0bc58'; g.fillRect(x + 3, y + 2, 1, 1); g.fillRect(x + 13, y + 2, 1, 1); }
-      g.fillStyle = '#35210f'; g.fillRect(x, y + 6, T, T - 6);
-    } else {                                                                 // dark panelled wood and stone beneath
-      g.fillStyle = depth === 1 ? '#2e2016' : (h < 0.5 ? '#271a12' : '#22160f'); g.fillRect(x, y, T, T);
-      g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(x + 1, y + 1, T - 2, 1); g.fillRect(x + 1, y + T - 2, T - 2, 1); g.fillRect(x + 1, y + 1, 1, T - 2); g.fillRect(x + T - 2, y + 1, 1, T - 2);
-      g.fillStyle = 'rgba(210,150,80,0.09)'; g.fillRect(x + 2, y + 2, T - 4, 1);
-    }
-  },
-  // a thin platform is a shelf: a plain plank of dark wood
-  plat(g, tx, ty) {
-    const x = tx * T, y = ty * T; g.fillStyle = '#6e4626'; g.fillRect(x, y, T, 4); g.fillStyle = '#b07a42'; g.fillRect(x, y, T, 1); g.fillStyle = '#35210f'; g.fillRect(x, y + 4, T, 1);
-    g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(x, y + 5, T, 1);
-  },
+export const LIBRARY_THEME = {          // (all of it wood: woodwork.js)
+  solid(g, tx, ty, nb, depth) { if (depth === 0) woodFloor(g, tx, ty, T); else woodPanel(g, tx, ty, T, depth); },
+  plat(g, tx, ty) { woodShelf(g, tx, ty, T); },          // (a thin platform is a shelf: a plank of dark wood)
 };
 
 // ---------------------------------------------------------------------------------------------- the Frozen Caverns: tile theme and the ice barrier
@@ -132,6 +117,7 @@ function libraryStrips() {
   m.fillStyle = '#160f0a'; m.fillRect(0, 0, 640, 384);
   for (let across = 0; across < 4; across++) {
     const bay = across % 2, bx = across * 160 + 6, bw = 148; m.fillStyle = '#2a1a0e'; m.fillRect(bx, 0, bw, 384); m.fillStyle = '#3a2614'; m.fillRect(bx, 0, 4, 384); m.fillRect(bx + bw - 4, 0, 4, 384);
+    woodUpright(m, bx, 0, 4, 384, across * 3 + 1); woodUpright(m, bx + bw - 4, 0, 4, 384, across * 3 + 2);
     for (let up = 0; up < 10; up++) {
       const row = up % 5, ry = Math.floor(up / 5) * 192 + 8 + row * 36; m.fillStyle = '#0e0905'; m.fillRect(bx + 4, ry, bw - 8, 30);
       const seed = across * 41 + up * 7, odd = hash1(seed * 1.31 + 5) < 0.34 ? { x: bx + 14 + ((hash1(seed * 2.17 + 1) * (bw - 56)) | 0), w: 28 } : null;          // (the stretch of this shelf that is out of order, if any)
@@ -141,7 +127,7 @@ function libraryStrips() {
         m.fillStyle = SPINES[((hash1(bay * 4 + row * 5.3 + i * 1.9) * SPINES.length) | 0) % SPINES.length]; m.fillRect(px, ry + 30 - hh, w, hh); m.fillStyle = 'rgba(255,255,255,0.14)'; m.fillRect(px, ry + 30 - hh, 1, hh); m.fillStyle = 'rgba(0,0,0,0.35)'; m.fillRect(px + w - 1, ry + 30 - hh, 1, hh);
         if (lean) { m.fillStyle = '#0e0905'; m.fillRect(px + w, ry + 30 - hh, 2, 4); } m.fillStyle = 'rgba(230,200,120,0.5)'; m.fillRect(px, ry + 30 - hh + 4, w, 1); px += w + (lean ? 2 : 0); }
       if (odd) untidy(m, odd.x, odd.w, ry + 30, seed);
-      m.fillStyle = '#4a3018'; m.fillRect(bx + 2, ry + 30, bw - 4, 4); m.fillStyle = '#6a4626'; m.fillRect(bx + 2, ry + 30, bw - 4, 1);
+      woodLedge(m, bx + 2, ry + 30, bw - 4, 4, seed);
     }
   }
   return LIB = { far: softened(far, 0.55), mid: softened(mid, 0.25) };

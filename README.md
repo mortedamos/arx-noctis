@@ -281,7 +281,7 @@ src/
   six.js            the six who walk the Glacier Road with him      sixart.js   their pictures, hanging in the air and gliding, made dot by dot
   sitters.js        the Sitters' Room: the five who step down from their frames, the portrait door and the bell ropes      sitterart.js   their pictures and frames
   dancers.js        the Phantom Dancers      dancerart.js    their pictures      waltzbeats.js   where the bars of the ballroom's waltz fall (made by tools/beat-map.mjs)
-  citygate.js       the city gate on the hill      praguearms.js   the arms of Prague of 1541      cityflags.js   banners and flags that sway and burn      masonry.js   weathered painted stonework
+  citygate.js       the city gate on the hill      praguearms.js   the arms of Prague of 1541      cityflags.js   banners and flags that sway and burn      masonry.js   weathered painted stonework      woodwork.js   uneven painted woodwork (the library, house walls)
   voices.js         the speaking voices: soft notes while a speaker's words appear
   talkface.js       the portraits beside the Stranger's and the Lady's words, with their embers and smoke (pictures made by tools/talk-portraits.mjs)
   herohair.js       the Stranger's hair in his sprite, redrawn over every frame to match his portrait
@@ -304,6 +304,7 @@ src/
   enchant.js        sword enchantment data + effects
   puzzle.js         the lever puzzles' rules, solver and starting patterns      puzzleprops.js   their levers, candles, vents, lenses and beam      latticeart.js   the pixel art of the lens room
   carvingart.js     the pixel art of the Wisp Causeway's wall carving
+  bellart.js        the pixel art of the Bell Tower's bell, its oak yoke and frame, and the rope
   candleart.js      the pixel art of the Nave's three puzzle candles (set far apart; nothing tells their order)
   fx.js             three.js effects: particles, flame shaders, lightning, rings, magic circles, light/darkness
   procart.js        code-drawn pixel art: bat, icons, props

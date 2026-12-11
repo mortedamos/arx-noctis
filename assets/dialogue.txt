@@ -91,23 +91,24 @@ The Lady: That sword was in the ice before any of our sorrow. If you had never t
 
 ; if Page 4 (The Newlyweds) has been found
 [farewell page 4]
-The Lady: Your friend Niklas is out there. Find him. Do not be alone.
+The Lady: You still have friends out there. Find them. Do not be alone.
 
 ; if Page 5 (Homecoming) has been found
 [farewell page 5]
-The Lady: I wrote that I could not be happier. It was true. Keep that happy day to remember me.
+The Lady: This past summer, I could not have been happier together with you. Keep thse happy days, to remember me.
 
 ; if Page 6 (The Name I Left) has been found
 [farewell page 6]
-The Lady: You write that you would not stop... but it is over. You can stop now.
+The Lady: You said you would not stop, but... this darkness has ended. It is over. You can stop now.
 
 ; only with all six Pages
 [farewell all pages]
-The Lady: You left your name in my grave. Take it back, Wenzel. Please.
+The Lady: You left your name behind when you burried me and vowed vengeance. Take it back, Wenzel. Please.
 
 ; the last thing she says, always
 [farewell last]
-The Lady: Let me go, now. Remember our love.
+The Lady: Let me go, now. I must go. 
+The Lady: Remember our love.
 
 ; the narration once she has gone (in capitals, like [ending]): short of all six Pages...
 [ending after]
@@ -161,6 +162,7 @@ The Stranger: Keep her name out of your mouth!
 
 [boss BAELPHEGAZ after]
 Baelphegaz: But there was so much sorrow... left to reap...
+The Stranger: I will never stop until the darkness is banished.
 
 [boss BAELPHEGAZ RISEN before]
 Baelphegaz: Did you think the grave would keep me, Stranger? My master has raised me up again, and I have come back hungry.
@@ -170,6 +172,7 @@ Baelphegaz: And how much more have you grieved since? Cut me, little soul. Every
 
 [boss BAELPHEGAZ RISEN after]
 Baelphegaz: Too much... such sorrow... more than even I could hold...
+The Stranger: I will never stop.
 
 [boss THE MIRE MOTHER before]
 The Mire Mother: There you are, my child. You have been away so long. You taste of salt... a sea of tears...
@@ -209,10 +212,14 @@ The Reflection: Break the glass, and you only see yourself in pieces.
 ; on the Parapets: the Black Knight, before the gatehouse
 [boss THE BLACK KNIGHT before]
 The Black Knight: None shall pass.
+The Stranger: What?
+The Black Knight: None shall pass.
+The Stranger: I have no quarrel with you, but I must cross this bridge.
+The Black Knight: Then you shall die. 
 
 [boss THE SERAPH OF ASH before]
 The Seraph of Ash: Lay down your sword, Stranger. Grief is heavier than steel, and that blade is both. I can take it from you.
-The Stranger: I do not want it taken. I need it.
+The Stranger: I do not want it taken. I... I need it.
 The Seraph of Ash: Then you will carry it down into the dark!
 
 [boss THE SERAPH OF ASH after]
@@ -235,7 +242,7 @@ The Librarian: Silence! Silence in the library!
 The Librarian: Your book... no last page... how untidy.
 
 [boss THE RIMEWYRM before]
-The Rimewyrm: I heard that blade from the deep ice. It has the cold of a winter that many did not walk out of.
+The Rimewyrm: I heard that blade from the deep ice. It carries the chill of a winter that many did not walk out of.
 The Stranger: I walked out.
 The Rimewyrm: Did you?
 
@@ -249,20 +256,20 @@ The Brazen Hierophant: Unforeseen, but not unwelcome. Our new lord promises much
 The Stranger: Achieved? The shadow has taken your daughter. Has taken my...
 ; she comes out beside him here, before the fight: from her first line on, she can be seen
 The Lady: Father.
-The Brazen Hierophant: ...No. A fault in the glass. A vapour, nothing more.
-The Lady: I came to your door that night. Did you not hear me?
-The Brazen Hierophant: The furnace is loud. I heard nothing. Nothing!
+The Brazen Hierophant: ...No. A fault in the glass. A... a vapour, nothing more.
+The Lady: The shadows chased me. I came to your door that night. Did you not hear me?
+The Brazen Hierophant: The alchemical furnace is loud. I heard nothing. Nothing!
 
 ; two thirds of his life left: three knocks, and then these
 [boss THE BRAZEN HIEROPHANT stage2]
 The Brazen Hierophant: Who is there? ...Not now. The vessel must not cool.
 The Stranger: She is knocking. Can you hear her this time?
-The Brazen Hierophant: A year the furnace has not gone cold. I will not be called away!
+The Brazen Hierophant: I... the... the alchemical furnace must not cool. I will not be called away!
 
 ; one third left: he knows who it was, and he panics
 [boss THE BRAZEN HIEROPHANT stage3]
 The Brazen Hierophant: The knocking... it does not stop. That was her. That was her voice.
-The Brazen Hierophant: What have I done? My child. What have I done!
+The Brazen Hierophant: What have I done? My child. She needed me!
 The Brazen Hierophant: The hours. I made them stand still once. I can turn them back!
 The Brazen Hierophant: Back to that night. I will open the door. I will open it!
 
@@ -270,18 +277,18 @@ The Brazen Hierophant: Back to that night. I will open the door. I will open it!
 [boss THE BRAZEN HIEROPHANT after]
 The Brazen Hierophant: Then it is you.
 The Lady: Father... what did you do? What had you become?
-The Brazen Hierophant: I heard you. I heard you knocking.
+The Brazen Hierophant: I heard you. I heard you knocking the night you were killed.
 The Brazen Hierophant: The stone was turning red. I thought, one moment more, and she need never die.
 The Brazen Hierophant: The Great Work... has cost me everything...
 The Lady: I know, Father. Let the fire go out.
 
 [boss THE SHADOW LORD before]
 The Shadow Lord: So. The last spark of the old world. I have watched you, Stranger.
-The Shadow Lord: The Silver Sword slept long before Arx Noctis, but it woke for you. I wonder, what did you pay for it?
+The Stranger: Die monster! You don't belong in this world!
 The Shadow Lord: The Great Work called me forth. Now I shall make a world without light.
 The Stranger: You took my light... 
-The Shadow Lord: I took many lights. She was one of many. I do not even know her name.
-The Stranger: Good. Then you cannot speak it.
+The Shadow Lord: I took many lights, Stranger. She was one of many. I did not even know her name.
+The Stranger: Good. Then you cannot foul it with your voice!
 
 [boss THE SHADOW LORD after]
 The Shadow Lord: The sun... it burns... so terrible is the light. It reveals so much.
@@ -290,7 +297,7 @@ The Shadow Lord: The sun... it burns... so terrible is the light. It reveals so 
 ; the Shadow Lord rises a second time
 The Shadow Lord: Ha ha ha ha... Did you think the light would come so easily? I am the Lord of Darkness.
 The Shadow Lord: I stole the light from the world, and I will take yours as well. There is only the dark now. There will only ever be the dark.
-The Lady: I am here. I never left you. Let me be the light to guide our way.
+The Lady: I am here. I never left you. Let me be your light, and we can banish him.
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ;  WHERE NEXT  (she comes and says these when a master falls whose death lights a sigil; one box a line, the same rule as [bell])
@@ -321,9 +328,9 @@ The Lady: Between the Entrance Hall and the Portrait Gallery, draw back the grat
 The Lady: One sigil burns on the throne door. The other is the Hierophant's, who winds the great works of the clock.
 The Lady: His road begins in Prague, behind the high door above Smouldering Lane, up through the Orloj Tower.
 
-; ...added to the one above if he has not found the Key of Tin
+; ...added to the one above if he has not yet picked up the Key of Tin, which the Count drops
 [guide tin]
-The Lady: That door is locked. The Key of Tin lies at the top of the Bone Stair.
+The Lady: That door is locked. The Count kept the Key of Tin: take it with you from his crypt.
 
 ; the Hierophant has fallen; the Count still lives
 [guide air]
@@ -370,10 +377,6 @@ The Lady: Go down to the city. I will be with you, when I can.
 [tablet tab0]
 The Lady: The bells rang at dusk, and then the things came down from the dark citadel.
 
-; in room g1
-[tablet tab1]
-The Lady: They say the keep swallowed the sun. I think it is stranger than that.
-
 ; in room g2
 [tablet tab2]
 The Lady: The dead here do not rest. I know the feeling.
@@ -382,33 +385,21 @@ The Lady: The dead here do not rest. I know the feeling.
 [tablet tab3]
 The Lady: The hall rang with feasting once. Be careful. I am not the only ghost here. I am just the only one who likes you.
 
-; in room dv, past its gate (the side that has no lever)
+; in room dv, past its gate (the side that has no lever).  It fades away and is gone once the gate is opened.
 [tablet tabdrowned]
 This gate is opened from the other side.
 
-; in room hp, at the gate (the side that has no lever)
+; in room hp, at the gate (the side that has no lever).  It fades away and is gone once the gate is opened.
 [tablet tabplunge]
 This gate is opened from the other side.
 
-; on the Parapets: in the gatehouse, west of the gate (the side that has no lever)
+; on the Parapets: in the gatehouse, west of the gate (the side that has no lever).  It fades away and is gone once the gate is opened.
 [tablet tabparapet]
 This gate is opened from the other side.
 
-; in the Charnel Stacks (between the Library and the Crypts), at the Crypts' end
-[tablet tabcharnel]
-What the shelves could not hold, the dead have kept.
-
-; on the Parapets: in the Watch Room
+; on the Parapets: on the Watch Walk, a little way in from the west
 [tablet tabwatch]
 The Lady: Look how small it all is from here. I used to think nothing could reach anyone this high.
-
-; in room h3
-[tablet tab4]
-The Lady:  Arx Noctis climbs so high. Towers of darkness dominating the sky... 
-
-; in room c1
-[tablet tab5]
-The Lady: Here the faithful prayed, and here they were taken. I used to light candles in a church like this, and never asked for anything for myself.
 
 ; in room c2
 [tablet tab6]
@@ -416,15 +407,11 @@ The Lady: The gulf is too wide for any leap. Only quicksilver crosses a gap like
 
 ; in room u1
 [tablet tab7]
-The Lady: The lord laid his household to rest here and promised them sleep. Someone keeps waking them. I know what it is to be woken. They are not wicked. They are tired.
+The Lady: The lord laid his household to rest here and promised them rest, but the Great Work has woken them. They are not wicked. They are tired.
 
 ; in room t1
 [tablet tab8]
-The Lady: He waits above, the one who took the sun. I will not ask you to turn back.
-
-; in room v2
-[tablet tab9]
-The Lady: I can still hear the bells. They were the first thing to go silent. The priest barred the chapel door and prayed, and I watched from the steps.
+The Lady: He waits above. I will not ask you to turn back.
 
 ; in room v3
 [tablet tab10]
@@ -442,10 +429,6 @@ The Lady: The mire takes what the grave refuses.
 [tablet tab13]
 The Lady: Something sings beneath the water, and it knows your name. I think I once knew it, too, but... some things are becoming hard to remember.
 
-; in room q1
-[tablet tab14]
-The Lady: The old city drew its water from these vaults. You have the look of a man about to fight the current. Do not fight the current - use it.
-
 ; in room q3
 [tablet tab15]
 The Lady: Beyond the last sluice is something older than the city. It will try to drown you. I miss you... but it is not yet your time.
@@ -460,11 +443,7 @@ The Lady: It is very dark here. Do not be afraid of it. I will go ahead of you.
 
 ; in room ot
 [tablet tab18]
-The Lady: The clock still tries to keep the time. The apostles walk in their windows and the sun is still on its dial. It is the only sun left.
-
-; in room br
-[tablet tab19]
-The Lady: Thirty saints stand watch on this bridge, and not one of them could stop the fire. 
+The Lady: The clock still tries to keep the time. The apostles walk in their windows and the sun is still on its dial, but it is the only sun left.
 
 ; in room vs (the Stone Bridge Tower; nothing in it is later than 1541, the year of the game)
 [tablet tab23]
@@ -482,11 +461,17 @@ The Lady: The librarian whispers and asks me for our tale, my love, but it's not
 [tablet tab22]
 The Lady: The cold came up from the foundations the day the sun was taken, clawing forth from deep under the world. 
 
+; in room u4 (the Catacombs)
 [tablet tabcat]
-THE HOUSEHOLD WAS NOT THE FIRST TO BE LAID HERE. BENEATH IT THE BONES ARE OLDER THAN THE CITY, AND NOT ALL OF THEM KNOW THEY ARE DEAD.
+The Lady: The household was not the first to be laid here. Beneath it the bones are older than the city, and not all of them know they are dead.
 
+; in room bh (the Bone Hall)
 [tablet tabbone]
-HERE THE CASTLE THROWS WHAT IT HAS NO MORE USE FOR. THE OLDEST THING IN THE HEAP HAS NOT HEARD THAT IT IS DEAD.
+The Lady: Here the castle throws what it has no more use for. The oldest thing in the heap refuses to know it is dead.
+
+; in room wc (the Warder's Chamber)
+[tablet tabstair]
+The Lady: The Portrait Gallery lies across, to the right. The grate leads down into the Ossuary. Far below it, the Moonlit Chapel.
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ;  SIGNPOSTS
@@ -506,24 +491,24 @@ The Moonlit Chapel of Arx Noctis - the door at the foot of the Ossuary. It opens
 
 ; (the signpost in the middle of the floor at the foot of the Weeping Falls, past the Mire Mother)
 [sign falls]
-The Weeping Falls - to the left, the waystone. To the right, the shrine.
+Left - the waystone. Right - the shrine.
 
 ; (the signpost in the middle of the floor at the foot of the Deep Shelves, past the Librarian)
 [sign shelves]
-The Deep Shelves - to the left, the waystone. To the right, the shrine.
+Left - the waystone. Right - the shrine.
 
 ; (the sign before the Keeper's door)
 [sign shc]
 Something in the dark sells what the dead no longer need.
 
 [sign library]
-The Library of Ages - locked. The key lies in the Frozen Caverns, beyond the Cistern.
+The Library of Ages - locked. The key lies in the Frozen Caverns, beyond the Cistern under the bridge.
 
 [sign crypts]
 The Crypts - the way opens to the fire of your will.
 
 [sign throne]
-The Shadow Throne - a Librarian locked door beyond a crystal seal where two sigils alight upon the deaths of the Count of the Crypts and the Clockwork Lord.
+The Shadow Throne - The Librarian locked this door beyond a crystal seal, where two sigils alight upon the deaths of the Count of the Crypts and the Clockwork Lord.
 
 ; (the sign before the Keeper's door)
 [sign shu]
@@ -557,7 +542,7 @@ Exit
 ; Gravedigger's Shed
 TITLE: Gravedigger
 TEXT: They walk again! The graves must be cleared! Take this - it has cleared more graves than I can count.
-AGAIN: Dig deep. Never look down the hole.
+AGAIN: Dig deep. 
 
 [npc wa]
 ; Fisherman's Hut
@@ -569,7 +554,7 @@ AGAIN: It has not sung for two nights. I do not like the quiet.
 ; Servants' Quarters
 TITLE: Last Servant
 TEXT: The lord dismissed us all at dusk, but the pictures would not stop watching. I hid. I am very good at hiding. Here - it is not much, but it is honest.
-AGAIN: There is a mirror behind the other door upstairs. I do not look at it.
+AGAIN: There is a mirror behind the other door upstairs. I do not look into it.
 
 [npc ta]
 ; The Hidden Study
@@ -741,7 +726,7 @@ The Lady: Something over their heads wants ringing. At both ends of the room, I 
 
 ; at the far end of the Glacier Road, when the six who walked it with him have stopped (once)
 [lady six]
-The Stranger: I know their faces.
+The Stranger: Six ghosts... I know their faces.
 The Lady: They only wished to walk beside you for a while, my love. They are not angry.
 The Stranger: Where do they go now?
 The Lady: Somewhere it is not cold.
@@ -751,7 +736,7 @@ The Lady: Somewhere it is not cold.
 The Lady: I sense that this key is not far from where the graves begin... somewhere near old iron, shut in the dark behind stone that is weaker than it looks.
 
 [lady key of copper]
-The Lady: I sense black water... This key rests where the ground first turns to mire, walled away. But the wall is tired.
+The Lady: I sense black water... This key rests where the ground first turns to mire, walled away. 
 
 [lady key of iron]
 The Lady: I sense that this key is somewhere high. I see it only dimly... a bell that has been silent a long while, and a great many steps beneath it.
@@ -763,10 +748,10 @@ The Lady: I sense that this key is in a place that was holy once. I hear whisper
 The Lady: This one feels close... very close. I hear wheels turning, and something dry and wooden stands between you and it.
 
 [lady key of tin]
-The Lady: I sense that this key is among the dead, a great many of them. You must go down to find it... and then you must climb.
+The Lady: I sense that this key is among the dead, a great many of them. One of them has never lain down... 
 
 [lady key of antimony]
-The Lady: Such cold... I sense this key lies below something vast and coiled, where water still falls beneath the ice.
+The Lady: Such cold... I sense this key lies below something vast and coiled, where water still coils beneath the ice.
 
 [lady key of gold]
 The Lady: I smell old paper... more books than a life could read. Someone keeps this key close, and will not give it up gently.

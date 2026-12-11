@@ -134,7 +134,7 @@ function facePages(text, font) {
   if (hold) pages.push(rows(hold)); return pages;
 }
 export class Dialog {
-  constructor(text, o = {}) { if (o.font !== 'hand') text = sentenceCase(text); this.font = hasFace('hand') ? 'hand' : 'mixed'; if (this.font === 'hand') text = handText(text);          // (every box - talk, stones, signs, doors - is lettered as the Lady speaks, one face that is easy to read; capitals are lowered to sentence case, her own words are left as written)
+  constructor(text, o = {}) { if (o.font !== 'hand' || !/[a-z]/.test(text)) text = sentenceCase(text); /* (her words too, if they were typed all in capitals) */ this.font = hasFace('hand') ? 'hand' : 'mixed'; if (this.font === 'hand') text = handText(text);          // (every box - talk, stones, signs, doors - is lettered as the Lady speaks, one face that is easy to read; capitals are lowered to sentence case, her own words are left as written)
     this.name = o.name || null; this.face = faceOf(this.name); this.pages = this.face ? facePages(text, this.font) : [wrapText(text, 300, 1, this.font)];
     this.closed = false; this.onClose = o.onClose || null; this.choices = o.choices || null; this.sel = o.sel || 0; this.choice = -1; this.footer = o.footer || null; this.voice = o.voice || voiceOf(o.name); this.high = !!o.high; this.turn(0); }          // (voice: their speaking notes, voices.js; nobody named, no sound)
   turn(i) { this.page = i; this.lines = this.pages[i]; this.full = this.lines.join('\n'); this.t = 0; this.done = false; this.spoken = {}; this.type = {}; }

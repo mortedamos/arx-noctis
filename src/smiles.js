@@ -29,18 +29,34 @@ function shapes(kind) {
 }
 const KINDS = ['needle', 'torn', 'clench'];
 const SHAPES = Object.fromEntries(KINDS.map(k => [k, shapes(k)]));
-function dots(ctx, list, x, y, tn, a, wob, hot) {
-  const col = [tn.core, tn.mid, tn.low];
+// The glow round every dot is drawn by shadowBlur, which is far too dear to run each frame (some 300 blurred dots: the raft crawled on a phone).  So each part of a face is painted ONCE, glow and all,
+// on a sheet of its own - one column of dots to a cell - and the cells are stamped each frame, each column wavering and flickering by itself.
+const MARGIN = 5, CELL = 1 + MARGIN * 2, TOP = -7 - MARGIN, TALL = 15 + MARGIN * 2, HALF = 8;          // (in game pixels: room for the glow round a column; a face is x -HALF..HALF, y -7..7)
+const sheets = new Map();
+function sheet(key, list, tn, hot, K) {
+  const id = key + K; let s = sheets.get(id); if (s) return s;
+  const c = document.createElement('canvas'); c.width = CELL * (HALF * 2 + 1) * K; c.height = TALL * K;
+  const x = c.getContext('2d'), col = [tn.core, tn.mid, tn.low], cols = new Set();
+  x.setTransform(K, 0, 0, K, 0, 0); x.globalCompositeOperation = 'lighter'; x.shadowColor = tn.mid; x.shadowBlur = 7;          // (shadowBlur counts in real pixels, so the sheet is painted at the screen's own size)
   for (const [dx, dy, t] of list) {
+    x.globalAlpha = t === 2 ? 0.6 : 1; x.fillStyle = hot && t === 1 ? tn.core : col[t];
+    x.fillRect((dx + HALF) * CELL + MARGIN, dy - TOP, 1, 1); cols.add(dx);
+  }
+  s = { c, cols: [...cols] }; sheets.set(id, s); return s;
+}
+const partOf = (part, kind, tone, hot, K) => sheet(part === 'eyes' ? `e ${tone} ${hot} ` : `m ${kind} ${tone} `, SHAPES[kind][part], TONE[tone], hot, K);          // (all three kinds have the same eyes)
+function stamp(ctx, s, x, y, a, wob, K) {
+  for (const dx of s.cols) {
     const j = Math.round(Math.sin(wob * 0.09 + dx * 0.55) * 0.55);          // (it wavers, as flame does)
-    ctx.globalAlpha = a * (t === 2 ? 0.6 : 0.85 + 0.15 * Math.sin(wob * 0.3 + dx + dy * 2));
-    ctx.fillStyle = hot && t === 1 ? tn.core : col[t]; ctx.fillRect(x + dx, y + dy + j, 1, 1);
+    ctx.globalAlpha = a * (0.9 + 0.1 * Math.sin(wob * 0.3 + dx));
+    ctx.drawImage(s.c, (dx + HALF) * CELL * K, 0, CELL * K, TALL * K, x + dx - MARGIN, y + j + TOP, CELL, TALL);
   }
   ctx.globalAlpha = 1;
 }
 
 const GATHER = 70, STAY = 250, LEAVE = 85, FLARE = 160, SPIT = FLARE + 32, LIFE = GATHER + STAY + LEAVE;
 const COUNT = 5, DMG = 7;
+const APART = 124, REST = [105, 255];          // (steps between one first gathering and the next, and how long one that has left stays away: these set how many of the five are about at once)
 // THE LADY'S FADE (talkface.js): eased from one random height to the next, now and then far out of the world and always back again
 const waver = () => ({ from: rand(0.25, 1), to: rand(0.25, 1), t: rand(0, 80), dur: rand(90, 190) });
 const drift = s => { if (++s.t >= s.dur) { const far = s.to > 0.6 && Math.random() < 0.4; s.from = s.to; s.to = far ? rand(0.2, 0.4) : rand(0.68, 1); s.t = 0; s.dur = far || s.from < 0.6 ? rand(110, 190) : rand(90, 210); } };
@@ -48,9 +64,12 @@ const solidness = s => s.from + (s.to - s.from) * ease(s.t / s.dur);
 const flareOf = f => (f.t > FLARE && f.t < FLARE + 34 ? Math.sin((f.t - FLARE) / 34 * Math.PI) : 0);
 
 export class Smiles {
-  constructor(g) { this.g = g; this.list = []; this.begin(); }
+  constructor(g) {
+    this.g = g; this.list = []; this.begin(); const K = g.K || 3;
+    for (const tone in TONE) { for (const kind of KINDS) partOf('mouth', kind, tone, false, K); partOf('eyes', KINDS[0], tone, false, K); partOf('eyes', KINDS[0], tone, true, K); }          // (painted now, behind the dark of the door, not out on the water)
+  }
   // a voyage begins: the first comes after a while, the others one by one
-  begin() { if (this.list.every(f => f.t <= 0)) this.list = Array.from({ length: COUNT }, (_, i) => ({ i, t: -(90 + i * 105), x: 0, y: 0, kind: KINDS[i % 3], tone: i % 2 ? 'blue' : 'purple', s: waver() })); }
+  begin() { if (this.list.every(f => f.t <= 0)) this.list = Array.from({ length: COUNT }, (_, i) => ({ i, t: -(90 + i * APART), x: 0, y: 0, kind: KINDS[i % 3], tone: i % 2 ? 'blue' : 'purple', s: waver() })); }
   // a place on the screen for it: in the dark above the water, not right over the hero's head, not on top of another
   place(f) {
     const g = this.g, hero = g.player.x - g.camera.x; let x = 0, y = 0;
@@ -64,7 +83,7 @@ export class Smiles {
       if (f.t <= 0) { if (under && ++f.t === 1) this.place(f); continue; }
       f.t++; f.x -= 0.2 * (course || 0.4); drift(f.s);
       if (!under && f.t < GATHER + STAY) f.t = GATHER + STAY;          // (the crossing is over: they leave)
-      if (f.t > LIFE) { f.t = -Math.round(rand(30, 150)); continue; }
+      if (f.t > LIFE) { f.t = -Math.round(rand(...REST)); continue; }
       if (under && f.t === SPIT && f.x > 14 && f.x < W - 14 && !p.dead && !g.playerFrozen) {
         const x = g.camera.x + f.x, y = g.camera.y + f.y - 4, a = Math.atan2(p.y - 20 - y, p.x - x);
         g.addProjectile(f.tone === 'blue' ? new HomingWisp(x, y, Math.cos(a) * 0.9, Math.sin(a) * 0.9, DMG, 'blue') : new Projectile(x, y, Math.cos(a) * 1.5, Math.sin(a) * 1.5, 'orb', { dmg: DMG, life: 240 }));
@@ -79,9 +98,10 @@ export class Smiles {
       const flare = flareOf(f), solid = Math.max(solidness(f.s), Math.min(1, flare * 1.4)), tn = TONE[f.tone];          // (it always comes back before it spits)
       const ea = ease(f.t / GATHER) * (1 - ease((f.t - GATHER - STAY) / LEAVE)) * solid, ma = ease((f.t - 26) / GATHER) * (1 - ease((f.t - GATHER - STAY + 20) / LEAVE)) * solid;
       const x = Math.round(f.x), y = Math.round(f.y + Math.sin((f.t + f.i * 40) * 0.035) * 2);
-      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.shadowColor = tn.mid; ctx.shadowBlur = 7;
-      dots(ctx, SHAPES[f.kind].mouth, x, y, tn, ma, frame + f.i * 17, false);
-      dots(ctx, SHAPES[f.kind].eyes, x, y, tn, ea, frame + f.i * 29, flare > 0.3);
+      const K = Math.max(1, Math.round(ctx.getTransform().a));          // (the game canvas's own scale)
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      stamp(ctx, partOf('mouth', f.kind, f.tone, false, K), x, y, ma, frame + f.i * 17, K);
+      stamp(ctx, partOf('eyes', f.kind, f.tone, flare > 0.3, K), x, y, ea, frame + f.i * 29, K);
       ctx.restore();
       const wx = f.x + cx, wy = y + cy;
       g.fx.glow(wx, wy, 14, tn.glow, 0.18 * ea);

@@ -907,6 +907,7 @@ export class BossRimewyrm extends Boss {
 //                         SUBLIMATION (crowd him and he goes up in smoke and comes down elsewhere).  Now and again someone knocks, and he turns to answer.
 //   STAGE 3, THE FATHER   at one third he knows who it was.  He tries to TURN BACK the hours to that night: they stick at three minutes to four, every time, and while they strain he is wide open.
 // Beaten, he is only a man on his knees; she comes to him.  He stays where he lay.  His alchemy is drawn in three.js (alchemy.js); what of it can hurt is in alchemyworks.js, the clock's in clockwork.js.
+const MEND = 0.2;          // (as the hours turn back, a fifth of his life comes back to him: the last stage is fought through that much again)
 const KNOCKED = [['Who is there?', 'Not now.', 'In a moment.'], ['I am coming!', 'Wait for me!', 'Do not go!']];          // (what he calls to the door, in the second stage and in the third)
 export class BossColossus extends Boss {
   constructor(g, x, y, o) {
@@ -914,7 +915,7 @@ export class BossColossus extends Boss {
     this.stage = 1; this.since = 1; this.crowd = 0; this.stepCd = 0; this.knockCd = 700; this.knocked = 0; this.alpha = 1; this.flying = false; this.holding = false; this.anim = 'idle'; this.f = 0;          // (since: attacks since the last clock)
     this.hub = null; this.clock = null; this.back = null; this.pend = null; this.shield = false; this.blockT = -99;
     this.plats = []; this.chunks = []; this.collapseT = 0; this.lost = null; this.rising = null; this.restored = false;
-    this.circle = null; this.sky = null; this.door = null; this.smoke = null;
+    this.circle = null; this.sky = null; this.door = null; this.smoke = null; this.mend = 0; this.mendAll = 0;
   }
   get spd() { return this.stage === 3 ? 1.35 : this.stage === 2 ? 1.18 : 1; }
   groundY() { return this.g.room.ph - 32; }
@@ -1236,8 +1237,13 @@ export class BossColossus extends Boss {
         if (this.st === 20 || this.st === 42 || this.st === 64) this.knock(n === 3);
         if (this.st >= 72 && this.st < 98 && this.door) this.dir = Math.sign(this.door.x - this.x) || this.dir;
         if (this.st === 96) { const tk = STORY.talk[this.bossName], lines = tk && tk['stage' + n]; if (lines && lines.length) g.talk(lines); }
-        if (this.st === 98) { A.duckTarget = 1; if (n === 3 && A.resolve('boss_hierophant2')) A.play('boss_hierophant2', { fade: 0.6 });          /* (the hours turn, and so does the music - if that track has been made) */ this.faceP(); this.shutDoor(); this.surge(g, n); if (n === 2) { this.plats = []; for (let ty = 0; ty < g.room.h; ty++) for (let tx = 0; tx < g.room.w; tx++) if (g.room.get(tx, ty) === TILE.PLAT) this.plats.push([tx, ty]); this.collapseT = 70; } }
+        if (this.st === 98) { A.duckTarget = 1; if (n === 3 && A.resolve('boss_hierophant2')) A.play('boss_hierophant2', { fade: 0.6 });          /* (the hours turn, and so does the music - if that track has been made) */ this.faceP(); this.shutDoor(); this.surge(g, n); if (n === 3) this.mend = this.mendAll = Math.round(this.maxHp * MEND); if (n === 2) { this.plats = []; for (let ty = 0; ty < g.room.h; ty++) for (let tx = 0; tx < g.room.w; tx++) if (g.room.get(tx, ty) === TILE.PLAT) this.plats.push([tx, ty]); this.collapseT = 70; } }
         if (this.st > 98) { this.aloft(this.st - 98); this.cast(n === 2 ? [1, 0.7, 0.3] : [1, 0.35, 0.25], 90); }
+        if (this.mend > 0) {          // (his life runs back into him while the circle burns: the bar climbs, and the sparks rise with it)
+          const give = Math.min(this.mend, Math.ceil(this.mendAll / 24)); this.mend -= give; this.hp = Math.min(this.maxHp, this.hp + give);
+          if (this.st % 3 === 0) g.fx.sparks(this.x + rand(-14, 14), this.y - 16, 2, [1, 0.62, 0.3], 1.8);
+          if (this.mend <= 0) { g.popup(this.x, this.y - 78, '+' + this.mendAll, '#ffb878'); g.fx.ring(this.x, this.cy, 60, [1, 0.6, 0.3], 22, 0.16); }
+        }
         if (this.st > (n === 2 ? 176 : 124)) { this.castOff(); this.invuln = false; this.harmless = false; this.knockCd = 800; this.state = n === 3 ? 'rewind' : 'idle'; this.st = n === 3 ? 0 : -16; }
         break; }
     }
@@ -1751,7 +1757,7 @@ export class BossGolem extends Boss {
     }
     if (this.belt) g.room.belt = { y: floor, vx: this.belt.step(g) };
   }
-  die() { if (!this.dying) { this.beltT = 0; if (this.belt) { this.belt.speed = 0; this.belt.next = Infinity; } } super.die(); }
+  die() { if (!this.dying) { this.beltT = 0; if (this.belt) this.belt.speed = 0; } super.die(); }
   drawWarn(ctx, cx, cy) { if (this.belt) this.belt.draw(ctx, cx, cy); super.drawWarn(ctx, cx, cy); }          // (the belt lies under him, the hero and the danger zones)
   tele(k) { return Math.round({ punch: 56, scoop: 60, fireball: 58, vents: 30, gearslam: 62 }[k] / this.spd); }
   dangerous() { return (this.state === 'punch' || this.state === 'scoop' || this.state === 'gearslam') && this.st >= this.tele(this.state) && this.st < this.tele(this.state) + 14; }

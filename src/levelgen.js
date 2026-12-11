@@ -221,7 +221,7 @@ const SPEC = {
     mods: [{ t: 'door', to: 'pg', kind: 'wood' }], candles: [0, 0], barrels: [1, 2], mix: { zealot: [3, 3], skeleton: [1, 2], bat: [2, 3], fireskull: [1, 2] } },
   pb: { kind: 'interior', zone: 12, name: 'The Signal Loft', parent: 'p1', underDoor: true, look: 'puzzle', w: [24, 24], theme: 'hall', ambient: 0.4, tint: [0.08, 0.04, 0.0], empty: true,          // (four signal fires, four levers: each works its own fire and its neighbours')
     puzzle: { look: 'beacon', foes: ['bat', 'fireskull', 'skeleton'], count: 4, start: [], hardest: true, goal: [0, 1, 2, 3], rules: [{ flip: [0, 1] }, { flip: [0, 1, 2] }, { flip: [1, 2, 3] }, { flip: [2, 3] }], chest: { kind: 'seal', id: 'pb_chest' } } },
-  pg: { kind: 'interior', zone: 12, name: 'The Watch Room', parent: 'p2', underDoor: true, look: 'vault', theme: 'hall', ambient: 0.42, tint: [0.06, 0.03, 0.01], npcs: [0, 0], chest: { kind: 'hoard', id: 'pg_chest' }, tablet: { id: 'tabwatch', text: 'The Lady: Look how small it all is from here. I used to think nothing could reach anyone this high.' } },
+  pg: { kind: 'interior', zone: 12, name: 'The Watch Room', parent: 'p2', underDoor: true, look: 'vault', theme: 'hall', ambient: 0.42, tint: [0.06, 0.03, 0.01], npcs: [0, 0], chest: { kind: 'hoard', id: 'pg_chest' }, reserve: 0.35 },          // (her stone that stood here is on the Watch Walk now: addWatchStone)
   c1: { kind: 'corridor', zone: 3, name: 'The Nave', w: [116, 128], candleCell: 2, deck: true, opts: { ...LOOK[3], ambient: 0.32, fog: 0.45 },
     mods: [{ t: 'skull', id: 'skull4' }, { t: 'door', to: 's3', kind: 'wood' }, { t: 'deckDoor', to: 'dc', kind: 'crypt' }, { t: 'cell', gate: 'crack', chest: true, kind: 'key', id: 'key_chapel' }, { t: 'tablet', id: 'tab5', near: 'start', text: 'HERE THE FAITHFUL PRAYED. HERE THEY WERE FIRST TAKEN.' }],
     candles: [4, 5], barrels: [1, 2], mix: { ghost: [2, 2], ghoul: [2, 3], wizard: [1, 1], acolyte: [1, 1], bat: [1, 1], frostwyrm: [1, 1], zealot: [1, 1] } },
@@ -346,8 +346,8 @@ const SPEC = {
     candles: [4, 5], barrels: [2, 3], mix: { skeleton: [4, 5], ghoul: [2, 3], ghost: [2, 2], wraith: [1, 2], fireskull: [1, 2], bat: [2, 3], wyrm: [1, 1] } },
   u2: { kind: 'tower', zone: 4, name: 'The Bone Stair', w: [28, 32], h: [36, 42], top: [9, 11], opts: { ...LOOK[4], ambient: 0.45, dark: true },          // (DARK: only the wisp shows the way)
     mods: [{ t: 'tablet', id: 'tab17', near: 'start', text: 'IT IS VERY DARK HERE. DO NOT BE AFRAID OF IT. I WILL GO AHEAD OF YOU.' }],
-    topItem: { kind: 'key', id: 'key_crypt' }, candles: [1, 1], barrels: [1, 2], mix: { skeleton: [1, 2], ghost: [2, 2], wraith: [1, 1], fireskull: [2, 3], bat: [2, 2], wyrm: [1, 1] } },
-  u3: { kind: 'arena', zone: 4, name: "The Count's Crypt", w: [44, 50], boss: 'vampire', reward: 'thunder', plats: 2, rise: 3, seal: 'left', abilities: ['djump'], candles: [2, 2], decor: 'torch',
+    topItem: { kind: 'hoard', id: 'u2_hoard' }, candles: [1, 1], barrels: [1, 2], mix: { skeleton: [1, 2], ghost: [2, 2], wraith: [1, 1], fireskull: [2, 3], bat: [2, 2], wyrm: [1, 1] } },
+  u3: { kind: 'arena', zone: 4, name: "The Count's Crypt", w: [44, 50], boss: 'vampire', reward: 'thunder', reward2: 'tinkey', plats: 2, rise: 3, seal: 'left', abilities: ['djump'], candles: [2, 2], decor: 'torch',
     opts: { ...LOOK[4], ambient: 0.22, tint: [0.07, 0, 0.04], vig: 0.6, boss: 'vampire', music: 'boss' } },
   tuc: { kind: 'teleport', zone: 4, name: 'Waystone Sepulchre', deadRight: true, opts: LOOK[4], abilities: ['djump', 'dash', 'ember', 'thunder'] },          // (past the Count: see ANNEXES)
   s5: { kind: 'sanctuary', zone: 4, name: 'Crypt Sanctuary', parent: 'u1' },
@@ -1696,6 +1696,7 @@ function genInterior(id, spec, r) {
   const spot = () => { for (let k = 0; k < 40; k++) { const x = r.i(7, W - 4); if (used.every(u => Math.abs(u - x) >= 3)) { used.push(x); return x; } } return null; };
   if (spec.chest) { const x = Math.floor(W * 0.6); used.push(x); b.e('chest', x, 12, { contents: spec.chest.kind, id: spec.chest.id }); }          // (a vault: the treasure behind the locked door)
   if (spec.tablet) { const x = Math.floor(W * 0.35); used.push(x); b.tablet(x, 12, spec.tablet.text, spec.tablet.id); }
+  if (spec.reserve) used.push(Math.floor(W * spec.reserve));          // (a place left bare: a stone stood there once, and every later draw of the room keeps its way)
   if (spec.page) { const x = Math.floor(W * 0.6); used.push(x); b.e('upgrade', x, 12, { kind: 'page', n: spec.page, id: 'page' + spec.page, secret: true }); }          // (a page of the story on a stone, waiting)
   if (spec.item) { const x = Math.floor(W * 0.6); used.push(x); b.e('upgrade', x, 12, { kind: spec.item.kind, id: spec.item.id, secret: true }); }
   if (spec.empty) { /* (nobody lives here now: no people, no barrels, nothing on the floor) */ }
@@ -2107,6 +2108,21 @@ function genGatehouse(id, spec, r) {
     const e = reach(room, S, [at(W - 2)], ['djump', 'dash']); if (!e.has(at(LX)) || e.has(at(1))) return { ok: false, errs: ['the gate does not stand between the Belfry and the lever'], def: b.def }; }
   const sp = checkSpawns(b.def); if (sp.length) return { ok: false, errs: sp, def: b.def };
   return { ok: true, def: b.def };
+}
+// THE WATCH STONE: her words about how small it all looks from up here, on the wall walk itself (the Watch Walk), on the first level ground a little way in from the west.  It is set after the rooms are made and no random number
+// is drawn, so nothing else in the room moves.  -> a list of what could not be done (it should be empty)
+function addWatchStone(rooms) {
+  const p = rooms.p2; if (!p || !p.entries || !p.entries.L) return ['the Watch Walk has no way in for her stone'];
+  const W = p.w, H = p.h, at = (x, y) => p.tiles[y * W + x], row0 = p.entries.L.gy;
+  const top = x => { for (let y = 2; y < H - 1; y++) if (at(x, y) === TILE.SOLID && [1, 2, 3].every(k => at(x, y - k) === TILE.EMPTY)) return y; return -1; };          // (the ground there: the first solid with air over it)
+  const busy = x => (p.doors || []).some(d => Math.abs(d.x - x) < 5) || p.spawns.some(s => Math.abs(s.x - x) < 4);
+  for (let x = p.entries.L.tx + 3; x < W - 4; x++) {          // (the first that will do, going east from the way in)
+    const y = top(x); if (y < 0 || Math.abs(y - row0) > 3 || busy(x)) continue;
+    if ([-1, 1].some(k => top(x + k) !== y)) continue;
+    p.spawns.push({ type: 'tablet', x, y, o: { text: 'The Lady: Look how small it all is from here. I used to think nothing could reach anyone this high.', id: 'tabwatch' } });
+    return [];
+  }
+  return ['no level ground on the Watch Walk for her stone'];
 }
 // THE BLACK STAIR'S LANDING ONTO THE PARAPETS (after layoutMap: the landing is cut level, on the map, with wherever the walls arrive).  A step of the climb on that screen of the Stair is carried on to its left wall, and the way
 // opens off it.  No random number is drawn: the Stair is otherwise stone for stone what it was.  -> a list of what could not be done (it should be empty)
@@ -2640,7 +2656,7 @@ function* buildSteps(seed, opts = {}) {
   }
   report.doorLinks = [...linked];
   yield made / whole; const cut = fitCistern(rooms, specs, seed, report); yield (made + FIT_COST) / whole;
-  link(rooms, linked); layoutMap(rooms); const joins = [...cut, ...joinUnder(rooms), ...joinParapets(rooms), ...joinVault(rooms, seed), ...joinPlunge(rooms), ...joinHigh(rooms), ...joinCharnel(rooms)]; report.linkErrors = [...joins, ...checkLinks(rooms)];
+  link(rooms, linked); layoutMap(rooms); const joins = [...cut, ...joinUnder(rooms), ...joinParapets(rooms), ...addWatchStone(rooms), ...joinVault(rooms, seed), ...joinPlunge(rooms), ...joinHigh(rooms), ...joinCharnel(rooms)]; report.linkErrors = [...joins, ...checkLinks(rooms)];
   for (const id of ORDER) if (rooms[id]) { thinBanners(rooms[id]); waterAndFlame(rooms[id]); }
   const world = { seed, rooms, start: { room: 'v0', x: 12, gy: 12 }, order: ORDER.filter(id => rooms[id]), stones: ORDER.filter(id => rooms[id] && rooms[id].spawns.some(s => s.type === 'waystone')), report };
   report.ms = Math.round(now() - t0); cache.set(seed, world); if (cache.size > 6) cache.delete(cache.keys().next().value);

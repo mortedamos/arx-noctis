@@ -25,9 +25,9 @@ import { SteamJet } from './steamjets.js';
 import { Shopkeeper, ShopScreen } from './shop.js';
 import { KEYS } from './itemdata.js';
 import { Projectile, Shockwave, FirePatch } from './projectiles.js';
-import { Skull, SKULL_COUNT, Bell, LitCandle, Statue, Barrel, Altar, Waystone, Tablet, Chest, Lever, Upgrade, Relic, Pickup, chestGift, ABILITIES, UPGRADES, SecretCase, BookPull } from './props.js';
+import { Skull, SKULL_COUNT, Bell, LitCandle, Statue, Barrel, Altar, Waystone, Tablet, GONE_TABLETS, GATE_TABLETS, Chest, Lever, Upgrade, Relic, Pickup, chestGift, ABILITIES, UPGRADES, SecretCase, BookPull } from './props.js';
 import { PuzzleLever, puzzlePiece, puzzleDress } from './puzzleprops.js';
-import { drawDeco, isBack, roomFlames, drawFlames2D, drawFireWall, decoCoversHazard, platesOver, sigilOf, drawSigilCard } from './decor.js';
+import { drawDeco, isBack, roomFlames, drawFlames2D, drawFireWall, decoCoversHazard, platesOver, sigilOf, drawSigilCard, unstack } from './decor.js';
 import { isBanner, bannerHem, stirBanner } from './banner.js';
 import { CityCloth } from './cityflags.js';
 import { Cobwebs } from './cobwebs.js';
@@ -71,7 +71,7 @@ const FOG_COL = { default: [0.64, 0.7, 0.8], graveyard: [0.66, 0.72, 0.84], swam
 // Zone ids are not in story order (6 = the village, the first; 5 = the throne, the last).
 const hsl2rgb = h => { const k = h / 60, i = Math.floor(k) % 6, f = k - Math.floor(k); return [[1, f, 0], [1 - f, 1, 0], [0, 1, f], [0, 1 - f, 1], [f, 0, 1], [1, 0, 1 - f]][i]; };          // a full-strength colour from a hue in degrees (the disco lights)
 // DIFFICULTY follows the path a player is expected to take: Prague, the Graveyard, the Mire, the Great Hall (its master gives the dash), the Cistern (entered from under Karluv Bridge: it needs the double jump AND the dash; its master gives fire), the Frozen Caverns (beyond the Cistern, through an ice wall that fire melts), the Chapel (its door waits for the
-// Hall and the Rimewyrm: the sigils), the Crypts, the Clockwork Dungeon (the Key of Tin lies in the Crypts), the Library (the Rimewyrm holds its key), the Throne.
+// Hall and the Rimewyrm: the sigils), the Crypts, the Clockwork Dungeon (the Crimson Count carries the Key of Tin), the Library (the Rimewyrm holds its key), the Throne.
 // Both tables below climb in that order: when the order of the castle changes, change them with it (and the 'abilities' of the zone's rooms in levelgen.js).
 const ZONE_HP = { 6: 1, 1: 1.15, 7: 1.4, 2: 1.95, 9: 2.15, 11: 2.35, 3: 2.9, 4: 3.2, 8: 3.4, 10: 3.5, 12: 4.0, 5: 4.2 };          // (how much tougher the ordinary monsters are in each zone: it climbs through the game)
 // BOSSES have far more life than the monsters of their zone, and hit harder, and both grow the later the zone: [life factor, damage factor]
@@ -101,7 +101,7 @@ const LADY_LINES = {
   'key of iron': ['The Lady: I sense that this key is somewhere high. I see it only dimly... a bell that has been silent a long while, and a great many steps beneath it.'],
   'key of silver': ['The Lady: I sense that this key is in a place that was holy once. I hear whispered prayers... and one wall there is not as whole as it seems.'],
   'key of mercury': ['The Lady: This one feels close... very close. I hear wheels turning, and something dry and wooden stands between you and it.'],
-  'key of tin': ['The Lady: I sense that this key is among the dead, a great many of them. You must go down to find it... and then you must climb.'],
+  'key of tin': ['The Lady: I sense that this key is among the dead, a great many of them. One of them has never lain down... he keeps it close, where no heart beats.'],
   'key of antimony': ['The Lady: Such cold... I sense this key lies below something vast and coiled, where water still falls beneath the ice.'],
   'key of gold': ['The Lady: I smell old paper... more books than a life could read. Someone keeps this key close, and will not give it up gently.'],
 };
@@ -373,6 +373,7 @@ export class Game {
     if (id === 'ib' && S.flags.boss_ib) { for (let i = 0; i < tiles.length; i++) if (tiles[i] === TILE.PLAT) tiles[i] = 0; for (let ty = def.h - 2; ty < def.h; ty++) for (let tx = 5; tx <= def.w - 6; tx++) tiles[ty * def.w + tx] = 0; }          // (the Rimewyrm's floor stays shattered: a way down into the Frozen Well - and so do its platforms: see stepWell)
     const prevZone = this.zone; this.room = new Room({ ...def, tiles, ...(def.currents ? { currents: def.currents.map(c => ({ ...c })) } : {}) }); /* (the room gets its OWN copy of the currents: a boss may change their speed, and the castle's blueprint must not remember it) */ this.room.flags = S.flags; this.room.ignited = new Set(); this.room.fireOut = def.zone === 6 && !!S.flags.boss_vb; if (S.flags.boss_vb) S.flags.village_fire = true; S.visited[id] = true; this.zone = def.zone;          // (the room can see the save's flags: scenery such as the sigils over a locked door reads them)
     { const spk = []; for (let ty = 0; ty < def.h; ty++) for (let tx = 0; tx < def.w; tx++) if (tiles[ty * def.w + tx] === TILE.SPIKE) spk.push([tx, ty]); if (spk.length) this.room.decos = def.decos.filter(d => !decoCoversHazard(d, spk)); }          // nothing may stand in front of a hazard
+    this.room.decos = unstack(this.room.decos, def);          // no two pieces of furniture on top of each other (decor.js); before the banners, webs and flames are set up from the list
     this.hangings = this.room.decos.filter(isBanner);          // (a list of its own: room.decos is the blueprint's)
     this.cloth.load(def, this.room);          // (Prague's banners and flags: cityflags.js)
     this.webs.load(def, this.room);           // (cobwebs and hanging chains: cobwebs.js)
@@ -404,7 +405,7 @@ export class Game {
       else if (s.type === 'bellpull') this.props.push(new BellPull(x, y, o));
       else if (s.type === 'bookpull') this.props.push(new BookPull(x, y, { ...o, open: !!S.flags[o.id] }));
       else if (s.type === 'itemspawn') { if (!S.flags[o.id]) { const pk = new Pickup('it_' + o.item, x, y - 6, 0, 0); pk.qty = o.qty || pk.qty; pk.flagId = o.id; pk.life = 1e9; this.pickups.push(pk); } }
-      else if (s.type === 'tablet') this.props.push(new Tablet(x, y, o));
+      else if (s.type === 'tablet') { const gated = GATE_TABLETS.has(o.id); if (!GONE_TABLETS.has(o.id) && !(gated && S.flags[id + '_gate'])) this.props.push(new Tablet(x, y, gated ? { ...o, gate: id + '_gate' } : o)); }          // (some stones are no longer set up; and "worked from the other side" is not set up once its gate is open - props.js)
       else if (s.type === 'bell') this.props.push(new Bell(x, y, o));
       else if (s.type === 'litcandle') this.props.push(new LitCandle(x, y, { ...o, open: !!S.flags[o.id] }));
       else if (s.type === 'skull') { if (!S.flags[o.id]) this.props.push(new Skull(x, y, o)); }
@@ -412,7 +413,7 @@ export class Game {
       else if (s.type === 'chest') { const c = new Chest(x + (o.dx || 0), y, o); if (/^page[0-9]$/.test(o.contents) && S.flags[o.contents]) S.flags[o.id] = true; /* (its page is already held: it stands open) */ if (S.flags[o.id]) { c.open = true; if (!S.flags[o.id + '_u']) chestGift(this, c.x, y - 22, o.contents, o.id + '_u'); } this.props.push(c); }
       else if (s.type === 'upgrade') { if (!S.flags[o.id] && (o.kind !== 'silberzahn' || !S.flags.opening_seen || S.flags.sword_lost)) this.props.push(new Upgrade(x, y - 12 + 0, o)); }
       else if (s.type.startsWith('boss_')) {
-        if (bossDone) { if (o.reward2 && UPGRADES[o.reward2] && !S.flags['bu_' + id + '_2'] && !S.flags['got_' + o.reward2]) this.props.push(new Upgrade(this.roomCenterX(def) - 44, this.groundBelow(this.roomCenterX(def) - 44, 6 * 16) - 12, { kind: o.reward2, id: 'bu_' + id + '_2' })); if (o.page && !S.flags['page' + o.page]) this.props.push(new Upgrade(this.roomCenterX(def) + 44, this.groundBelow(this.roomCenterX(def) + 44, 6 * 16) - 12, { kind: 'page', n: o.page, id: 'page' + o.page, secret: true })); if (UPGRADES[o.reward]) { if (!S.flags['bu_' + id]) this.props.push(new Upgrade(this.roomCenterX(def), this.groundBelow(this.roomCenterX(def), 6 * 16) - 12, { kind: o.reward, id: 'bu_' + id })); }
+        if (bossDone) { if (o.reward2 && UPGRADES[o.reward2] && !S.flags['bu_' + id + '_2'] && !this.giftHeld(o.reward2)) this.props.push(new Upgrade(this.roomCenterX(def) - 44, this.groundBelow(this.roomCenterX(def) - 44, 6 * 16) - 12, { kind: o.reward2, id: 'bu_' + id + '_2' })); if (o.page && !S.flags['page' + o.page]) this.props.push(new Upgrade(this.roomCenterX(def) + 44, this.groundBelow(this.roomCenterX(def) + 44, 6 * 16) - 12, { kind: 'page', n: o.page, id: 'page' + o.page, secret: true })); if (UPGRADES[o.reward]) { if (!S.flags['bu_' + id]) this.props.push(new Upgrade(this.roomCenterX(def), this.groundBelow(this.roomCenterX(def), 6 * 16) - 12, { kind: o.reward, id: 'bu_' + id })); }
           else if (o.reward && o.reward !== 'dawn' && o.reward !== 'well' && !S.abilities[this.rewardKey(o.reward)]) this.props.push(new Relic(this.roomCenterX(def), this.groundBelow(this.roomCenterX(def), 6 * 16), o.reward === 'djump' ? 'djump' : o.reward)); }
         else { const b = this.spawnEnemy(s.type, s.x, s.y, o); b.reward = o.reward; this.pendingBoss = b; }
       } else if (s.type === 'greatwyrm' && S.flags[o.flag]) { /* (slain, and it stays slain) */ }
@@ -680,12 +681,14 @@ export class Game {
     if (sg) { const p = this.player; p.invT = 99999; p.vx = 0; this.playerFrozen = true; this.sigilCard = { name: sg, t: 0, dur: 240 }; A.sfx('item'); this.fx.flash([1, 0.8, 0.45], 0.25); this.after(240, () => { this.sigilCard = null; this.playerFrozen = false; p.invT = 90; this.bossAftermath(b); }); return; }
     this.bossAftermath(b);
   }
+  // is a master's second gift his already?  (a save from before the Count carried the Key of Tin may hold it from the Bone Stair)
+  giftHeld(kind) { const F = this.save.flags; return kind === 'tinkey' ? !!(F.has_key_crypt || F.unlocked_key_crypt) : !!F['got_' + kind]; }
   bossAftermath(b) {
     const S = this.save, r = this.room;
     if (b.reward === 'dawn') { const toEnding = () => { this.state = 'ending'; this.ending = new Ending(this); A.play('ending', { fade: 2 }); this.fx.setAmbient(0, [0, 0, 0], 0); this.fx.setStorm(false); this.fx.setAmbientFx('dust'); S.kills = (S.kills || 0) + this.kills; }; const tk = STORY.talk[b.bossName]; this.after(120, () => { if (tk && tk.after) this.talk(tk.after, toEnding); else toEnding(); }); return; }          // (his dying words, then the sun)
     if (b.reward === 'well') { this.ladyGuides(() => this.startWell()); return; }          // (the Rimewyrm drops nothing: she speaks first, then the ice of the floor gives way, and its treasure waits below)
     const gy = this.groundBelow(b.x, b.y - 8);
-    if (UPGRADES[b.reward]) this.props.push(new Upgrade(b.x, gy - 12, { kind: b.reward, id: 'bu_' + r.id })); else this.props.push(new Relic(b.x, gy, b.reward)); if (b.o && b.o.reward2 && UPGRADES[b.o.reward2] && !S.flags['got_' + b.o.reward2]) this.props.push(new Upgrade(b.x - 44, this.groundBelow(b.x - 44, b.y - 8) - 12, { kind: b.o.reward2, id: 'bu_' + r.id + '_2' }));          // (a second gift lands beside the first: the Librarian leaves the Key of Gold AND the Ouroboros)
+    if (UPGRADES[b.reward]) this.props.push(new Upgrade(b.x, gy - 12, { kind: b.reward, id: 'bu_' + r.id })); else this.props.push(new Relic(b.x, gy, b.reward)); if (b.o && b.o.reward2 && UPGRADES[b.o.reward2] && !this.giftHeld(b.o.reward2)) this.props.push(new Upgrade(b.x - 44, this.groundBelow(b.x - 44, b.y - 8) - 12, { kind: b.o.reward2, id: 'bu_' + r.id + '_2' }));          // (a second gift lands beside the first: the Librarian leaves the Key of Gold AND the Ouroboros)
     if (b.o && b.o.page && !S.flags['page' + b.o.page]) this.props.push(new Upgrade(b.x + 44, gy - 12, { kind: 'page', n: b.o.page, id: 'page' + b.o.page, secret: true }));          // (Baelphegaz harvests misery: a letter he was carrying falls from him)
     for (const [kind, dx] of [['it_bandage', -26], ['it_' + randomItemId(), 26], ['it_dagger', 38]]) this.pickups.push(new Pickup(kind, b.x + dx, b.cy - 20));       // a boss leaves supplies behind
     { const tk = STORY.talk[b.bossName]; if (tk && tk.after && !b.saidLast) this.after(110, () => { if (this.state === "play") this.talk(tk.after); }); }          // and a few more as it dies (unless it has said them already, as it knelt)
@@ -766,7 +769,7 @@ export class Game {
   gainAbility(kind, x, y) {
     const S = this.save, a = ABILITIES[kind]; S.abilities[kind] = true; S.flags['got_' + kind] = true; this.cutscene = { t: 0, kind, x, y }; this.playerFrozen = true; this.player.invT = 999;
     A.sfx('ability'); A.play(ZONES[this.room.zone].music, { fade: 0.2 });
-    this.fx.flash(a.color, 0.9); this.fx.ring(x, y, 150, a.color, 60, 0.1); this.fx.quad({ kind: 'rays', x, y, w: 300, h: 300, color: a.color, life: 150, spin: 0.02, p: [0, 10], a0: 0.8, a1: 0 }); this.fx.sparks(x, y, 40, [[1, 1, 0.9], a.color], 5, { gy: -0.02 });
+    this.fx.flash(a.color, 0.9); this.fx.ring(x, y, 150, a.color, 60, 0.1); this.fx.quad({ kind: 'rays', x, y, w: 300, h: 300, color: a.color, life: 150, spin: 0.02, p: [0, 10, 0.16], a0: 0.42, a1: 0 }); this.fx.sparks(x, y, 40, [[1, 1, 0.9], a.color], 5, { gy: -0.02 });
     this.banner(a.name, Input.hint(a.desc), 330, { y: 70, color: '#ffe9a0' });
     if (kind === 'ember' || kind === 'thunder') { this.player.spell = kind; }
   }
@@ -793,7 +796,7 @@ export class Game {
     if (p.x > 9 * T) this.cutscene = { scene: new VillageScene(this) };
   }
   updateCutscene() {
-    const c = this.cutscene; if (c.scene) { c.scene.update(); return; } c.t++; this.fx.glow(c.x, c.y, 70 + Math.sin(c.t * 0.2) * 8, ABILITIES[c.kind].color, 0.6); this.fx.light(this.player.x, this.player.y - 20, 120, 1);
+    const c = this.cutscene; if (c.scene) { c.scene.update(); return; } c.t++; this.fx.glow(c.x, c.y, 56 + Math.sin(c.t * 0.2) * 7, ABILITIES[c.kind].color, 0.2); this.fx.light(this.player.x, this.player.y - 20, 120, 1, ABILITIES[c.kind].color.map(v => v * 0.2));
     if (c.t % 4 === 0) this.fx.souls(this.player.x, this.player.y - 16, 1, COLORS.gold);
     if (c.t > 260) { this.cutscene = null; this.playerFrozen = false; this.player.invT = 60; this.saveGame(); }
   }

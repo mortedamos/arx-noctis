@@ -5,6 +5,7 @@
 //   * the buttons along the top: MAP, MENU (pause), full screen.  In menus only the D-pad, OK and BACK show; tapping a menu item picks it, and tapping the item box in the corner changes the item.
 //     In every menu (and on the title screen, in talk, in the shop - wherever he is not walking about) the two big buttons are lettered OK and BACK; on the title screen there is no MENU.
 // Every button holds the same named actions a key would (Input.touchHold / touchRelease), so the game does not know the difference.
+// A thumb may ROLL between JUMP, HIT, DASH and ITEM without lifting (see rollable below), and each of the four takes a touch a little outside the circle that is drawn.
 // A press is also FELT: a very short buzz as a button takes hold, and as the D-pad takes up a direction (Options > VIBRATION turns it off).  Only phones that let a page vibrate: Android - an iPhone gives web pages no vibration, and gets no such row.
 // The buzz is strongest in the MIDDLE of a button (or of the D-pad's arrow) and weaker the farther out the thumb lands.
 import { Input, ownKeys } from './input.js';
@@ -15,6 +16,7 @@ const W = 384, H = 216;
 const BUZZ_MS = 6, BUZZ_RIM_MS = 3;          // (a tick, no more.  A page cannot say how HARD to shake, only for how long - shorter is weaker: 6 ms in the middle of a button, down to 3 at its rim)
 const ARROW_AT = { left: [-0.59, 0], right: [0.59, 0], up: [0, -0.59], down: [0, 0.59] }, ARROW_REACH = 0.6;          // (the middles of the D-pad's arrows, as the stylesheet places them - the pad runs -1..1 - and how far from one the buzz is at its weakest)
 const WOBBLE_MS = 250;       // (a sliding thumb that sits on the edge of a direction drops it and takes it up again: that is not a new press, and does not buzz)
+const REACH = 1.3;          // (how far out a rolling thumb takes up an action button, in radii of the circle drawn: the same as the ring of .tb.act::after below, which catches a thumb that lands there)
 const CSS = `
 #touch { position: fixed; inset: 0; z-index: 4; pointer-events: none; display: none; --u: clamp(38px, min(15vmin, 8.2vw), 96px);
   font-family: Georgia, 'Times New Roman', serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: none; -webkit-tap-highlight-color: transparent; }
@@ -22,6 +24,7 @@ const CSS = `
   color: #f0dcae; font-weight: bold; font-size: calc(var(--u) * 0.3); letter-spacing: 0.5px; text-shadow: 0 1px 2px #000; border: 2px solid rgba(214,166,80,0.7);
   background: radial-gradient(circle at 35% 30%, rgba(96,62,40,0.55), rgba(22,10,16,0.64)); box-shadow: 0 2px 8px rgba(0,0,0,0.6), inset 0 0 10px rgba(0,0,0,0.5); opacity: 0.72; }
 #touch .tb.on { transform: scale(0.92); opacity: 1; background: radial-gradient(circle at 40% 35%, rgba(205,142,60,0.8), rgba(96,42,20,0.85)); }
+#touch .tb.act::after { content: ''; position: absolute; inset: calc(var(--u) * -0.18); border-radius: 50%; }   /* (the part of an action button that is felt but not seen) */
 #touch .hide { display: none; }
 #touch .tb.small { font-size: calc(var(--u) * 0.42); border-radius: 30%; }
 #touch.ontitle .tb.fs { left: calc(50% - var(--u) * 0.4) !important; }   /* (with no MENU beside it on the title screen, the full-screen square stands in the middle) */
@@ -118,22 +121,48 @@ export const Touch = {
     root.addEventListener('contextmenu', e => e.preventDefault());
     root.appendChild(el('div', 'hint', 'TURN YOUR DEVICE SIDEWAYS FOR A BIGGER PICTURE'));
     const ALL = ['play', 'pause', 'menu'];
-    // a round button that holds some actions while a finger is on it
+    // how far from the middle of a button a finger is: 0 = dead centre, 1 = the rim of the circle drawn  (the pressed button shrinks about its middle, and offsetWidth does not see it)
+    const farFrom = (e, ev) => { const r = e.getBoundingClientRect(); return Math.hypot(ev.clientX - (r.left + r.width / 2), ev.clientY - (r.top + r.height / 2)) / (e.offsetWidth / 2); };
+    // THE FOUR ACTION BUTTONS take a ROLLING thumb: a finger that came down on one of them and rolls on to another (in play, not in menus) presses that one too, and lets go of the one it left -
+    // but not of JUMP, which stays held till the finger is lifted (a jump let go early is a short jump).  Rolling back on to JUMP presses it afresh (the double jump).  Between two buttons a finger keeps what it had.
+    const rolls = [], fingers = new Map();          // (fingers: pointer id -> { on: the button it is on, kept: JUMP, once it has rolled off it })
+    const press = (b, far) => { if (!b.n++) b.el.classList.add('on'); this.buzz(far); for (const a of b.acts) Input.touchHold(a); };
+    const drop = b => { if (!--b.n) b.el.classList.remove('on'); for (const a of b.acts) Input.touchRelease(a); };
+    const lift = id => { const f = fingers.get(id); if (!f) return; fingers.delete(id); drop(f.on); if (f.kept) drop(f.kept); };
+    const rollable = (e, acts) => {
+      const b = { el: e, acts, n: 0, jump: acts.includes('jump') }; rolls.push(b);
+      e.addEventListener('pointerdown', ev => { ev.preventDefault(); for (const [id, f] of fingers) if (id === ev.pointerId || f.on === b || f.kept === b) lift(id);          // (a lift that never came: the new touch takes over)
+        const far = farFrom(e, ev); try { e.setPointerCapture(ev.pointerId); } catch {} fingers.set(ev.pointerId, { on: b, kept: null }); press(b, far); });
+      e.addEventListener('lostpointercapture', ev => lift(ev.pointerId));
+    };
+    addEventListener('pointermove', ev => {
+      const f = fingers.get(ev.pointerId); if (!f || !this.mode.startsWith('play')) return;
+      let to = null, near = REACH; for (const b of rolls) if (!b.el.classList.contains('hide')) { const d = farFrom(b.el, ev); if (d <= near) { to = b; near = d; } }
+      if (!to || to === f.on) return;
+      if (f.on.jump) f.kept = f.on; else drop(f.on);
+      if (to === f.kept) { drop(to); f.kept = null; }
+      f.on = to; press(to, near);
+    }, true);
+    addEventListener('pointerup', ev => lift(ev.pointerId), true); addEventListener('pointercancel', ev => lift(ev.pointerId), true);          // (the lift counts wherever it happens)
+    this.rels.push(() => { for (const id of [...fingers.keys()]) lift(id); });
+    // a round button that holds some actions while a finger is on it  (cls 'act': one of the four that roll, above)
     const button = (label, acts, pos, size, modes, cls = '', wide = size) => {
       const e = el('div', 'tb ' + cls, label); let id = null; e.style.height = `calc(var(--u) * ${size})`; e.style.width = `calc(var(--u) * ${wide})`;
       for (const k in pos) e.style[k] = typeof pos[k] === 'string' ? pos[k] : k === 'left' ?`calc(env(safe-area-inset-left, 0px) + var(--u) * ${pos[k]})` : k === 'right' ? `calc(env(safe-area-inset-right, 0px) + var(--u) * ${pos[k]})` : k === 'bottom' ? `calc(env(safe-area-inset-bottom, 0px) + var(--u) * ${pos[k]})` : pos[k];
-      const down = ev => { ev.preventDefault(); if (id !== null) up(null); id = ev.pointerId;          // (a lift that never came: the new touch takes over)
-        const r = e.getBoundingClientRect(), far = Math.hypot((ev.clientX - r.left) / r.width * 2 - 1, (ev.clientY - r.top) / r.height * 2 - 1);          // (measured before the pressed button shrinks)
-        try { e.setPointerCapture(id); } catch {} e.classList.add('on'); this.buzz(far); for (const a of acts) Input.touchHold(a); };
-      const up = ev => { if (ev && ev.pointerId !== id) return; if (id === null) return; id = null; e.classList.remove('on'); for (const a of acts) Input.touchRelease(a); };
-      e.addEventListener('pointerdown', down); e.addEventListener('pointerup', up); e.addEventListener('pointercancel', up); e.addEventListener('lostpointercapture', up); addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true); this.rels.push(() => up(null));
+      if (cls === 'act') rollable(e, acts);
+      else {
+        const down = ev => { ev.preventDefault(); if (id !== null) up(null); id = ev.pointerId;          // (a lift that never came: the new touch takes over)
+          const far = farFrom(e, ev); try { e.setPointerCapture(id); } catch {} e.classList.add('on'); this.buzz(far); for (const a of acts) Input.touchHold(a); };
+        const up = ev => { if (ev && ev.pointerId !== id) return; if (id === null) return; id = null; e.classList.remove('on'); for (const a of acts) Input.touchRelease(a); };
+        e.addEventListener('pointerdown', down); e.addEventListener('pointerup', up); e.addEventListener('pointercancel', up); e.addEventListener('lostpointercapture', up); addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true); this.rels.push(() => up(null));
+      }
       root.appendChild(e); this.btns.push({ el: e, modes }); return e;
     };
-    const big = (label, inMenu, acts, pos) => { button(label, acts, pos, 1.35, ALL); Object.assign(this.btns[this.btns.length - 1], { label, inMenu }); };          // (in the menus they say what they do there)
+    const big = (label, inMenu, acts, pos) => { button(label, acts, pos, 1.35, ALL, 'act'); Object.assign(this.btns[this.btns.length - 1], { label, inMenu }); };          // (in the menus they say what they do there)
     big('JUMP', 'OK', ['jump', 'confirm'], { right: 0.3, bottom: 1.5 });
     big('HIT', 'BACK', ['attack', 'back'], { right: 1.95, bottom: 0.4 });
-    button('DASH', ['dash'], { right: 3.65, bottom: 1.55 }, 1.05, ['play']); this.btns[this.btns.length - 1].needs = 'dash';
-    button('ITEM', ['spell'], { right: 1.95, bottom: 2.95 }, 1.05, ['play']);
+    button('DASH', ['dash'], { right: 3.65, bottom: 1.55 }, 1.05, ['play'], 'act'); this.btns[this.btns.length - 1].needs = 'dash';
+    button('ITEM', ['spell'], { right: 1.95, bottom: 2.95 }, 1.05, ['play'], 'act');
     button('‹', ['itemPrev'], { right: 3.2, bottom: 3.15 }, 0.62, ['play'], 'small');
     button('›', ['itemNext'], { right: 1.2, bottom: 3.15 }, 0.62, ['play'], 'small');
     // along the top, in the middle (the corners belong to the game's own bars and item box)

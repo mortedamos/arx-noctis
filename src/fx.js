@@ -71,8 +71,8 @@ void main(){
     a=clamp(ring1+ring2*0.7+ring3*0.6+ticks*0.9+tri*0.8,0.0,1.0)*step(r,1.0); a*=0.75+0.25*sin(uTime*6.0+ang*3.0); }
   else if(uKind<3.5){ // soft radial glow
     a=pow(max(0.0,1.0-d),uP.x>0.0?uP.x:2.0); }
-  else if(uKind<4.5){ // god rays (uP.x spin, uP.y rays)
-    float ang=atan(p.y,p.x)+uP.x; float rays=pow(0.5+0.5*cos(ang*uP.y),3.0); a=rays*smoothstep(1.0,0.0,d)*smoothstep(0.0,0.15,d)+pow(max(0.0,1.0-d*1.3),2.0)*0.7; }
+  else if(uKind<4.5){ // god rays (uP.x spin, uP.y rays; uP.z, if set: the middle is left clear out to about there, so that what stands in it is not painted over)
+    float ang=atan(p.y,p.x)+uP.x; float rays=pow(0.5+0.5*cos(ang*uP.y),3.0); a=uP.z>0.0 ? rays*smoothstep(1.0,0.0,d)*smoothstep(uP.z*0.6,uP.z*1.3,d) : rays*smoothstep(1.0,0.0,d)*smoothstep(0.0,0.15,d)+pow(max(0.0,1.0-d*1.3),2.0)*0.7; }
   else { // horizontal beam/jet (flame wall, breath): uP.x = softness
     float e=pow(max(0.0,1.0-abs(p.y)),1.8); a=e*smoothstep(1.0,0.7,abs(p.x))*(0.7+0.3*noise(vec2(p.x*8.0-uTime*12.0,p.y*3.0))); }
   gl_FragColor=vec4(col*a*uAlpha,0.0);
@@ -110,7 +110,7 @@ void main(){
   vec2 v=vUv*2.0-1.0; float vig=uVig*smoothstep(0.55,1.45,length(v*vec2(0.9,1.1)));
   dark=clamp(dark+vig*(1.0-lit*0.6),0.0,uMax);
   float hv=uHurt*smoothstep(0.35,1.3,length(v));
-  vec3 rgb=uTint*dark+vec3(0.55,0.0,0.02)*hv+min(pool,vec3(1.2))*0.17*step(0.001,uAmbient); float al=dark+hv*(1.0-dark);          // a pool of coloured light round every light (so lights stand out without a dark room)
+  vec3 rgb=uTint*dark+vec3(0.55,0.0,0.02)*hv+min(pool,vec3(0.8))*0.14*step(0.001,uAmbient); float al=dark+hv*(1.0-dark);          // a pool of coloured light round every light (so lights stand out without a dark room)
   gl_FragColor=vec4(rgb,al);
 }`;
 
@@ -494,13 +494,13 @@ export class FX {
     const sc = o.scale || 1, pal = COLORS[o.color || 'warm'], t = this.time, seed = o.seed || 0;
     const fl = 0.8 + 0.2 * noise1(t * 7 + seed * 13) + 0.1 * Math.sin(t * 31 + seed);                // flicker
     this.add.add({ x, y: y - 3 * sc, life: 1, s0: 10 * sc, s1: 10 * sc, c0: pal[0], a0: 1, a1: 1, kind: 7, rot: seed });                                 // the flame itself
-    this.add.add({ x, y: y - 4 * sc, life: 1, s0: (o.glow || 1) * 54 * sc * fl, s1: (o.glow || 1) * 54 * sc * fl, c0: pal[1], a0: 0.28 * fl, a1: 0.28 * fl, kind: 0 });
+    this.add.add({ x, y: y - 4 * sc, life: 1, s0: (o.glow || 1) * 54 * sc * fl, s1: (o.glow || 1) * 54 * sc * fl, c0: pal[1], a0: 0.22 * fl, a1: 0.22 * fl, kind: 0 });
     if (o.sparks !== false && Math.random() < 0.08 * sc) this.emit({ x: x + rand(-2, 2), y: y - 6 * sc, vx: rand(-0.15, 0.15), vy: -rand(0.4, 0.9), life: rand(24, 50), s0: 2, s1: 0.5, c0: pal[0], c1: pal[1], a0: 1, a1: 0, kind: 1, gx: 0, drag: 0.99 });
   }
   // a fireball in flight, made of light and flame (no sprite): a halo, a glowing body, a white-hot core, and a tail of flames licking back and up.  Call every logic step.
   fireOrb(x, y, vx, vy, sc = 1) {
     const fl = 0.88 + 0.12 * Math.sin(this.time * 41 + x * 0.3) + 0.06 * Math.sin(this.time * 67);
-    this.add.add({ x, y, life: 1, s0: 40 * sc * fl, s1: 40 * sc * fl, c0: [1, 0.42, 0.08], a0: 0.3, a1: 0.3, kind: 0 });
+    this.add.add({ x, y, life: 1, s0: 40 * sc * fl, s1: 40 * sc * fl, c0: [1, 0.42, 0.08], a0: 0.2, a1: 0.2, kind: 0 });
     this.add.add({ x, y, life: 1, s0: 22 * sc * fl, s1: 22 * sc * fl, c0: [1, 0.72, 0.22], a0: 0.85, a1: 0.85, kind: 0 });
     this.add.add({ x, y, life: 1, s0: 10 * sc, s1: 10 * sc, c0: [1, 0.97, 0.82], a0: 1, a1: 1, kind: 0 });
     for (let i = 0; i < 2; i++) this.emit({ x: x - vx * rand(0, 2.5) + rand(-1.5, 1.5), y: y - vy * rand(0, 2.5) + rand(-2, 2), vx: -vx * 0.15 + rand(-0.2, 0.2), vy: -rand(0.2, 0.75) - vy * 0.1, drag: 0.97, life: rand(12, 22), s0: 14 * sc, s1: 2, c0: [1, 0.8, 0.3], c1: [0.9, 0.2, 0.05], a0: 0.9, a1: 0, kind: 2 });
@@ -508,8 +508,8 @@ export class FX {
   // bigger roaring fire (brazier, burning enemies, fire patches)
   fire(x, y, o = {}) {
     const sc = o.scale || 1, pal = COLORS[o.color || 'fire'], n = o.n || 2;
-    for (let i = 0; i < n; i++) this.emit({ x: x + rand(-4, 4) * sc, y, vx: rand(-0.3, 0.3), vy: -rand(0.7, 1.5) * sc, drag: 0.98, life: rand(16, 30), s0: 14 * sc, s1: 3 * sc, c0: pal[0], c1: pal[1], a0: 0.95, a1: 0, kind: 2, rot: rand(-0.15, 0.15) });
-    this.glow(x, y - 6 * sc, 36 * sc, pal[1], 0.22 + 0.06 * Math.sin(this.time * 20 + x));
+    for (let i = 0; i < n; i++) this.emit({ x: x + rand(-4, 4) * sc, y, vx: rand(-0.3, 0.3), vy: -rand(0.7, 1.5) * sc, drag: 0.98, life: rand(16, 30), s0: 14 * sc, s1: 3 * sc, c0: pal[0], c1: pal[1], a0: 0.78, a1: 0, kind: 2, rot: rand(-0.15, 0.15) });
+    this.glow(x, y - 6 * sc, 30 * sc, pal[1], 0.14 + 0.04 * Math.sin(this.time * 20 + x));
     if (Math.random() < 0.15) this.emit({ x: x + rand(-5, 5), y: y - 4, vx: rand(-0.3, 0.3), vy: -rand(0.5, 1.2), life: rand(40, 80), s0: 2, s1: 0.5, c0: pal[0], c1: pal[1], kind: 1 });
   }
   // fire breath cone: from (x,y) toward angle, length px

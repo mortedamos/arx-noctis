@@ -25,6 +25,61 @@ export function decoCoversHazard(d, spikes) {
   else return false;
   return spikes.some(([tx, ty]) => x0 < tx * T + T - 1 && x0 + w > tx * T + 1 && y0 < ty * T + T && y0 + h > ty * T + 6);
 }
+// NO TWO THINGS ON TOP OF EACH OTHER.  The generators set furniture without asking how wide it is, so a candelabrum could stand in front of a bookcase, or an urn over a pillar.  When a room loads, wherever two
+// MADE things overlap (candelabra, braziers, columns, bookcases, banners, portraits, statues, gravestones, urns, crates, carts ...) one of them is left out: the one lower in the order of `rank`.  Trees, bushes,
+// flowers, fences and houses are not counted: outdoor scenery is layered on purpose.  A portrait and the pillar it hangs on are one thing.  Hidden-door bookcases, haunted portraits and furniture never move.
+const MADE = /^(dg_pillar|dg_urn|dg_crates|town_crates|town_cart|town_well|town_lamp|town_sign|gy_st|gy_stone|cemetery_stone|cemetery_statue)/;
+const SET_PIECE = { table: [16, 25], stool: [6, 10], cot: [20, 14], rack: [15, 54], hearth: [27, 54], armchair: [14, 39] };          // (half width, height: authored furniture)
+const INK = new Map();
+function ink(im) {          // the painted part of a picture: [x0, y0, x1, y1]
+  let b = INK.get(im); if (b) return b;
+  const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
+  const a = g.getImageData(0, 0, c.width, c.height).data; let x0 = c.width, y0 = c.height, x1 = 0, y1 = 0;
+  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (a[(y * c.width + x) * 4 + 3] > 110) { x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1); }
+  INK.set(im, b = [x0, y0, x1, y1]); return b;
+}
+const painted = (im, sc, cx, top) => { if (!im || !im.width) return null; const [x0, y0, x1, y1] = ink(im), L = cx - im.width * sc / 2, T0 = top(im.height * sc); return [L + x0 * sc, T0 + y0 * sc, L + x1 * sc, T0 + y1 * sc]; };
+function madeBoxes(d) {          // the space a made thing takes up, as boxes in world pixels (null: not one of them)
+  if (d.t === 'column') { const x = d.x, y = d.y - 184; return [[x - 48, y, x + 48, y + 34, true], [x - 18, y + 34, x + 36, y + 190]]; }          // (its picture is a narrow shaft under a wide spread of arches; the arches of two columns may meet)
+  const b = flatBox(d);
+  return b && [b];
+}
+function flatBox(d) {
+  switch (d.t) {
+    case 'img': return MADE.test(d.img) ? painted(IMG[d.img], d.scale || 1, d.x, h => d.y - h + (d.sink === undefined ? (SINK[d.img] || 0) : d.sink)) : null;
+    case 'hang': return isBanner(d) ? painted(IMG[d.img], d.scale || 1, d.x, () => d.y) : null;
+    case 'cdl': { const b = painted(IMG[cdlOf(d).img], 1, d.x, h => d.y - h + CDL_DROP); if (b) b[1] -= 6; return b; }          // (and its flames)
+    case 'brazier': return [d.x - 9, d.y - 36, d.x + 9, d.y];
+    case 'bookcase': return [d.x - 16, d.y - 48, d.x + 16, d.y];
+    case 'banner': return [d.x - 11, d.y, d.x + 11, d.y + (d.len || 5) * T + 2];
+    case 'portrait': return [d.x - 17, d.y - 44, d.x + 17, d.y];
+    case 'barwin': return [d.x - 13, d.y - 30, d.x + 13, d.y + 2];
+  }
+  return null;
+}
+export function unstack(decos, def) {
+  const at = s => ({ x: s.x * T + 8, y: s.y * T }), spawns = def.spawns || [];
+  const haunted = spawns.filter(s => /portrait$/.test(s.type)).map(at), cases = spawns.filter(s => s.type === 'secretcase' || s.type === 'bookpull').map(at);
+  const read = spawns.filter(s => s.type === 'tablet' && s.o && s.o.narr).map(at);          // (a stone that is read is only a place: its picture is the scenery there, which must stay)
+  const hung = haunted.concat(decos.filter(d => d.t === 'portrait'));
+  const pillar = d => d.t === 'img' && /^dg_pillar/.test(d.img), holds = (d, p) => pillar(d) && Math.abs(p.x - d.x) < 24 && p.y <= d.y && p.y > d.y - 130;
+  const secret = cases.length > 0 || decos.some(d => d.t === 'shutcase');
+  const rank = d => (d.t === 'img' && (/^town_sign/.test(d.img) || read.some(p => Math.abs(p.x - d.x) < 20 && p.y === d.y)) ? 99 : hung.some(p => holds(d, p)) ? 95 : d.t === 'img' && /^(gy_st\d|cemetery_statue)/.test(d.img) ? 93 : d.t === 'column' ? 92 : d.t === 'cdl' || d.t === 'brazier' ? 90
+    : d.t === 'bookcase' ? (secret ? 91 : 60) : d.t === 'img' ? (/^town_(lamp|well)/.test(d.img) ? 85 : pillar(d) ? 50 : /stone/.test(d.img) ? 40 : /cart/.test(d.img) ? 30 : 20) : 55);
+  const kept = haunted.map(p => ({ b: [[p.x - 18, p.y - 40, p.x + 18, p.y + 4]], p }));
+  for (const p of cases) kept.push({ b: [[p.x - 16, p.y - 48, p.x + 16, p.y]] });
+  for (const d of decos) { if (d.t === 'shutcase') kept.push({ b: [[d.x - 16, d.y - 48, d.x + 16, d.y]] }); const s = SET_PIECE[d.t]; if (s) kept.push({ b: [[d.x - s[0], d.y - s[1], d.x + s[0], d.y]] }); }
+  const gone = new Set(), list = [];
+  for (const d of decos) { const b = madeBoxes(d); if (b) list.push({ d, b, r: rank(d) }); }
+  const one = (q, k) => (k.p && holds(q.d, k.p)) || (q.d.t === 'portrait' && k.d && holds(k.d, q.d));          // (a picture and its pillar)
+  const column = q => q.d && q.d.t === 'column';
+  const clash = (q, k) => q.b.some(a => k.b.some(c => !(column(q) && column(k) && (a[4] || c[4])) && Math.min(a[2], c[2]) - Math.max(a[0], c[0]) > 5 && Math.min(a[3], c[3]) - Math.max(a[1], c[1]) > 5));
+  for (const q of list.sort((a, z) => z.r - a.r)) {
+    if (q.r < 99 && kept.some(k => !one(q, k) && clash(q, k))) gone.add(q.d); else kept.push(q);
+  }
+  for (const d of decos) if (d.t === 'portrait' && decos.some(p => gone.has(p) && holds(p, d))) gone.add(d);          // (what hung on a pillar that goes, goes with it)
+  return gone.size ? decos.filter(d => !gone.has(d)) : decos;
+}
 // The candelabras are two CC0 pictures from freegamesprites.com (a brass one and a bronze stand), their painted flames cut away (tools/pixelate-candelabra.ps1); the flames are lit by the effects layer at each candle's top
 // (fl = the three wicks, [x from the picture's centre, y from its bottom]).  Which one stands where comes from the column, so a room always looks the same.
 const CDL = [{ img: 'cdl_a', fl: [[-10.7, -33.5], [-0.3, -35.8], [10.9, -34.3]] }, { img: 'cdl_b', fl: [[-9.2, -38.6], [-0.3, -41.8], [9.2, -39]] }];
@@ -370,11 +425,11 @@ export function drawBlaze(g, x, y, S, seed, t, dx = 0) {
   S *= 1 - Math.min(0.25, Math.abs(dx) / 40);
   const W = 15 * S, H = 33 * S, lean = W * (0.16 + 0.1 * Math.sin(t * 0.05 + seed)) + bend * 1.1;
   g.save(); g.translate(x, y + S); g.scale(1, 0.34);                                                            // a bed of glowing embers the flame grows out of: soft and round
-  const eb = 9 * S, bg = g.createRadialGradient(0, 0, 0, 0, 0, eb); bg.addColorStop(0, 'rgba(255,200,100,0.4)'); bg.addColorStop(0.55, 'rgba(255,120,30,0.22)'); bg.addColorStop(1, 'rgba(255,80,20,0)');
+  const eb = 9 * S, bg = g.createRadialGradient(0, 0, 0, 0, 0, eb); bg.addColorStop(0, 'rgba(255,200,100,0.26)'); bg.addColorStop(0.55, 'rgba(255,120,30,0.14)'); bg.addColorStop(1, 'rgba(255,80,20,0)');
   g.fillStyle = bg; g.fillRect(-eb, -eb, eb * 2, eb * 2); g.restore();
   flameLayer(g, x, y, W, H, t, seed, lean, [[0, 'rgba(230,60,15,0)'], [0.14, 'rgba(235,75,20,0.6)'], [0.55, 'rgba(255,110,25,0.55)'], [1, 'rgba(190,35,10,0)']]);
-  flameLayer(g, x, y, W * 0.68, H * 0.72, t * 1.1, seed + 5, lean * 0.7, [[0, 'rgba(255,160,40,0)'], [0.16, 'rgba(255,170,55,0.65)'], [0.6, 'rgba(255,195,80,0.55)'], [1, 'rgba(255,140,40,0)']]);
-  flameLayer(g, x, y, W * 0.36, H * 0.42, t * 1.25, seed + 9, lean * 0.4, [[0, 'rgba(255,240,170,0)'], [0.2, 'rgba(255,245,190,0.75)'], [1, 'rgba(255,225,130,0)']]);
+  flameLayer(g, x, y, W * 0.68, H * 0.72, t * 1.1, seed + 5, lean * 0.7, [[0, 'rgba(255,160,40,0)'], [0.16, 'rgba(255,170,55,0.55)'], [0.6, 'rgba(255,195,80,0.46)'], [1, 'rgba(255,140,40,0)']]);
+  flameLayer(g, x, y, W * 0.36, H * 0.42, t * 1.25, seed + 9, lean * 0.4, [[0, 'rgba(255,240,170,0)'], [0.2, 'rgba(255,240,175,0.5)'], [1, 'rgba(255,225,130,0)']]);
 }
 
 // THE FIRE IN THE BELL TOWER.  The very same blazes that burn the houses of Prague (see drawBlaze above - three nested flames, red, orange and a pale core, each licking at its own pace), but packed close, in four ranks
@@ -410,11 +465,11 @@ export function drawFlames2D(g, flames, cx, cy, t) {
     const big = !!f.big, sc = big ? (f.fs || 1) : (f.scale || 1) * 0.42, seed = f.seed || 0, fl = 0.85 + 0.15 * Math.sin(t * 0.37 + seed) + 0.08 * Math.sin(t * 0.91 + seed * 2.3);
     if (f.blaze) {            // building fires swell and die back slowly, so neighbours are rarely the same size at the same moment
       const S = sc * (1 + 0.2 * Math.sin(t * 0.04 + seed * 1.9) + 0.08 * Math.sin(t * 0.13 + seed * 0.7)), R = 24 * S * fl, gy = y - 8 * S, gr = g.createRadialGradient(x, gy, 1, x, gy, R);
-      gr.addColorStop(0, 'rgba(255,150,60,' + (f.small ? 0.26 : 0.32) + ')'); gr.addColorStop(1, 'rgba(255,90,20,0)'); g.fillStyle = gr; g.fillRect(x - R, gy - R, R * 2, R * 2);
+      gr.addColorStop(0, 'rgba(255,150,60,' + (f.small ? 0.16 : 0.2) + ')'); gr.addColorStop(1, 'rgba(255,90,20,0)'); g.fillStyle = gr; g.fillRect(x - R, gy - R, R * 2, R * 2);
       drawBlaze(g, x, y, S, seed, t, f.dx || 0); continue;
     }
     const R = (big ? 30 : 16) * sc * fl, gy = y - 9 * sc, gr = g.createRadialGradient(x, gy, 1, x, gy, R);       // soft glow
-    gr.addColorStop(0, 'rgba(255,150,60,' + (big ? 0.34 : 0.3) + ')'); gr.addColorStop(1, 'rgba(255,90,20,0)'); g.fillStyle = gr; g.fillRect(x - R, gy - R, R * 2, R * 2);
+    gr.addColorStop(0, 'rgba(255,150,60,' + (big ? 0.23 : 0.21) + ')'); gr.addColorStop(1, 'rgba(255,90,20,0)'); g.fillStyle = gr; g.fillRect(x - R, gy - R, R * 2, R * 2);
     const n = big ? 4 : 1;
     for (let i = 0; i < n; i++) {                                                                                   // flame tongues
       const ph = seed * 1.7 + i * 1.9, h = (big ? 18 + 12 * Math.sin(t * 0.21 + ph) + 6 * Math.sin(t * 0.53 + ph * 1.3) + i * 3 : 10 + 3 * Math.sin(t * 0.4 + ph)) * sc * (big ? 0.95 : 1), w = (big ? 7 - i : 3.4) * sc, sway = Math.sin(t * 0.17 + ph) * (big ? 3 : 1) * sc + (f.dx || 0) * 0.6, bx = x + (big ? (i - 1.5) * 3 * sc : 0);
