@@ -41,6 +41,7 @@ export class Ash {
     this.canvas = null; this.solid = null;
   }
   reset() { this.flakes.clear(); this.embers.clear(); }
+  setScale(s) { this.flakes.points.material.uniforms.uScale.value = s; this.embers.points.material.uniforms.uScale.value = s; }          // (the effects canvas changed size: see FX.setLite)
 
   take(e, dir, solid) {
     if (typeof document === 'undefined') return;

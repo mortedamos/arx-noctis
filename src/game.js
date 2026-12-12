@@ -114,8 +114,8 @@ export class Game {
     // The game is drawn in 384x216 'logical' pixels onto a K-times larger canvas (so the gothic text can be smooth and crisp);
     // sprites are snapped to the logical grid so pixel art looks exactly as before.
     for (const c of [this.ctx, this.top]) { const di = c.drawImage; c.drawImage = function (img, ...a) { if (a.length === 2 || a.length === 4) { a[0] = Math.round(a[0]); a[1] = Math.round(a[1]); } else if (a.length === 8) { a[4] = Math.round(a[4]); a[5] = Math.round(a[5]); } return di.call(this, img, ...a); }; }
-    this.fx = new FX(document.getElementById('fx')); this.fx.onThunder = p => { if (!(A.cur && A.cur.id === 'credits')) A.sfx('thunder', { power: p }); }; /* (the credits song is left alone: the storm's lightning still shows, without its thunder) */this.fx.postEnabled = () => A.settings.glow !== false; this.fx.initPost(this.canvas);
-    Input.init(); Touch.init(this); await A.init(); if (new URLSearchParams(location.search).get('cloak') === '0') A.settings.cloak = false; await loadFonts(); await loadDialogue(); loadLetters(); this.resize(); addEventListener('resize', () => this.resize());
+    this.fx = new FX(document.getElementById('fx')); this.fx.onThunder = p => { if (!(A.cur && A.cur.id === 'credits')) A.sfx('thunder', { power: p }); }; /* (the credits song is left alone: the storm's lightning still shows, without its thunder) */this.fx.postEnabled = () => A.settings.glow !== false && !A.settings.lite; this.fx.initPost(this.canvas);          // (no bloom or mirrors in the low-effects mode either)
+    Input.init(); Touch.init(this); await A.init(); if (new URLSearchParams(location.search).get('cloak') === '0') A.settings.cloak = false; { const lq = new URLSearchParams(location.search).get('lite'); if (lq !== null) A.settings.lite = lq !== '0'; } this.applyLite(); await loadFonts(); await loadDialogue(); loadLetters(); this.resize(); addEventListener('resize', () => this.resize());
     // Losing focus (clicking another window, switching tabs/apps) mutes all sound and pauses a running game; sound returns when focus does.
     // (`?nopause` in the URL turns this off - handy for automated testing in a background tab.)
     const lose = () => { if (this.noAutoPause) return; A.focusLost(); if (this.state === 'play') this.pause(); };
@@ -130,6 +130,8 @@ export class Game {
     this.cloth = new CityCloth(); this.webs = new Cobwebs(); this.ghost = new Ghost(this); this.player = new Player(this, 0, 0); this.toTitle(true);
   }
 
+  // LOW EFFECTS (Options; A.settings.lite): for older and slower devices.  See FX.setLite: a smaller effects canvas, no light shadows, no bloom / mirror pass.  `?lite=1` or `?lite=0` in the address forces it either way for a visit.
+  applyLite() { this.fx.setLite(!!A.settings.lite); }
   // -------------------------------------------------------------------------------- sizing / loop
   resize() {
     const gut = Touch.layout();                                                            // (on a phone held sideways the game gives up some width to the on-screen controls)
@@ -149,8 +151,19 @@ export class Game {
     };
     const frame = now => {
       const raw = now - last; acc += Math.min(100, raw); last = now; let n = 0;
-      // a SPEED GOVERNOR: if, over three seconds of play, most frames come late (slower than about 50 per second), the dearest effect - the shadows the lights cast - is switched off for the rest of the visit
-      if (!fullfx && this.state === 'play' && !document.hidden && !this.freeze && raw < 100 && this.fx.shadowK !== 0) { perf.n++; if (raw > 19.5) perf.slow++; if (perf.n >= 180) { if (perf.slow > perf.n * 0.55) { this.fx.shadowK = 0; this.fx.darkU.uShadow.value = 0; console.info('slow frames: shadows switched off (?fullfx keeps them)'); } perf.n = perf.slow = 0; } }
+      // a SPEED GOVERNOR: if, over three seconds of play, most frames come late (slower than about 50 per second), the dearest effect - the shadows the lights cast - is switched off for the rest of the visit.
+      // If the next three seconds are just as slow, and nobody has ever chosen for or against it in the Options, LOW EFFECTS is switched on (and kept: it is a slow device) with a word about it.
+      const govDone = this.fx.lite || (this.fx.shadowK === 0 && A.settings.lite !== undefined);
+      if (!fullfx && this.state === 'play' && !document.hidden && !this.freeze && raw < 100 && !govDone) {
+        perf.n++; if (raw > 19.5) perf.slow++;
+        if (perf.n >= 180) {
+          if (perf.slow > perf.n * 0.55) {
+            if (this.fx.shadowK !== 0) { this.fx.shadowK = 0; this.fx.darkU.uShadow.value = 0; console.info('slow frames: shadows switched off (?fullfx keeps them)'); }
+            else if (A.settings.lite === undefined) { A.settings.lite = true; A.save(); this.applyLite(); console.info('slow frames: low effects switched on'); this.popup(this.player.x, this.player.y - 58, 'Low effects switched on to keep it smooth. See Options.', '#bcd8ff', 'hand', 240); }
+          }
+          perf.n = perf.slow = 0;
+        }
+      }
       if (this.freeze) acc = 0;                                           // test hook: game.freeze = true holds the current frame
       while (acc >= STEP && n < 5) { this.step(); acc -= STEP; n++; } if (n === 5) acc = 0;
       this.draw();

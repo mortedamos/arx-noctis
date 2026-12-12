@@ -5,6 +5,7 @@ You are a nameless cloaked stranger with a sword, exploring a haunted castle: pl
 nine zones laid out as a branching map, fourteen boss fights (one of them optional), throwable items, waystone travel, and a three.js effects layer (fire, flickering candles, lightning, auras, mist). Text is set in two
 free gothic typefaces (Morris Roman and Almendra, with Blackletter ExtraBold for the title and Eroded Motta for the gravestones) rather than a pixel font. The hero is Ansimuz's Gothic Hero (the hooded-warrior set is archived in `assets/archive/`), his hair redrawn at load time to match his portrait, draped in an
 experimental animated **white cloak** (a cloth hung from both shoulders that drapes behind him; Options > White Cloak turns it off, or start with `?cloak=0`).
+For older and slower devices there is a **Low effects** mode (Options > Low Effects, or `?lite=1` / `?lite=0` for one visit): the effects layer is drawn at half the size, the lights cast no shadows, and the bloom / mirror pass is skipped. If a device stays slow, the game switches it on by itself (once, unless you have chosen either way).
 
 ## Play it
 

@@ -388,12 +388,13 @@ function optionsMenu(onBack) {
     { label: 'Mute', val: () => onOff(A.settings.muted), action: () => A.toggleMute() },
     { label: 'Boss hints', val: () => onOff(A.settings.hints), action: () => { A.settings.hints = !A.settings.hints; A.save(); } },
     { label: 'White cloak', val: () => onOff(A.settings.cloak), action: () => { A.settings.cloak = !A.settings.cloak; A.save(); } },
-    { label: 'Glow', val: () => onOff(A.settings.glow !== false), action: () => { A.settings.glow = A.settings.glow === false; A.save(); } },          // (bloom, heat shimmer and chromatic flash: see post.js)
+    { label: 'Glow', val: () => onOff(A.settings.glow !== false && !A.settings.lite), get disabled() { return !!A.settings.lite; }, action: () => { A.settings.glow = A.settings.glow === false; A.save(); } },          // (bloom, heat shimmer and chromatic flash: see post.js.  Greyed out and off while Low effects is on)
+    { label: 'Low effects', val: () => onOff(!!A.settings.lite), action: () => { A.settings.lite = !A.settings.lite; A.save(); if (window.game) window.game.applyLite(); } },          // (for older and slower devices: a smaller effects layer, no shadows, no glow pass - see FX.setLite)
     { label: 'Touch pad', val: () => onOff(Touch.on), action: () => Touch.show(!Touch.on, true) },
     ...(Touch.canBuzz ? [{ label: 'Vibration', val: () => onOff(A.settings.buzz !== false), action: () => { A.settings.buzz = A.settings.buzz === false; A.save(); Touch.buzz(); } }] : []),          // (the buzz of the touch buttons; turned on, it is felt at once)
     { label: 'Back', action: onBack },
   ]);
-  menu.font = PLAIN; menu.gap = menu.items.length > 8 ? 13 : 14; return menu;          // (with the ninth row, on a phone that can vibrate, the rows close up a little to stay in the box)
+  menu.font = PLAIN; menu.gap = menu.items.length > 9 ? 12 : menu.items.length > 8 ? 13 : 14; return menu;          // (with the ninth and tenth rows, the rows close up a little to stay in the box)
 }
 export function controlsScreen(ctx) {
   panel(ctx, 36, 14, W - 72, H - 28, 0.96); drawText(ctx, 'CONTROLS', W / 2, 22, { align: 'center', color: GOLD, scale: 2, font: PLAIN });          // (the headings in capitals, as on the credits: this face's mixed case makes a heading look all small)

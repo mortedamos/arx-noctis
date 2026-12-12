@@ -366,6 +366,7 @@ export class FX {
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false, premultipliedAlpha: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(1); this.renderer.setSize(W * FXS, H * FXS, false); this.renderer.setClearColor(0x000000, 0);
+    this.fxs = FXS; this.lite = false;          // (this.fxs: the effects canvas's scale now; this.lite: the LOW EFFECTS mode - see setLite)
     this.scene = new THREE.Scene();
     this.cam = new THREE.OrthographicCamera(0, W, 0, H, 0.1, 100); this.cam.position.z = 10;
     this.camX = 0; this.camY = 0; this.time = 0; this.shakeX = 0; this.shakeY = 0;
@@ -617,7 +618,7 @@ export class FX {
     const t = this.maskTex;
     if (!t || t.image.width !== w || t.image.height !== h) { const nt = new THREE.DataTexture(d, w, h, THREE.RedFormat, THREE.UnsignedByteType); nt.minFilter = nt.magFilter = THREE.NearestFilter; nt.unpackAlignment = 1; nt.needsUpdate = true; this.maskTex = nt; this.darkU.uMask.value = nt; }
     else { t.image.data.set(d); t.needsUpdate = true; }
-    this.darkU.uMaskSize.value.set(w, h); this.darkU.uShadow.value = this.shadowK === undefined ? 0.8 : this.shadowK;
+    this.darkU.uMaskSize.value.set(w, h); this.darkU.uShadow.value = this.lite ? 0 : this.shadowK === undefined ? 0.8 : this.shadowK;
     if (this.post) this.post.setReflMask(room);                                      // (and the ice's reflections)
   }
   light(x, y, r, intensity = 1, col = null) { if (this.lights.length < 24) this.lights.push([x, y, r, intensity, col]); }       // col: the colour of its pool of light (default a warm flame colour)   // world coords; made screen-relative at render time
@@ -676,7 +677,7 @@ export class FX {
   render() {
     const u = this.darkU; u.uCount.value = this.lights.length; u.uCam.value.set(this.camX, this.camY);
     for (let i = 0; i < this.lights.length; i++) { const l = this.lights[i], c = l[4] || WARM; u.uLights.value[i].set(l[0] - this.camX, l[1] - this.camY, l[2], l[3]); u.uLightCol.value[i].set(c[0], c[1], c[2]); }
-    u.uHurt.value = this.hurt; u.uAmbient.value = (this.ambBase === undefined ? u.uAmbient.value : this.ambBase) * (1 - Math.min(0.85, this.flashA * 1.15));        // a flash (lightning...) lights the whole scene while it lasts
+    u.uHurt.value = this.hurt + (this.lite ? this.failK * (0.25 + 0.22 * this.beat) : 0); u.uAmbient.value = (this.ambBase === undefined ? u.uAmbient.value : this.ambBase) * (1 - Math.min(0.85, this.flashA * 1.15));        // a flash (lightning...) lights the whole scene while it lasts.  (Low effects: the failing sight of post.js is not drawn, so the red edge of a wound pulses with the heart instead)
     { const F = this.fogU; this.fogMesh.visible = F.uDensity.value > 0.01;
       if (this.fogMesh.visible) { F.uCam.value.set(this.camX + this.shakeX, this.camY + this.shakeY); F.uTime.value = this.time;
         for (let i = 0; i < 6; i++) { const wf = this.wisps.fog(i); F.uW.value[i].set(wf[0], wf[1], wf[2], wf[3]); }
@@ -706,4 +707,14 @@ export class FX {
   }
   // the whole picture goes through bloom, heat shimmer and chromatic flash (post.js) once the sprite canvas is known
   initPost(gameCanvas) { try { this.post = new Post(this.renderer, this, gameCanvas, FXS, W, H); } catch (e) { console.warn('post-processing unavailable:', e); this.post = null; } }
+  // LOW EFFECTS, for older and slower devices (Options > Low effects; game.js applyLite).  The effects canvas is drawn at the sprites' own size instead of twice it - a quarter of the pixels for every
+  // shader and particle - the lights cast no shadows, and the bloom / mirror / failing-sight pass (post.js) is not run (game.js: postEnabled).  Everything else is the same.  Safe to call at any time.
+  setLite(on) {
+    on = !!on; if (on === this.lite) return;
+    this.lite = on; const s = this.fxs = on ? 1 : FXS;
+    this.renderer.setSize(W * s, H * s, false);          // (the post-processing targets keep their full size: they are not used while this is on)
+    for (const m of [this.add.mat, this.alpha.mat]) m.uniforms.uScale.value = s;
+    this.ash.setScale(s);
+    this.darkU.uShadow.value = on ? 0 : this.shadowK === undefined ? 0.8 : this.shadowK;
+  }
 }
