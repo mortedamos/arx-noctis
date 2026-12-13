@@ -1711,7 +1711,7 @@ export class BossVampire extends Boss {
     ctx.fillStyle = '#ff7a86'; ctx.fillRect(x - w + 3 + ((Math.floor(q.t / 11) * 5) % Math.max(1, w * 2 - 6)), y - 2, 1, 1);
   }
   draw(ctx, cx, cy) {
-    this.moonA += ((this.moon ? 1 : 0) - this.moonA) * 0.04;
+    this.moonA += ((this.moon ? 1 : 0) - this.moonA) * this.g.ease(0.04);
     if (this.moonA > 0.02) { ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = this.moonA; ctx.fillStyle = '#ff5c62'; ctx.fillRect(0, 0, 384, 216); ctx.restore(); }          // (the hall turns red: everything drawn so far, so the hero and the Count stand out of it)
     for (const q of this.pools) this.drawPool(ctx, q, cx, cy);
     if (this.bats) { for (const b of this.bats) drawSheet(ctx, 'bat', (Math.floor(this.t / 3) + (b.r | 0)) % 4, b.x - cx, b.y - cy, { dir: Math.cos(b.a) > 0 ? 1 : -1, ay: 0.5 }); return; }

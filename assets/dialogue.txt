@@ -120,10 +120,15 @@ LINE: THE SWORD COMES WITH HIM.
 LINE: WENZEL RISES, AND GOES DOWN TO THE CITY.
 LINE: THE SWORD GOES WITH HIM.
 
-; the card at the very end, short of all six ({FOUND} and {TOTAL} are filled in)
+; the card at the very end.  The line with {FOUND} of {TOTAL} Pages heads it; the rest of [ending more] is only said short of all six
 [ending more]
 {FOUND} OF {TOTAL} PAGES FOUND.
 SHE HAS MORE TO SAY.
+
+; ...and on the same card, under the Pages ({SECRETS} and {SECRETS_TOTAL} are the secrets, {ROOMS} is the share of rooms found, out of 100)
+[ending tally]
+{SECRETS} OF {SECRETS_TOTAL} SECRETS FOUND.
+{ROOMS}% OF THE ROOMS FOUND.
 
 [chase]
 The Lady: The flames are right behind you! Jump! Climb higher!

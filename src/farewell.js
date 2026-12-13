@@ -4,6 +4,7 @@
 import * as D from './dialogue.js';
 import { voiced } from './story.js';
 import { savePages, PAGE_COUNT } from './letters.js';
+import { secretStats, roomStats } from './secrets.js';
 
 const WORDS = {
   'farewell': ['The Lady: Look. The sun still knows the way up.', 'The Lady: You went all the way up that keep for me. Thank you.'],
@@ -23,10 +24,14 @@ const ORDER = [5, 6, 3, 4, 1];          // (after her father: the days, his vow,
 export function farewellSections(pages) {
   return ['farewell', pages.has(2) ? 'farewell page 2' : 'farewell father', ...ORDER.filter(n => pages.has(n)).map(n => 'farewell page ' + n), ...(pages.size >= PAGE_COUNT ? ['farewell all pages'] : []), 'farewell last'];
 }
-// everything the ending needs to know, from the save: how many Pages, her lines ([who, words, font] as a Dialog wants them), the narration after she has gone, and (short of all six) the card that says so
-export function farewell(S) {
-  const pages = savePages(S), all = pages.size >= PAGE_COUNT;
+// everything the ending needs to know, from the game: how many Pages, her lines ([who, words, font] as a Dialog wants them), the narration after she has gone, and the card of what was found
+export function farewell(g) {
+  const pages = savePages(g.save), all = pages.size >= PAGE_COUNT;
   const narr = D.fields(all ? 'ending wenzel' : 'ending after'), after = (narr && narr.LINE) || (all ? ['WENZEL RISES, AND GOES DOWN TO THE CITY.', 'THE SWORD GOES WITH HIM.'] : ['THE STRANGER RISES FROM THE GRAVE.', 'THE SWORD COMES WITH HIM.']);
-  const card = all ? null : (D.lines('ending more') || ['{FOUND} OF {TOTAL} PAGES FOUND.', 'SHE HAS MORE TO SAY.']).map(l => l.replace('{FOUND}', pages.size).replace('{TOTAL}', PAGE_COUNT));
+  // THE CARD: the Pages ([ending more], its line with {FOUND} in it), the secrets and rooms ([ending tally]), and - short of all six Pages - the rest of [ending more]
+  const sec = secretStats(g), rooms = roomStats(g), put = { FOUND: pages.size, TOTAL: PAGE_COUNT, SECRETS: sec.found, SECRETS_TOTAL: sec.total, ROOMS: rooms.percent };
+  const fill = list => list.map(l => l.replace(/\{(\w+)\}/g, (m, k) => (k in put ? put[k] : m)));
+  const more = D.lines('ending more') || ['{FOUND} OF {TOTAL} PAGES FOUND.', 'SHE HAS MORE TO SAY.'];
+  const card = { head: fill(more.filter(l => l.includes('{FOUND}'))), tally: fill(D.lines('ending tally') || ['{SECRETS} OF {SECRETS_TOTAL} SECRETS FOUND.', '{ROOMS}% OF THE ROOMS FOUND.']), tail: all ? [] : fill(more.filter(l => !l.includes('{FOUND}'))) };
   return { pages, all, after, card, lines: farewellSections(pages).flatMap(k => D.lines(k) || WORDS[k] || []).map(voiced) };
 }

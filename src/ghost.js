@@ -27,7 +27,7 @@ export class Ghost {
   }
   draw(ctx, cx, cy) {
     const g = this.g, p = g.player; if (!g.room || !g.save || p.dead || (g.ball && g.ball.holds) || (g.hasWisp() && !(this.scene > 0))) return;          // (once he carries the wisp - which is her - the ghost is gone; and in the Ballroom the music may hold her: ballroom.js)
-    const v = this.sense(); this.a += (v - this.a) * (v > this.a ? 0.07 : 0.045); if (this.a < 0.02) return;
+    const v = this.sense(); this.a += (v - this.a) * g.ease(v > this.a ? 0.07 : 0.045); if (this.a < 0.02) return;
     const x = this.x - cx, y = this.y - cy, flick = 0.9 + 0.1 * Math.sin(this.t * 0.21) + 0.05 * Math.sin(this.t * 0.53);
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     const gr = ctx.createRadialGradient(x, y - 22, 2, x, y - 22, 34); gr.addColorStop(0, 'rgba(150,190,255,' + (0.20 * this.a).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(150,190,255,0)'); ctx.fillStyle = gr; ctx.fillRect(x - 34, y - 56, 68, 68);          // a faint halo

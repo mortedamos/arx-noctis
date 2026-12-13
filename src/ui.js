@@ -3,7 +3,7 @@ import { W, H, clamp, lerp, easeOut, sentenceCase } from './util.js';
 import { drawText, textWidth, wrapText, handText, hasFace } from './font.js';
 import { Input } from './input.js';
 import { Touch } from './touch.js';
-import { Audio_ as A } from './audio.js';
+import { Audio_ as A, GFX } from './audio.js';
 import { SHEET, IMG, drawSheet, drawKey } from './assets.js';
 import { ICON } from './procart.js';
 import { ZONES } from './rooms.js';
@@ -13,7 +13,7 @@ import { ITEMS, ITEM_ORDER, KEYS, VAS, itemMax, itemCount, TINCT, TINCT_COUNT } 
 import { STORY } from './story.js';
 import { lines as dlines } from './dialogue.js';
 import { BUILD } from './build.js';
-import { secretStats } from './secrets.js';
+import { secretStats, roomStats } from './secrets.js';
 import { BestiaryScreen } from './bestiary.js';
 import { LetterReader, savePages, PAGE_COUNT, letterTitle, loadLetters } from './letters.js';
 import { mapCells } from './maplayout.js';
@@ -48,7 +48,7 @@ export const HUD = {
   draw(ctx, g) {
     const S = g.save, p = g.player; if (!S) return;
     const hpW = clamp(50 + S.maxHp * 0.45, 70, 150), mpW = clamp(36 + S.maxMp * 0.8, 50, 110);
-    const hf = S.hp / S.maxHp; this.lagHp += (hf - this.lagHp) * (hf < this.lagHp ? 0.04 : 1);
+    const hf = S.hp / S.maxHp; this.lagHp += (hf - this.lagHp) * (hf < this.lagHp ? g.ease(0.04) : 1);
     drawText(ctx, 'HP', 7, 6.5, { color: '#ff8a8a', outline: '#000', scale: 1.15, font: 'body' }); bar(ctx, 28, 7, hpW, 6, hf, '#ff4a4a', '#9a1a2a', this.lagHp);          // (HP, MP and LV are drawn in the body face: in Morris Roman a capital P looks like a D, and these labels have no word around them to say which it is)
     drawText(ctx, 'MP', 7, 16.5, { color: '#8ab4ff', outline: '#000', scale: 1.15, font: 'body' }); bar(ctx, 28, 17, mpW, 5, S.mp / S.maxMp, '#5a9aff', '#2a4ab0');
     const lv = 'LV ' + S.level; drawText(ctx, lv, 7, 25.5, { color: GOLD, outline: '#000', scale: 1.15, font: 'body' });
@@ -79,7 +79,7 @@ export const HUD = {
     const gold = String(S.gold), gy = 46; icon(ctx, 'coin', W - 14 - textWidth(gold, 1, { outline: '#000' }), gy + 3.5, 1); drawText(ctx, gold, W - 6, gy, { align: 'right', color: PALE, outline: '#000' });
     // boss bar
     const b = g.boss; if (b && b.active && !b.dead) {
-      const w = 220, x = (W - w) / 2, y = H - 22, f = Math.max(0, b.hp / b.maxHp); this.lagBoss += (f - this.lagBoss) * (f < this.lagBoss ? 0.03 : 1);
+      const w = 220, x = (W - w) / 2, y = H - 22, f = Math.max(0, b.hp / b.maxHp); this.lagBoss += (f - this.lagBoss) * (f < this.lagBoss ? g.ease(0.03) : 1);
       drawText(ctx, b.bossName, W / 2, y - 12, { align: 'center', color: '#ffd08a', outline: '#200' }); bar(ctx, x, y, w, 7, f, '#e04a3a', '#7a1010', this.lagBoss);
     } else this.lagBoss = 1;
   },
@@ -381,6 +381,8 @@ export class TitleScreen {
 
 // THE PAUSE MENU AND THE OPTIONS AND CONTROLS SCREENS are lettered like the Lady's speech (the 'hand' face, in mixed case): the easiest of the game's faces to read.  (Without that face they fall back to capitals.  Its capital Q looks like a crossed O: write q.  It has no colon, semicolon, [ ] or ^.)
 const PLAIN = 'hand';
+// the next Graphics level up (d 1) or down (-1), going round
+function stepGraphics(d) { const i = GFX.indexOf(A.settings.gfx || 'high'); A.settings.gfx = GFX[(i + d + GFX.length) % GFX.length]; A.save(); if (window.game) window.game.applyGraphics(); }
 function optionsMenu(onBack) {
   const onOff = v => (v ? 'On' : 'Off'), menu = new Menu([
     { label: 'Music', bar: () => A.settings.music, adjust: d => A.setVolume('music', A.settings.music + d * 0.1) },
@@ -388,8 +390,7 @@ function optionsMenu(onBack) {
     { label: 'Mute', val: () => onOff(A.settings.muted), action: () => A.toggleMute() },
     { label: 'Boss hints', val: () => onOff(A.settings.hints), action: () => { A.settings.hints = !A.settings.hints; A.save(); } },
     { label: 'White cloak', val: () => onOff(A.settings.cloak), action: () => { A.settings.cloak = !A.settings.cloak; A.save(); } },
-    { label: 'Glow', val: () => onOff(A.settings.glow !== false && !A.settings.lite), get disabled() { return !!A.settings.lite; }, action: () => { A.settings.glow = A.settings.glow === false; A.save(); } },          // (bloom, heat shimmer and chromatic flash: see post.js.  Greyed out and off while Low effects is on)
-    { label: 'Low effects', val: () => onOff(!!A.settings.lite), action: () => { A.settings.lite = !A.settings.lite; A.save(); if (window.game) window.game.applyLite(); } },          // (for older and slower devices: a smaller effects layer, no shadows, no glow pass - see FX.setLite)
+    { label: 'Graphics', val: () => ({ low: 'Low', medium: 'Medium' })[A.settings.gfx] || 'High', adjust: d => stepGraphics(d), action: () => stepGraphics(1) },          // (see game.js, GRAPHICS)
     { label: 'Touch pad', val: () => onOff(Touch.on), action: () => Touch.show(!Touch.on, true) },
     ...(Touch.canBuzz ? [{ label: 'Vibration', val: () => onOff(A.settings.buzz !== false), action: () => { A.settings.buzz = A.settings.buzz === false; A.save(); Touch.buzz(); } }] : []),          // (the buzz of the touch buttons; turned on, it is felt at once)
     { label: 'Back', action: onBack },
@@ -447,12 +448,12 @@ function keyRows(g) {
   });
 }
 function statRows(g) {
-  const S = g.save, rooms = Object.values(g.world.rooms).filter(r => !r.hidden), sec = secretStats(g);
+  const S = g.save, rooms = roomStats(g), sec = secretStats(g);
   const masters = Object.values(g.world.rooms).filter(r => (r.spawns || []).some(s => s.type.startsWith('boss_'))), felled = masters.filter(r => S.flags['boss_' + r.id]).length;
   const slain = Object.values(S.bestiary || {}).reduce((n, b) => n + (b.kills || 0), 0);
   return [
     [['Level', String(S.level)], ['Experience', Math.floor(S.xp) + ' / ' + g.player.xpNext()], ['Life', Math.round(S.hp) + ' / ' + Math.round(S.maxHp)], ['Mana', Math.round(S.mp) + ' / ' + Math.round(S.maxMp)], ['Sword power', String(g.player.atkPower)], ['Gold', String(S.gold)]],
-    [['Time', playTime(S.time)], ['Foes slain', String(slain)], ['Masters felled', felled + ' / ' + masters.length], ['Rooms found', Object.keys(S.visited).filter(id => g.world.rooms[id] && !g.world.rooms[id].hidden).length + ' / ' + rooms.length], ['Secrets found', sec.found + ' / ' + sec.total], ['Castle seed', String(S.seed)]],
+    [['Time', playTime(S.time)], ['Foes slain', String(slain)], ['Masters felled', felled + ' / ' + masters.length], ['Rooms found', rooms.found + ' / ' + rooms.total], ['Secrets found', sec.found + ' / ' + sec.total], ['Castle seed', String(S.seed)]],
   ];
 }
 
@@ -798,11 +799,12 @@ export class GameOver {
 }
 
 // THE ENDING, on the hill above Prague.  The sun rises and the narration is read; then SHE speaks (her farewell grows with the Pages found: farewell.js) and goes into the light; he rises, the sword still in his
-// hand - with all six Pages he goes down toward the city - the last words come, and in the quiet after them the blade HUMS once and glints.  Short of all six, a card says how many were found.  Then CONTINUE.
+// hand - with all six Pages he goes down toward the city - the last words come, and in the quiet after them the blade HUMS once and glints.  A card says how many Pages and secrets were found, and how much of the castle.
+// Then CONTINUE.
 // phases: dawn, speak, fade, rise, last, hum, card.  Holding a button hurries the wordless parts along.
 const DAWN_END = 720, FADE_END = 170;
 export class Ending {
-  constructor(g) { this.g = g; this.t = 0; this.menu = null; this.cr = null; this.F = farewell(g.save); this.phase = 'dawn'; this.p = 0; this.i = 0; this.dlg = null; this.hummed = false; }
+  constructor(g) { this.g = g; this.t = 0; this.menu = null; this.cr = null; this.F = farewell(g); this.phase = 'dawn'; this.p = 0; this.i = 0; this.dlg = null; this.hummed = false; }
   // after the ending, CONTINUE rolls the credits (credits.txt) over the dawn, and the credits song plays once over them - at the end of a game, and not from the title's CREDITS unless the secret code has been used
   // (the ending music goes on instead if there is no such song).  The roll is paced to the song.  UP / DOWN speed it up, ESC leaves.  At the end: back to the title.
   startCredits() {
@@ -830,7 +832,7 @@ export class Ending {
     } else if (this.phase === 'fade') { if (this.p > FADE_END) this.enter('rise'); }
     else if (this.phase === 'rise') { if (this.p > (this.F.all ? 400 : 110)) this.enter('last'); }
     else if (this.phase === 'last') { if (this.p > 50 + this.F.after.length * 60 + 110) { this.enter('hum'); A.hush = 0.12; } }          // (the music all but stops, so the blade is heard)
-    else if (this.phase === 'hum') { if (!this.hummed && this.p > 60) { this.hummed = true; this.humAt = this.t; A.sfx('hum'); } if (this.p > 300) this.enter(this.F.card ? 'card' : 'done'); }
+    else if (this.phase === 'hum') { if (!this.hummed && this.p > 60) { this.hummed = true; this.humAt = this.t; A.sfx('hum'); } if (this.p > 300) this.enter('card'); }
     else if (!this.menu && this.p > (this.phase === 'card' ? 110 : 20)) this.menu = new Menu([{ label: 'CONTINUE', action: () => this.startCredits() }]);
     if (this.menu) this.menu.update(this.g);
   }
@@ -841,6 +843,12 @@ export class Ending {
     if (!this.F.all) return { sheet: 'hero_idle', f: this.t / 10, x: 68, y: 169, dir: -1, sc: 1, blade: [5, -13] };
     const d = ph === 'rise' ? clamp((this.p - 70) / 320, 0, 1) : 1, walking = d > 0 && d < 1, sc = 1 - 0.18 * d;
     return { sheet: walking ? 'hero_run' : 'hero_idle', f: walking ? this.t / 7 : this.t / 10, x: 68 + 150 * d, y: 169 + 9 * d, dir: d > 0 ? 1 : -1, sc, blade: d > 0 ? [-5 * sc, -13 * sc] : [5, -13] };
+  }
+  // what was found: the Pages in gold, the secrets and rooms under them, and (with Pages still missing) her last word on it, set a little apart
+  drawCard(ctx, al) {
+    const C = this.F.card, rows = [...C.head.map(s => [s, 1.3, GOLD, 16]), ...C.tally.map(s => [s, 1.1, '#e9d8a6', 13]), ...C.tail.map((s, i) => [s, 1.1, '#cfe0ff', 13, i ? 0 : 5])];
+    ctx.globalAlpha = al * 0.85; ctx.fillStyle = '#0a0612'; ctx.fillRect(0, 46, W, rows.reduce((h, r) => h + r[3] + (r[4] || 0), 14)); ctx.globalAlpha = 1;
+    let y = 55; for (const [s, scale, color, step, gap = 0] of rows) { y += gap; drawText(ctx, s, W / 2, y, { align: 'center', scale, color, outline: '#000', alpha: al }); y += step; }
   }
   draw(ctx, top) {
     const t = this.t, ph = this.phase, p = this.p, a = clamp(t / 240, 0, 1);
@@ -875,7 +883,7 @@ export class Ending {
     }
     drawHillFront(ctx, k, t);          // (the long grass and the flowers in front of them)
     if (ph === 'speak' && this.dlg && top) { top.save(); top.translate(0, 28 - (H - this.dlg.boxH - 14)); this.dlg.draw(top); top.restore(); }          // (her words stand at the top, clear of the two of them)
-    if (this.F.card && (ph === 'card') && !this.cr) { const al = clamp((p - 30) / 40, 0, 1); ctx.globalAlpha = al * 0.85; ctx.fillStyle = '#0a0612'; ctx.fillRect(0, 48, W, 48); ctx.globalAlpha = 1; this.F.card.forEach((txt, i) => drawText(ctx, txt, W / 2, 60 + i * 16, { align: 'center', scale: i ? 1.1 : 1.3, color: i ? '#cfe0ff' : GOLD, outline: '#000', alpha: al })); }
+    if (ph === 'card' && !this.cr) this.drawCard(ctx, clamp((p - 30) / 40, 0, 1));
     if (this.cr) {
       const c = this.cr, head = 24, view = H - head - 14; ctx.fillStyle = 'rgba(6,4,14,0.97)'; ctx.fillRect(0, 0, W, H);
       if (!c.done) { drawCreditLines(ctx, c, head, view); const f1 = ctx.createLinearGradient(0, head, 0, head + 18); f1.addColorStop(0, 'rgba(6,4,14,1)'); f1.addColorStop(1, 'rgba(6,4,14,0)'); ctx.fillStyle = f1; ctx.fillRect(0, head, W, 18); const f2 = ctx.createLinearGradient(0, H - 30, 0, H - 14); f2.addColorStop(0, 'rgba(6,4,14,0)'); f2.addColorStop(1, 'rgba(6,4,14,1)'); ctx.fillStyle = f2; ctx.fillRect(0, H - 30, W, 16); }

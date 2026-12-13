@@ -15,6 +15,8 @@ import { Chips } from './chips.js';
 import { Alchemy } from './alchemy.js';
 
 const FXS = 2;   // effect canvas is rendered at 2x the pixel-art resolution (soft glows over crisp sprites)
+// GRAPHICS LOW (see setLow): how many lights are drawn, the share of the drifting weather and of the raindrops kept, and BENCH, the made-up busy room benchmark() times
+const LOW_LIGHTS = 8, LOW_WEATHER = 0.4, LOW_RAIN = 0.6, BENCH = { w: 32, h: 16, lights: 16 };
 
 const ADD = { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
 const NORMAL_PM = { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor };
@@ -121,7 +123,7 @@ void main(){
 // RAIN: three layers of falling streaks drawn by the graphics card across the whole screen, at the screen's own resolution (far: many, thin, slow and faint; near: few, long, fast and bright), leaning with the wind.
 const RAINFRAG = /* glsl */`
 precision highp float; varying vec2 vUv;
-uniform float uTime; uniform float uAmt; uniform float uCount; uniform vec3 uColor;
+uniform float uTime; uniform float uAmt; uniform float uCount; uniform float uThin; uniform vec3 uColor;
 float hh(float n){ return fract(sin(n * 127.1) * 43758.5453); }
 float drops(vec2 uv, float cols, float rep, float speed, float len, float width, float slant, float seed){
   vec2 p = vec2(uv.x * 1.7778 - (1.0 - uv.y) * slant, uv.y);            // (v grows DOWNWARD on screen here: the streaks lean down and to the left)
@@ -133,9 +135,9 @@ float drops(vec2 uv, float cols, float rep, float speed, float len, float width,
   return line * tail * head * step(1.0 - uCount, rr);          // (uCount: the share of the columns that carry a drop - 52% in the game, half that on the title screen)
 }
 void main(){
-  float a = drops(vUv, 90.0, 1.6, 1.1, 0.18, 0.28, 0.14, 1.0) * 0.30
-          + drops(vUv, 55.0, 1.2, 1.5, 0.22, 0.20, 0.17, 5.0) * 0.45
+  float a = drops(vUv, 55.0, 1.2, 1.5, 0.22, 0.20, 0.17, 5.0) * 0.45
           + drops(vUv, 28.0, 0.9, 2.0, 0.25, 0.10, 0.20, 9.0) * 0.62;
+  if (uThin < 0.5) a += drops(vUv, 90.0, 1.6, 1.1, 0.18, 0.28, 0.14, 1.0) * 0.30;          // (the far layer: left out on Graphics Low)
   a = clamp(a, 0.0, 1.0) * uAmt;
   gl_FragColor = vec4(uColor * a, a);
 }`;
@@ -366,7 +368,7 @@ export class FX {
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false, premultipliedAlpha: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(1); this.renderer.setSize(W * FXS, H * FXS, false); this.renderer.setClearColor(0x000000, 0);
-    this.fxs = FXS; this.lite = false;          // (this.fxs: the effects canvas's scale now; this.lite: the LOW EFFECTS mode - see setLite)
+    this.fxs = FXS; this.low = false;          // (this.fxs: the effects canvas's scale now; this.low: Graphics Low - see setLow)
     this.scene = new THREE.Scene();
     this.cam = new THREE.OrthographicCamera(0, W, 0, H, 0.1, 100); this.cam.position.z = 10;
     this.camX = 0; this.camY = 0; this.time = 0; this.shakeX = 0; this.shakeY = 0;
@@ -383,7 +385,7 @@ export class FX {
       uG: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, uGP: { value: Array.from({ length: 6 }, () => new THREE.Vector2(1, 0)) }, uW: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 1, 0)) } };
     this.fogMesh = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.ShaderMaterial({ vertexShader: QVERT, fragmentShader: FOGFRAG, uniforms: this.fogU, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, ...NORMAL_PM }));
     this.fogMesh.renderOrder = -2; this.fogMesh.frustumCulled = false; this.fogMesh.visible = false; this.scene.add(this.fogMesh);
-    this.rainU = { uTime: { value: 0 }, uAmt: { value: 0 }, uCount: { value: 0.52 }, uColor: { value: new THREE.Vector3(0.62, 0.72, 0.95) } };
+    this.rainU = { uTime: { value: 0 }, uAmt: { value: 0 }, uCount: { value: 0.52 }, uThin: { value: 0 }, uColor: { value: new THREE.Vector3(0.62, 0.72, 0.95) } };
     this.rainMesh = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.ShaderMaterial({ vertexShader: QVERT, fragmentShader: RAINFRAG, uniforms: this.rainU, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, ...NORMAL_PM }));
     this.rainMesh.renderOrder = 2; this.rainMesh.frustumCulled = false; this.rainMesh.visible = false; this.scene.add(this.rainMesh);
     this.waterU = { uCam: { value: new THREE.Vector2() }, uRes: { value: new THREE.Vector2(W, H) }, uTime: { value: 0 }, uN: { value: 0 }, uR: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) }, uQ: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) } };
@@ -450,7 +452,7 @@ export class FX {
   setCamera(x, y) { this.camX = x; this.camY = y; this.cam.position.x = x + this.shakeX; this.cam.position.y = y + this.shakeY; this.darkMesh.position.set(x + W / 2 + this.shakeX, y + H / 2 + this.shakeY, -1); this.fogMesh.position.set(x + W / 2 + this.shakeX, y + H / 2 + this.shakeY, -1); this.waterMesh.position.set(x + W / 2 + this.shakeX, y + H / 2 + this.shakeY, -1); this.rainMesh.position.set(x + W / 2 + this.shakeX, y + H / 2 + this.shakeY, 1); this.flashMesh.position.set(x + W / 2, y + H / 2, 0); }
   setShake(sx, sy) { this.shakeX = sx; this.shakeY = sy; }
   // the windows in view, in screen px (world.js: moonWindows); call after setCamera
-  setShafts(wins) { this.shafts.set(wins.map(v => ({ ...v, x: v.x + this.camX, y: v.y + this.camY })), this.time); }
+  setShafts(wins) { if (this.low) { this.shafts.reset(); return; } this.shafts.set(wins.map(v => ({ ...v, x: v.x + this.camX, y: v.y + this.camY })), this.time); }
 
   // ------------------------------------------------------------ quads
   makeQuad() {
@@ -495,6 +497,7 @@ export class FX {
     const sc = o.scale || 1, pal = COLORS[o.color || 'warm'], t = this.time, seed = o.seed || 0;
     const fl = 0.8 + 0.2 * noise1(t * 7 + seed * 13) + 0.1 * Math.sin(t * 31 + seed);                // flicker
     this.add.add({ x, y: y - 3 * sc, life: 1, s0: 10 * sc, s1: 10 * sc, c0: pal[0], a0: 1, a1: 1, kind: 7, rot: seed });                                 // the flame itself
+    if (this.low) return;          // (Graphics Low: the flame and its pool of light, but no halo round it and no stray sparks)
     this.add.add({ x, y: y - 4 * sc, life: 1, s0: (o.glow || 1) * 54 * sc * fl, s1: (o.glow || 1) * 54 * sc * fl, c0: pal[1], a0: 0.22 * fl, a1: 0.22 * fl, kind: 0 });
     if (o.sparks !== false && Math.random() < 0.08 * sc) this.emit({ x: x + rand(-2, 2), y: y - 6 * sc, vx: rand(-0.15, 0.15), vy: -rand(0.4, 0.9), life: rand(24, 50), s0: 2, s1: 0.5, c0: pal[0], c1: pal[1], a0: 1, a1: 0, kind: 1, gx: 0, drag: 0.99 });
   }
@@ -510,7 +513,7 @@ export class FX {
   fire(x, y, o = {}) {
     const sc = o.scale || 1, pal = COLORS[o.color || 'fire'], n = o.n || 2;
     for (let i = 0; i < n; i++) this.emit({ x: x + rand(-4, 4) * sc, y, vx: rand(-0.3, 0.3), vy: -rand(0.7, 1.5) * sc, drag: 0.98, life: rand(16, 30), s0: 14 * sc, s1: 3 * sc, c0: pal[0], c1: pal[1], a0: 0.78, a1: 0, kind: 2, rot: rand(-0.15, 0.15) });
-    this.glow(x, y - 6 * sc, 30 * sc, pal[1], 0.14 + 0.04 * Math.sin(this.time * 20 + x));
+    if (!this.low) this.glow(x, y - 6 * sc, 30 * sc, pal[1], 0.14 + 0.04 * Math.sin(this.time * 20 + x));
     if (Math.random() < 0.15) this.emit({ x: x + rand(-5, 5), y: y - 4, vx: rand(-0.3, 0.3), vy: -rand(0.5, 1.2), life: rand(40, 80), s0: 2, s1: 0.5, c0: pal[0], c1: pal[1], kind: 1 });
   }
   // fire breath cone: from (x,y) toward angle, length px
@@ -618,7 +621,7 @@ export class FX {
     const t = this.maskTex;
     if (!t || t.image.width !== w || t.image.height !== h) { const nt = new THREE.DataTexture(d, w, h, THREE.RedFormat, THREE.UnsignedByteType); nt.minFilter = nt.magFilter = THREE.NearestFilter; nt.unpackAlignment = 1; nt.needsUpdate = true; this.maskTex = nt; this.darkU.uMask.value = nt; }
     else { t.image.data.set(d); t.needsUpdate = true; }
-    this.darkU.uMaskSize.value.set(w, h); this.darkU.uShadow.value = this.lite ? 0 : this.shadowK === undefined ? 0.8 : this.shadowK;
+    this.darkU.uMaskSize.value.set(w, h); this.darkU.uShadow.value = this.low ? 0 : this.shadowK === undefined ? 0.8 : this.shadowK;
     if (this.post) this.post.setReflMask(room);                                      // (and the ice's reflections)
   }
   light(x, y, r, intensity = 1, col = null) { if (this.lights.length < 24) this.lights.push([x, y, r, intensity, col]); }       // col: the colour of its pool of light (default a warm flame colour)   // world coords; made screen-relative at render time
@@ -627,6 +630,7 @@ export class FX {
   setAmbientFx(type) { this.ambient = type; }
   weather(dt) {
     const t = this.ambient; if (!t || !(dt > 0)) return;                          // (dt 0 = the world is held, e.g. behind a dialogue box: nothing may fall, or it would all come down at once afterwards)
+    if (this.low) dt *= LOW_WEATHER;          // (every chance below is so much a step: fewer flakes, motes, pages and sparks)
     const cx = this.camX, cy = this.camY; let n = 0;
     if (t === 'rain') { /* (the rain is the shader RAINFRAG, drawn in render(): no particles) */ }
     else if (t === 'mist') { if (Math.random() < 0.12 * dt) this.emit({ layer: 'alpha', x: cx + rand(-30, W + 30), y: cy + rand(H * 0.6, H), vx: rand(0.1, 0.35), vy: rand(-0.04, 0.02), life: 260, s0: 90, s1: 130, c0: [0.28, 0.32, 0.4], a0: 0.0, a1: 0.0, kind: 5 }); }
@@ -674,19 +678,26 @@ export class FX {
   }
 
   // ------------------------------------------------------------ render
+  // Graphics Low: of the lights that reach the screen, only the nearest to its middle are drawn (a big light counts as nearer)
+  nearLights(n) {
+    const x = this.camX, y = this.camY, far = l => Math.hypot(l[0] - x - W / 2, l[1] - y - H / 2) - l[2];
+    const seen = this.lights.filter(l => Math.hypot(Math.max(x - l[0], 0, l[0] - x - W), Math.max(y - l[1], 0, l[1] - y - H)) < l[2]);
+    return seen.length <= n ? seen : seen.sort((a, b) => far(a) - far(b)).slice(0, n);
+  }
+
   render() {
-    const u = this.darkU; u.uCount.value = this.lights.length; u.uCam.value.set(this.camX, this.camY);
-    for (let i = 0; i < this.lights.length; i++) { const l = this.lights[i], c = l[4] || WARM; u.uLights.value[i].set(l[0] - this.camX, l[1] - this.camY, l[2], l[3]); u.uLightCol.value[i].set(c[0], c[1], c[2]); }
-    u.uHurt.value = this.hurt + (this.lite ? this.failK * (0.25 + 0.22 * this.beat) : 0); u.uAmbient.value = (this.ambBase === undefined ? u.uAmbient.value : this.ambBase) * (1 - Math.min(0.85, this.flashA * 1.15));        // a flash (lightning...) lights the whole scene while it lasts.  (Low effects: the failing sight of post.js is not drawn, so the red edge of a wound pulses with the heart instead)
-    { const F = this.fogU; this.fogMesh.visible = F.uDensity.value > 0.01;
+    const u = this.darkU, lights = this.low ? this.nearLights(LOW_LIGHTS) : this.lights; u.uCount.value = lights.length; u.uCam.value.set(this.camX, this.camY);
+    for (let i = 0; i < lights.length; i++) { const l = lights[i], c = l[4] || WARM; u.uLights.value[i].set(l[0] - this.camX, l[1] - this.camY, l[2], l[3]); u.uLightCol.value[i].set(c[0], c[1], c[2]); }
+    u.uHurt.value = this.hurt + (this.low ? this.failK * (0.25 + 0.22 * this.beat) : 0); u.uAmbient.value = (this.ambBase === undefined ? u.uAmbient.value : this.ambBase) * (1 - Math.min(0.85, this.flashA * 1.15));        // a flash (lightning...) lights the whole scene while it lasts.  (Graphics Low: the failing sight of post.js is not drawn, so the red edge of a wound pulses with the heart instead)
+    { const F = this.fogU; this.fogMesh.visible = !this.low && F.uDensity.value > 0.01;
       if (this.fogMesh.visible) { F.uCam.value.set(this.camX + this.shakeX, this.camY + this.shakeY); F.uTime.value = this.time;
         for (let i = 0; i < 6; i++) { const wf = this.wisps.fog(i); F.uW.value[i].set(wf[0], wf[1], wf[2], wf[3]); }
         if (this.lantern) F.uW.value[5].set(this.lantern.x, this.lantern.y, 150, 0.92);          // (the Marshlight Lantern's wisp)
         for (let i = 0; i < 6; i++) { const g = this.gusts[i]; if (g) { F.uG.value[i].set(g.x, g.y, g.vx, g.vy); F.uGP.value[i].set(g.r, g.k); } else { F.uG.value[i].set(0, 0, 0, 0); F.uGP.value[i].set(1, 0); } } } }
-    { const R = this.rainU; R.uCount.value = this.rainCount === undefined ? 0.52 : this.rainCount; R.uAmt.value += ((this.ambient === 'rain' ? (this.rainK === undefined ? 1 : this.rainK) : 0) - R.uAmt.value) * 0.06; this.rainMesh.visible = R.uAmt.value > 0.01; if (this.rainMesh.visible) R.uTime.value = this.time; }          // (rain: one full-screen shader, fading in and out)
+    { const R = this.rainU; R.uCount.value = (this.rainCount === undefined ? 0.52 : this.rainCount) * (this.low ? LOW_RAIN : 1); R.uThin.value = this.low ? 1 : 0; R.uAmt.value += ((this.ambient === 'rain' ? (this.rainK === undefined ? 1 : this.rainK) : 0) - R.uAmt.value) * 0.06; this.rainMesh.visible = R.uAmt.value > 0.01; if (this.rainMesh.visible) R.uTime.value = this.time; }          // (rain: one full-screen shader, fading in and out)
     if (this.waterMesh.visible) { this.pickWater(); this.waterU.uCam.value.set(this.camX + this.shakeX, this.camY + this.shakeY); this.waterU.uTime.value = this.time; }
     this.add.mat.uniforms.uTime.value = this.time; this.alpha.mat.uniforms.uTime.value = this.time; this.blades.tick(this.time);
-    this.skyClouds.tick(this.time, this.camX, this.camY, W, H);
+    if (this.low) for (const o of this.skyClouds.list) o.m.visible = false; else this.skyClouds.tick(this.time, this.camX, this.camY, W, H);
     this.add.upload(); this.alpha.upload(); this.salt.upload(); this.ash.upload(); this.chips.upload(); this.alchemy.upload(this.time);
     for (const q of this.quads) {
       const t = q.hold ? 0.5 : clamp(q.life / q.max, 0, 1), m = q.m, uu = m.userData.mat.uniforms;
@@ -707,14 +718,34 @@ export class FX {
   }
   // the whole picture goes through bloom, heat shimmer and chromatic flash (post.js) once the sprite canvas is known
   initPost(gameCanvas) { try { this.post = new Post(this.renderer, this, gameCanvas, FXS, W, H); } catch (e) { console.warn('post-processing unavailable:', e); this.post = null; } }
-  // LOW EFFECTS, for older and slower devices (Options > Low effects; game.js applyLite).  The effects canvas is drawn at the sprites' own size instead of twice it - a quarter of the pixels for every
-  // shader and particle - the lights cast no shadows, and the bloom / mirror / failing-sight pass (post.js) is not run (game.js: postEnabled).  Everything else is the same.  Safe to call at any time.
-  setLite(on) {
-    on = !!on; if (on === this.lite) return;
-    this.lite = on; const s = this.fxs = on ? 1 : FXS;
+  // GRAPHICS LOW, for older and slower devices (Options > Graphics; game.js applyGraphics).  The effects canvas is drawn at the sprites' own size instead of twice it - a quarter of the pixels for every
+  // shader and particle - the lights cast no shadows and only the nearest are drawn, and there is no fog, moonbeam, drifting cloud, flame halo, or bloom / mirror / failing-sight pass (game.js: postEnabled);
+  // less rain and less weather.  game.js also draws only 30 pictures a second.  Safe to call at any time.
+  setLow(on) {
+    on = !!on; if (on === this.low) return;
+    this.low = on; const s = this.fxs = on ? 1 : FXS;
     this.renderer.setSize(W * s, H * s, false);          // (the post-processing targets keep their full size: they are not used while this is on)
     for (const m of [this.add.mat, this.alpha.mat]) m.uniforms.uScale.value = s;
     this.ash.setScale(s);
     this.darkU.uShadow.value = on ? 0 : this.shadowK === undefined ? 0.8 : this.shadowK;
+  }
+  // How long one busy picture takes on this device, in ms: sixteen lights casting shadows over a made-up room of stone, with whatever the settings of the moment add to it.  Only for choosing the Graphics
+  // level the first time (game.js pickGraphics); everything is put back as it was.
+  benchmark(warm = 250, blocks = 3, per = 4) {
+    const u = this.darkU, gl = this.renderer.getContext(), px = new Uint8Array(4), sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    const keep = { lights: this.lights.slice(), mask: u.uMask.value, size: u.uMaskSize.value.clone(), shadow: u.uShadow.value, dark: u.uAmbient.value, amb: this.ambBase };
+    const { w, h } = BENCH, d = new Uint8Array(w * h); for (let i = 0; i < d.length; i++) { const x = i % w, y = (i / w) | 0; d[i] = y === 0 || y >= 12 || (x % 7 === 3 && y > 6) ? 255 : 0; }
+    const room = new THREE.DataTexture(d, w, h, THREE.RedFormat, THREE.UnsignedByteType); room.needsUpdate = true;
+    try {
+      u.uMask.value = room; u.uMaskSize.value.set(w, h); u.uShadow.value = this.low ? 0 : 0.8; this.ambBase = 0.4; this.setCamera(this.camX, this.camY);
+      this.lights.length = 0; for (let i = 0; i < BENCH.lights; i++) this.light(this.camX + 24 + (i % 8) * 48, this.camY + 60 + ((i / 8) | 0) * 90, 110, 0.9);
+      const picture = () => { this.render(); sync(); };
+      // (not counted: the first pictures build the shaders, and a graphics chip that has been resting takes a moment to get up to speed)
+      const from = performance.now(); do picture(); while (performance.now() - from < warm);
+      let best = Infinity; for (let b = 0; b < blocks; b++) { const t = performance.now(); for (let i = 0; i < per; i++) picture(); best = Math.min(best, (performance.now() - t) / per); }          // (the quickest of a few goes: a hiccup elsewhere does not count against the device)
+      return best;
+    } finally {
+      this.lights.length = 0; this.lights.push(...keep.lights); u.uMask.value = keep.mask; u.uMaskSize.value.copy(keep.size); u.uShadow.value = keep.shadow; u.uAmbient.value = keep.dark; this.ambBase = keep.amb; room.dispose();
+    }
   }
 }
