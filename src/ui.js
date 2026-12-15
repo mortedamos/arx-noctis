@@ -410,7 +410,7 @@ export class TitleScreen {
 const PLAIN = 'hand';
 // the next Graphics level up (d 1) or down (-1), going round
 function stepGraphics(d) { const i = GFX.indexOf(A.settings.gfx || 'high'); A.settings.gfx = GFX[(i + d + GFX.length) % GFX.length]; A.save(); if (window.game) window.game.applyGraphics(); }
-function optionsMenu(onBack) {
+function optionsMenu(onBack, extra = []) {          // (extra: rows only one screen has - the pause menu's LOWER DIFFICULTY - set above BACK)
   const onOff = v => (v ? 'On' : 'Off'), menu = new Menu([
     { label: 'Music', bar: () => A.settings.music, adjust: d => A.setVolume('music', A.settings.music + d * 0.1) },
     { label: 'Sound', bar: () => A.settings.sfx, adjust: d => { A.setVolume('sfx', A.settings.sfx + d * 0.1); A.sfx('select'); } },
@@ -419,9 +419,10 @@ function optionsMenu(onBack) {
     { label: 'Graphics', val: () => ({ low: 'Low', medium: 'Medium' })[A.settings.gfx] || 'High', adjust: d => stepGraphics(d), action: () => stepGraphics(1) },          // (see game.js, GRAPHICS)
     { label: 'Touch pad', val: () => onOff(Touch.on), action: () => Touch.show(!Touch.on, true) },
     ...(Touch.canBuzz ? [{ label: 'Vibration', val: () => onOff(A.settings.buzz !== false), action: () => { A.settings.buzz = A.settings.buzz === false; A.save(); Touch.buzz(); } }] : []),          // (the buzz of the touch buttons; turned on, it is felt at once)
+    ...extra,
     { label: 'Back', action: onBack },
   ]);
-  menu.font = PLAIN; menu.gap = 14; return menu;          // (the box it is drawn in is as tall as its rows: seven, or eight where there is a Vibration row)
+  menu.font = PLAIN; menu.gap = menu.items.length > 8 ? 13 : 14; return menu;          // (the box it is drawn in is as tall as its rows; with nine of them they close up a little)
 }
 export function controlsScreen(ctx) {
   panel(ctx, 36, 14, W - 72, H - 28, 0.96); drawText(ctx, 'CONTROLS', W / 2, 22, { align: 'center', color: GOLD, scale: 2, font: PLAIN });          // (the headings in capitals, as on the credits: this face's mixed case makes a heading look all small)
@@ -485,17 +486,22 @@ function statRows(g) {
 
 export class PauseMenu {
   constructor(g) {
-    this.g = g; this.mode = 'main'; this.tab = 0; this.sel = [0, 0, 1, 0, 0]; this.top = 0; this.hit = []; this.opts = optionsMenu(() => { this.mode = 'main'; });
+    this.g = g; this.mode = 'main'; this.tab = 0; this.sel = [0, 0, 1, 0, 0]; this.top = 0; this.hit = [];
     this.note = null; this.armed = 0; this.lowArmed = 0;          // (a line of feedback under the menu - { text, bad, t } - and the countdown of a QUICK LOAD that has been asked for once)
     const say = (text, bad = false) => { this.note = { text, bad, t: 170 }; };
+    // LOWER DIFFICULTY, among the options, while there is a level below: down, never up, and asked twice.  The first press says where it leads
+    this.lower = diffOf(g.save) ? { label: () => (this.lowArmed > 0 ? 'Sure?' : 'Lower difficulty'), get disabled() { return !diffOf(g.save); }, action: () => {
+      if (this.lowArmed > 0) { this.lowArmed = 0; g.lowerDifficulty(); say('NOW ON ' + levelOf(g.save).name); } else { this.lowArmed = 170; say('PRESS AGAIN TO LOWER TO ' + LEVELS[diffOf(g.save) - 1].name + '. IT CANNOT BE RAISED AGAIN', true); } } } : null;
+    this.opts = optionsMenu(() => this.leaveOptions(), this.lower ? [this.lower] : []);
     this.main = new Menu([{ label: 'Resume', action: () => g.resume() }, { label: 'Map', action: () => g.openMap() }, { label: 'Bestiary', action: () => { this.mode = 'bestiary'; this.best = new BestiaryScreen(g, () => { this.mode = 'main'; }); } },
       { label: () => this.armed > 0 ? 'Sure?' : 'quick load', small: true, get disabled() { return !g.hasSave(); }, action: () => { if (this.armed > 0) { this.armed = 0; g.loadSlot(); } else { this.armed = 170; say('PRESS AGAIN: ANYTHING UNSAVED IS LOST', true); } } },          // (asked twice: it throws away the game as it is now)
       { label: 'Load game', small: true, action: () => { this.mode = 'file'; openLoadPanel(g, ok => { this.mode = 'main'; if (ok) g.loadSlot(); }); } },
-      { label: 'Options', small: true, action: () => { this.mode = 'options'; this.opts.i = 0; } }, { label: 'Controls', small: true, action: () => { this.mode = 'controls'; } }, ...(diffOf(g.save) ? [{ label: () => (this.lowArmed > 0 ? 'Sure?' : diffOf(g.save) ? 'lower to ' + LEVELS[diffOf(g.save) - 1].name : 'on Normal'), small: true, get disabled() { return !diffOf(g.save); }, action: () => { if (this.lowArmed > 0) { this.lowArmed = 0; g.lowerDifficulty(); say('NOW ON ' + levelOf(g.save).name.toUpperCase()); } else { this.lowArmed = 170; say('PRESS AGAIN: IT CANNOT BE RAISED AGAIN', true); } } }] : []),          // (DIFFICULTY goes down, never up: asked twice)
-      { label: 'quit to title', small: true, action: () => g.toTitle() }], diffOf(g.save) ? [[0], [1], [2], [3, 5], [4, 6], [7], [8]] : [[0], [1], [2], [3, 5], [4, 6], [7]]);          // (the loading down the left, the settings down the right.  Nothing here saves: the game is saved at the altars - see props.js)
+      { label: 'Options', small: true, action: () => { this.mode = 'options'; this.opts.i = 0; this.note = null; this.armed = this.lowArmed = 0; } }, { label: 'Controls', small: true, action: () => { this.mode = 'controls'; } },
+      { label: 'quit to title', small: true, action: () => g.toTitle() }], [[0], [1], [2], [3, 5], [4, 6], [7]]);          // (the loading down the left, the settings down the right.  Nothing here saves: the game is saved at the altars - see props.js)
     this.main.font = PLAIN; this.main.smallScale = 1.12; this.main.smallGap = 15;
   }
-  go(i) { this.tab = (i + TABS.length) % TABS.length; this.hit = []; this.top = 0; this.armed = this.lowArmed = 0; A.sfx('select'); }
+  go(i) { this.tab = (i + TABS.length) % TABS.length; this.hit = []; this.top = 0; this.armed = 0; A.sfx('select'); }
+  leaveOptions() { this.mode = 'main'; this.note = null; this.lowArmed = 0; }
   // the rows of the section that is showing (ITEMS, PAGES, KEYS)
   rows() {
     const t = TABS[this.tab]; if (t === 'ITEMS') return itemRows(this.g); if (t === 'KEYS') return keyRows(this.g);
@@ -504,12 +510,12 @@ export class PauseMenu {
   }
   read(n) { A.sfx('page'); loadLetters(); this.mode = 'reader'; this.reader = new LetterReader(n); }
   update() {
+    if (this.armed > 0) this.armed--; if (this.lowArmed > 0) this.lowArmed--; if (this.note && --this.note.t <= 0) this.note = null;
     if (this.mode !== 'main') {
-      if (this.mode === 'bestiary') this.best.update(); else if (this.mode === 'reader') { this.reader.update(); if (this.reader.closed) { this.reader = null; this.mode = 'main'; } } else if (this.mode === 'options') { this.opts.update(this.g); if (Input.pressed.back) this.mode = 'main'; } else if (this.mode === 'file') { /* the HTML panel has the keys and the taps until it is closed */ } else if (Input.pressed.back || Input.pressed.confirm || Input.taps.length) this.mode = 'main';
+      if (this.mode === 'bestiary') this.best.update(); else if (this.mode === 'reader') { this.reader.update(); if (this.reader.closed) { this.reader = null; this.mode = 'main'; } } else if (this.mode === 'options') { this.opts.update(this.g); if (this.lowArmed > 0 && this.opts.items[this.opts.i] !== this.lower) { this.lowArmed = 0; this.note = null; } if (Input.pressed.back) this.leaveOptions(); } else if (this.mode === 'file') { /* the HTML panel has the keys and the taps until it is closed */ } else if (Input.pressed.back || Input.pressed.confirm || Input.taps.length) this.mode = 'main';
       return;
     }
     const I = Input.pressed, tab = TABS[this.tab];
-    if (this.armed > 0) this.armed--; if (this.lowArmed > 0) this.lowArmed--; if (this.note && --this.note.t <= 0) this.note = null;
     for (const t of [...Input.taps, ...Input.clicks]) if (t.y < BODY.y) {
       const i = Math.floor((t.x - TAB_X) / TAB_W); if (i >= 0 && i < TABS.length) { this.go(i); return; } }
     if (I.itemPrev || I.itemNext) { this.go(this.tab + (I.itemNext ? 1 : -1)); return; }
@@ -517,7 +523,7 @@ export class PauseMenu {
     if (tab === 'MENU') {
       const row = this.main.rows.find(r => r.includes(this.main.i));
       if (I.left && (!row || row[0] === this.main.i)) { this.go(this.tab - 1); return; } if (I.right && (!row || row[row.length - 1] === this.main.i)) { this.go(this.tab + 1); return; }
-      this.main.update(this.g); if (this.main.i !== 3) this.armed = 0; if (this.main.i !== 7) this.lowArmed = 0;          // (the cursor left QUICK LOAD: the question is forgotten)
+      this.main.update(this.g); if (this.main.i !== 3) this.armed = 0;          // (the cursor left QUICK LOAD: the question is forgotten)
       return;
     }
     if (I.left || I.right) { this.go(this.tab + (I.right ? 1 : -1)); return; }
@@ -533,7 +539,8 @@ export class PauseMenu {
   }
   draw(ctx) {
     ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, 0, W, H);
-    if (this.mode === 'options') { panel(ctx, 70, 40, W - 140, 38 + this.opts.items.length * 14); drawText(ctx, 'OPTIONS', W / 2, 47, { align: 'center', scale: 1.5, color: GOLD, outline: '#000', font: PLAIN }); this.opts.draw(ctx, 94, 68, this.opts.gap, 'left'); return; }
+    if (this.mode === 'options') { const h = 38 + this.opts.items.length * this.opts.gap; panel(ctx, 70, 40, W - 140, h); drawText(ctx, 'OPTIONS', W / 2, 47, { align: 'center', scale: 1.5, color: GOLD, outline: '#000', font: PLAIN }); this.opts.draw(ctx, 94, 68, this.opts.gap, 'left');
+      if (this.note) drawText(ctx, plain(said(this.note.text)), W / 2, 44 + h, { align: 'center', color: this.note.bad ? '#e08a6a' : '#9ad8a0', outline: '#000', font: PLAIN }); return; }          // (what LOWER DIFFICULTY asks, under the box)
     if (this.mode === 'bestiary') { this.best.draw(ctx); return; }
     if (this.mode === 'reader') { this.reader.draw(ctx); return; }
     if (this.mode === 'controls') { controlsScreen(ctx); return; }
