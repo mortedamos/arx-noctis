@@ -128,6 +128,7 @@ export class Ballroom {
 
 // ------------------------------------------------------------------------------------------------ the thing, loose in the room
 export class TrappedShape extends Enemy {
+  canHurry() { return false; }          // (no monster: it keeps its own time on every level)
   constructor(g, x, y, o = {}) {
     super(g, x, y + 22, 44, 44, o); this.hp = this.maxHp = HITS; this.dmg = 0; this.xp = 0; this.gravity = false; this.kbRes = 1; this.harmless = true; this.always = true; this.name = 'the twelve-faced prison';
     this.spin = o.spin || 0; this.pulse = 0; this.safe = 45; this.burst = 50; this.highT = 0; this.pingT = 0; this.pace = 0;

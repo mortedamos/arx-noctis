@@ -130,6 +130,7 @@ export class TwinTorch extends Throw {
 
 // the twin's salt, violet: it rolls and falls as yours does (salt.js), and hurts you while you stand where it lies (pierce: it stays when it hurts)
 class TwinSaltBed {
+  get still() { return true; }          // (it stands where it was put: not hurried on the harder levels - game.js)
   constructor(g, cloud, at, dmg = 7) { this.x = at.x; this.y = at.floor !== undefined ? at.floor : at.y; this.dmg = dmg; this.life = 190; this.owner = 'enemy'; this.dead = false; this.t = 0; this.pierce = true; this.hazard = true; this.cloud = cloud; this.patches = []; this.under = null; g.fx.salt.burst(cloud, this, at); }
   get box() { const q = this.under; return q ? { x: q.x0, y: q.y - 8, w: q.x1 - q.x0, h: 8 } : { x: -9999, y: -9999, w: 0, h: 0 }; }          // (the patch you are standing in, if any)
   explode() { this.dead = true; }

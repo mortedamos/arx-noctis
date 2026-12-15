@@ -5,6 +5,7 @@
 //   2. a coloured aura, a warning sound and (for most attacks) a DANGER ZONE painted on the floor/air during the windup
 //   3. a windup that always lasts at least ~0.75s before anything can hurt you; after an attack the boss is open for a beat
 // Passive body contact only does a fraction of damage; the full amount is reserved for the moment the attack is live.
+// HARD and NIGHTMARE (difficulty.js) leave out 1 and 2 - a faint glow is all there is - and run the fight on a faster clock, so 3 is as much shorter.
 import { Enemy } from './enemies.js';
 import { Input } from './input.js';
 import { drawSheet, SHEET, IMG } from './assets.js';
@@ -120,6 +121,7 @@ function drawGlyph(ctx, kind, x, y, dir, col, t) {
 // STAYS, as a wall of books (breakable blocks: cut your way through with the sword).  It waits until nobody is standing in it before it sets.
 const BOOK_COLS = ['#7a2424', '#24456e', '#2f6a3a', '#6a3a7a', '#8a6a1e', '#4a4a56', '#9a4a2a', '#2a5a62'];
 export class BookFall {
+  get still() { return true; }          // (it stands where it was put: not hurried on the harder levels - game.js)
   constructor(g, x, o = {}) {
     const r = g.room; this.room = r; this.tx = Math.max(1, Math.min(r.w - 3, Math.floor(x / 16) - 1)); this.x = (this.tx + 1) * 16; this.warn = o.warn || 60; this.dmg = o.dmg || 14;
     let fr = 2; for (; fr < r.h - 1; fr++) { const a = r.get(this.tx, fr), b = r.get(this.tx + 1, fr); if (a || b) break; }          // the first surface below the ceiling
@@ -167,6 +169,7 @@ const hash = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v
 // -------------------------------------------------------------------------------------------- telegraphed hazard column
 // kind: fire (flame pillar), bolt (lightning), steam (vent), shadow (dark flame)
 export class Column {
+  get still() { return true; }          // (it stands where it was put: not hurried on the harder levels - game.js)
   constructor(x, y, kind, o = {}) {
     this.x = x; this.y = y; this.kind = kind; this.warn = o.warn || 45; this.active = o.active || 30; this.dmg = o.dmg || 16; this.w = o.w || 26; this.h = o.h || 150; this.t = 0; this.dead = false; this.owner = 'enemy'; this.vx = 0; this.vy = 0; this.fired = false;
   }
@@ -240,6 +243,7 @@ const CLOSE_ATK = new Set(['nigredo', 'bite', 'combo', 'combo3', 'sweep', 'burst
 const FAR_ATK = new Set(['albedo', 'rubedo', 'thrust', 'art', 'fireball', 'embers', 'breath', 'bolts', 'tideorbs', 'spores', 'skulls', 'feathers', 'gears', 'geysers', 'pillars', 'mist', 'summon', 'charge', 'gallop', 'pages', 'tomes', 'ink', 'frostbreath', 'souls', 'wake', 'blink']);
 const AIR_ATK = new Set(['rubedo', 'fireball', 'feathers', 'bolts', 'skulls', 'pillars', 'spores', 'embers', 'breath', 'tideorbs', 'pages', 'ink', 'frostbreath', 'souls']);
 const combo_min = w => Math.max(58, Math.round(w * 0.5));
+const SCRIPTED = new Set(['dormant', 'intro', 'revive', 'turn', 'knock']);          // (states that are a scene rather than the fight: they keep their own time on every level)
 export class Boss extends Enemy {
   constructor(g, x, y, w, h, o) {
     super(g, x, y, w, h, o); this.isBoss = true; this.active = false; this.invuln = true; this.harmless = true; this.state = 'dormant'; this.st = 0; this.dying = 0; this.reward = o.reward; this.bossName = 'BOSS'; this.phase = 1; this.cool = 60; this.triggerDist = 200; this.kbRes = 1; this.noKb = true; this.heavy = true; this.sub = '';
@@ -254,6 +258,7 @@ export class Boss extends Enemy {
     if (hit && kind && !this.dying) this.felt(kind);
     return hit;
   }
+  canHurry() { return this.active && !this.dying && !(this.stagger > 0) && !(this.freezeT > 0) && !SCRIPTED.has(this.state); }          // (a stagger or a freeze he has earned lasts as long on every level)
   // a blow it is vulnerable to has landed: say so, remember it for the Bestiary, and (for those that can be) count it toward a stagger
   felt(kind) {
     const g = this.g, V = VULN[this.constructor.name], K = KINDS[kind];
@@ -350,12 +355,13 @@ export class Boss extends Enemy {
   tell(kind, p, warns) {
     const info = ATTACKS[kind] || ATTACKS.charge, g = this.g, c = info.rgb.map(v => v / 255);
     this.intent = kind; this.tellP = p; if (warns) this.warns = warns;
-    if (this._tellKind !== kind) { this._tellKind = kind; A.sfx('tell'); g.fx.ring(this.x, this.cy, 34, c, 22, 0.2, 6); this.flashT = 4; }
-    g.fx.glow(this.x, this.cy, 34 + this.w * 0.5 + p * 22, c, 0.16 + 0.34 * p);
-    if (this.t % 3 === 0) g.fx.emit({ x: this.x + rand(-this.w / 2, this.w / 2), y: this.y - rand(0, this.h), vx: 0, vy: -rand(0.5, 1.3), life: 24, s0: this.softMotes ? 7 : 5, s1: 1, c0: c, a0: 0.9, a1: 0, kind: this.softMotes ? 0 : 1 });          // (soft ones for a boss who is all smoke: the others' are square)
+    const loud = g.level.tells;          // (Hard and Nightmare: no chime, flash or motes - only a faint glow while it gathers itself)
+    if (this._tellKind !== kind) { this._tellKind = kind; if (loud) { A.sfx('tell'); g.fx.ring(this.x, this.cy, 34, c, 22, 0.2, 6); this.flashT = 4; } }
+    g.fx.glow(this.x, this.cy, 34 + this.w * 0.5 + p * 22, c, (0.16 + 0.34 * p) * (loud ? 1 : 0.55));
+    if (loud && this.t % 3 === 0) g.fx.emit({ x: this.x + rand(-this.w / 2, this.w / 2), y: this.y - rand(0, this.h), vx: 0, vy: -rand(0.5, 1.3), life: 24, s0: this.softMotes ? 7 : 5, s1: 1, c0: c, a0: 0.9, a1: 0, kind: this.softMotes ? 0 : 1 });          // (soft ones for a boss who is all smoke: the others' are square)
   }
   drawWarn(ctx, cx, cy) {
-    if (!this.warns || !this.warns.length) return; const t = this.t, p = this.tellP, c = (ATTACKS[this.intent] || ATTACKS[this.lastAtk] || ATTACKS.charge).rgb, a =0.1 + 0.2 * p + 0.05 * Math.sin(t * 0.5);
+    if (!this.warns || !this.warns.length || !this.g.level.tells) return; const t = this.t, p = this.tellP, c = (ATTACKS[this.intent] || ATTACKS[this.lastAtk] || ATTACKS.charge).rgb, a =0.1 + 0.2 * p + 0.05 * Math.sin(t * 0.5);
     for (const w of this.warns) {
       ctx.save();
       if (w.type === 'lane') { // charge path along the floor
@@ -370,7 +376,7 @@ export class Boss extends Enemy {
     }
   }
   drawIntent(ctx, cx, cy) {
-    if (!this.intent || !A.settings.hints || this.dying) return; const info = ATTACKS[this.intent]; if (!info) return;
+    if (!this.intent || !A.settings.hints || !this.g.level.tells || this.dying) return; const info = ATTACKS[this.intent]; if (!info) return;
     const x = Math.round(this.x - cx), y = Math.round(Math.max(40, this.y - this.h - 22 - cy)), t = this.t, col = rgba(info.rgb, 1), pulse = 0.55 + 0.45 * Math.sin(t * 0.35);
     ctx.fillStyle = 'rgba(8,4,14,0.82)'; ctx.fillRect(x - 13, y - 13, 26, 26); ctx.strokeStyle = rgba(info.rgb, 0.45 + 0.55 * pulse); ctx.lineWidth = 1; ctx.strokeRect(x - 12.5, y - 12.5, 25, 25);
     if (info.icon) drawSheet(ctx, 'icons', ICON.indexOf(info.icon), x, y, { ay: 0.5, scale: 1.4 }); else if (info.sheet) drawSheet(ctx, info.sheet, Math.floor(t / 6) % 4, x, y, { ay: 0.5, scale: 1.4 });
@@ -1186,7 +1192,7 @@ export class BossColossus extends Boss {
         if (this.st > times[times.length - 1] + 34) { this.state = 'idle'; this.st = -10; }
         break; }
       case 'pendulum': {          // he winds the works from above the middle of its swing: the blade passes under his feet
-        if (this.st === 1) { this.pend = new Pendulum(clamp(p.x, 190, pw - 190), floor, { swings: this.stage === 3 ? 4 : 3, half: this.stage === 3 ? 76 : 88, side: Math.random() < 0.5 ? -1 : 1, dmg: this.dmg, warn: 64 }); A.sfx('steam'); }
+        if (this.st === 1) { this.pend = new Pendulum(clamp(p.x, 190, pw - 190), floor, { swings: this.stage === 3 ? 4 : 3, half: this.stage === 3 ? 76 : 88, side: Math.random() < 0.5 ? -1 : 1, dmg: this.dmg, warn: 64, marks: g.level.tells }); A.sfx('steam'); }
         const pd = this.pend; this.faceP(); this.aloft(this.st);
         if (!pd) { this.flying = false; this.state = 'idle'; this.st = -12; break; }
         this.flying = true; this.glide(pd.px, floor - 74, 2.6, 0.05); this.cast([1, 0.75, 0.3]); if (this.st < pd.warn) this.tell('pendulum', this.st / pd.warn);
@@ -1552,6 +1558,7 @@ export class BossVampire extends Boss {
   swordBox(reach = 58) { return { x: this.dir > 0 ? this.x - 4 : this.x - reach + 4, y: this.y - 66, w: reach, h: 58 }; }
   strike(g, extra = 0) { const p = g.player; if (!this.hitDone && overlap(this.swordBox(), p.hurtbox)) { this.hitDone = true; p.hurt(this.dmg + extra, this.x); } }
 
+  canHurry() { return !this.holding && super.canHurry(); }          // (not while he drinks: each press of the attack button must count once)
   // ---------------------------------------------------------------- the bite
   grab(g) {
     const p = g.player; this.holding = true; this.state = 'drink'; this.st = 0; this.mash = 0; this.vx = 0; this.nearT = 0; this.biteCd = 420; this.live = false;

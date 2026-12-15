@@ -474,7 +474,7 @@ export class FX {
 
   // ------------------------------------------------------------ emitters / presets
   emit(o) { (o.layer === 'alpha' ? this.alpha : this.add).add(o); }
-  glow(x, y, r, c = [1, 0.7, 0.3], a = 0.5, life = 1) { this.add.add({ x, y, life, s0: r * 2, s1: r * 2, c0: c, a0: a, a1: a, kind: 0 }); }
+  glow(x, y, r, c = [1, 0.7, 0.3], a = 0.5, life = 1) { if (this.quiet && life <= 1) return; this.add.add({ x, y, life, s0: r * 2, s1: r * 2, c0: c, a0: a, a1: a, kind: 0 }); }
 
   sparks(x, y, n = 8, color = COLORS.gold, speed = 2.5, o = {}) {
     for (let i = 0; i < n; i++) { const a = o.dir !== undefined ? o.dir + rand(-(o.spread || 0.8), o.spread || 0.8) : rand(TAU), v = rand(speed * 0.4, speed);
@@ -492,8 +492,10 @@ export class FX {
 
   smoke(x, y, n = 1, o = {}) { for (let i = 0; i < n; i++) this.emit({ layer: 'alpha', x: x + rand(-3, 3), y, vx: rand(-0.2, 0.2) + (o.drift || 0), vy: -rand(0.2, 0.6), life: rand(40, 80) * (o.l || 1), s0: o.s0 || 8, s1: o.s1 || 22, c0: o.c0 || [0.1, 0.08, 0.14], c1: o.c1 || [0.04, 0.03, 0.06], a0: o.a || 0.5, a1: 0, kind: 5, drag: 0.99 }); }
 
+  // (quiet: set while something is given an extra step on the harder levels - whatever lasts one frame is then left out, having been laid down by its ordinary step: game.js hurry)
   // Candle / torch / fire flame, drawn for a single frame.  Call every logic step while visible.
   flame(x, y, o = {}) {
+    if (this.quiet) return;
     const sc = o.scale || 1, pal = COLORS[o.color || 'warm'], t = this.time, seed = o.seed || 0;
     const fl = 0.8 + 0.2 * noise1(t * 7 + seed * 13) + 0.1 * Math.sin(t * 31 + seed);                // flicker
     this.add.add({ x, y: y - 3 * sc, life: 1, s0: 10 * sc, s1: 10 * sc, c0: pal[0], a0: 1, a1: 1, kind: 7, rot: seed });                                 // the flame itself
@@ -503,6 +505,7 @@ export class FX {
   }
   // a fireball in flight, made of light and flame (no sprite): a halo, a glowing body, a white-hot core, and a tail of flames licking back and up.  Call every logic step.
   fireOrb(x, y, vx, vy, sc = 1) {
+    if (this.quiet) return;
     const fl = 0.88 + 0.12 * Math.sin(this.time * 41 + x * 0.3) + 0.06 * Math.sin(this.time * 67);
     this.add.add({ x, y, life: 1, s0: 40 * sc * fl, s1: 40 * sc * fl, c0: [1, 0.42, 0.08], a0: 0.2, a1: 0.2, kind: 0 });
     this.add.add({ x, y, life: 1, s0: 22 * sc * fl, s1: 22 * sc * fl, c0: [1, 0.72, 0.22], a0: 0.85, a1: 0.85, kind: 0 });
@@ -524,6 +527,7 @@ export class FX {
   // The Shadow Lord's breath: a roaring cone of blue fire from his mouth (x,y) along angle ang.  Call every logic step; k (0..1) swells it up and lets it die away.
   // A hot white-cyan core near the mouth, rolling billows that widen and cool to deep blue as they travel, licking tongues, a few sparks, and a flickering glow along the beam.
   blueBreath(x, y, ang, k = 1) {
+    if (this.quiet) return;
     const cs = Math.cos(ang), sn = Math.sin(ang), fl = 0.85 + 0.15 * Math.sin(this.time * 47) + 0.08 * Math.sin(this.time * 83);
     this.add.add({ x, y, life: 1, s0: 64 * k * fl, s1: 64 * k * fl, c0: [0.1, 0.35, 1], a0: 0.3 * k, a1: 0.3 * k, kind: 0 });                       // the halo at the mouth
     this.add.add({ x, y, life: 1, s0: 18 * k * fl, s1: 18 * k * fl, c0: [0.5, 0.85, 1], a0: 0.6 * k, a1: 0.6 * k, kind: 0 });                    // its white-hot heart
@@ -540,6 +544,7 @@ export class FX {
   }
   // The Rimewyrm's breath: a cone of killing cold from its mouth (x,y) along angle ang.  Like blueBreath, but white and pale blue, with flurries of snow in it.  Call every logic step; k (0..1) swells it up and lets it die away.
   frostBreath(x, y, ang, k = 1) {
+    if (this.quiet) return;
     const cs = Math.cos(ang), sn = Math.sin(ang), fl = 0.85 + 0.15 * Math.sin(this.time * 47) + 0.08 * Math.sin(this.time * 83);
     this.add.add({ x, y, life: 1, s0: 60 * k * fl, s1: 60 * k * fl, c0: [0.45, 0.75, 1], a0: 0.26 * k, a1: 0.26 * k, kind: 0 });                       // the halo at the mouth
     this.add.add({ x, y, life: 1, s0: 20 * k * fl, s1: 20 * k * fl, c0: [0.9, 0.97, 1], a0: 0.6 * k, a1: 0.6 * k, kind: 0 });                       // its white heart
@@ -624,7 +629,7 @@ export class FX {
     this.darkU.uMaskSize.value.set(w, h); this.darkU.uShadow.value = this.low ? 0 : this.shadowK === undefined ? 0.8 : this.shadowK;
     if (this.post) this.post.setReflMask(room);                                      // (and the ice's reflections)
   }
-  light(x, y, r, intensity = 1, col = null) { if (this.lights.length < 24) this.lights.push([x, y, r, intensity, col]); }       // col: the colour of its pool of light (default a warm flame colour)   // world coords; made screen-relative at render time
+  light(x, y, r, intensity = 1, col = null) { if (!this.quiet && this.lights.length < 24) this.lights.push([x, y, r, intensity, col]); }       // col: the colour of its pool of light (default a warm flame colour)   // world coords; made screen-relative at render time
 
   // ---- ambient weather ------------------------------------------
   setAmbientFx(type) { this.ambient = type; }

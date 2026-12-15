@@ -83,6 +83,7 @@ export class IceShard extends Projectile {
 
 // a bolt of lightning called down on a spot: the floor is marked, a moment later the sky strikes it
 export class SkyBolt {
+  get still() { return true; }          // (it stands where it was put: not hurried on the harder levels - game.js)
   constructor(x, y, o = {}) { this.x = x; this.y = y; this.warn = o.warn || 42; this.active = 12; this.dmg = o.dmg || 9; this.w = 22; this.h = 180; this.t = 0; this.dead = false; this.owner = 'enemy'; this.vx = 0; this.vy = 0; this.pierce = true; this.reflected = true; this.fired = false; this.destructible = false; }
   get box() { return this.t >= this.warn && this.t < this.warn + this.active ? { x: this.x - this.w / 2, y: this.y - this.h, w: this.w, h: this.h } : { x: -999, y: -999, w: 0, h: 0 }; }
   update(g) {
@@ -163,6 +164,7 @@ export class Shockwave {
 
 // stationary flames on the floor (from burning ghouls, boss attacks)
 export class FirePatch {
+  get still() { return true; }          // (it stands where it was put: not hurried on the harder levels - game.js)
   constructor(x, y, life = 200, o = {}) { this.x = x; this.y = y; this.life = life; this.max = life; this.w = o.w || 18; this.h = 12; this.dmg = o.dmg || 6; this.owner = 'enemy'; this.dead = false; this.t = 0; this.hazard = true; this.color = o.color || 'fire'; this.vx = 0; this.vy = 0; }
   get box() { return { x: this.x - this.w / 2, y: this.y - this.h, w: this.w, h: this.h }; }
   update(g) { this.t++; if (--this.life <= 0) this.dead = true; const k = Math.min(1, this.life / 40); g.fx.fire(this.x + (this.w > 20 ? (Math.random() - 0.5) * (this.w - 14) : 0), this.y, { scale: (0.6 + 0.4 * k) * (this.w / 18), color: this.color, n: 1 }); }

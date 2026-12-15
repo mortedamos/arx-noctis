@@ -44,6 +44,8 @@ export class Enemy extends Entity {
     this.freezeImmune = this.freezeImmuneAfter; const g = this.g;
     g.fx.burst(this.x, this.cy, 14, COLORS.ice, { speed: 2.6, s0: 10 }); g.fx.sparks(this.x, this.cy, 14, [[1, 1, 1], [0.5, 0.8, 1]], 3.2, { gy: 0.15 }); A.sfx('break');
   }
+  // may it have an extra step?  (Hard and Nightmare run monsters, bosses and their shots on a faster clock: game.js hurry.)  Not while it is frozen, and not someone who only talks
+  canHurry() { return !(this.freezeT > 0) && !this.talk && !this.calm; }
   get hurtbox() { return this.box; }
   hitBy(box) { return overlap(box, this.hurtbox); }       // player attacks call this (multi-part enemies override it)
   dx() { return this.g.player.x - this.x; }

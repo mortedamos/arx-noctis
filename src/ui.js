@@ -14,6 +14,7 @@ import { STORY } from './story.js';
 import { lines as dlines } from './dialogue.js';
 import { BUILD } from './build.js';
 import { secretStats, roomStats } from './secrets.js';
+import { LEVELS, diffOf, levelOf } from './difficulty.js';
 import { BestiaryScreen } from './bestiary.js';
 import { LetterReader, savePages, PAGE_COUNT, letterTitle, loadLetters } from './letters.js';
 import { mapCells } from './maplayout.js';
@@ -309,6 +310,30 @@ export class TitleScreen {
     B.push({ k: 'DEL', x: 62, y: 166, w: 48, h: 21 }, { k: 'BEGIN WITH SEED', x: 118, y: 166, w: 148, h: 21 }, { k: 'BACK', x: 274, y: 166, w: 48, h: 21 });
     return B;
   }
+  // ...then HOW HARD (difficulty.js): the three levels, one under another, and BACK.  A castle of the seed asked for (or a random one, or a secret code's) is made once a level is chosen
+  askLevel(seed, code) { this.pick = { seed, code }; this.mode = 'level'; this.lvI = 0; }
+  levelPad() { return [...LEVELS.map((L, i) => ({ x: 56, y: 37 + i * 41, w: 272, h: 37 })), { x: 168, y: 173, w: 48, h: 17 }]; }
+  updateLevel(g) {
+    const B = this.levelPad(), n = B.length, hit = p => B.findIndex(b => p.x >= b.x && p.x < b.x + b.w && p.y >= b.y && p.y < b.y + b.h);
+    const press = i => { if (i === n - 1) { this.mode = 'seed'; A.sfx('back'); return; } A.sfx('click'); g.newGame(this.pick.seed, this.pick.code, i); };
+    if (Input.hovered) { const i = hit(Input.hovered); if (i >= 0) this.lvI = i; }
+    for (const tp of [...Input.taps, ...Input.clicks]) { const i = hit(tp); if (i >= 0) { this.lvI = i; press(i); return; } }
+    if (Input.pressed.up || Input.pressed.down) { this.lvI = (this.lvI + (Input.pressed.up ? n - 1 : 1)) % n; A.sfx('click'); }
+    if (Input.pressed.confirm) press(this.lvI); else if (Input.pressed.esc || Input.pressed.back) { this.mode = 'seed'; A.sfx('back'); }
+  }
+  drawLevel(ctx) {
+    panel(ctx, 40, 6, W - 80, 188);
+    drawText(ctx, 'HOW HARD SHALL IT BE?', W / 2, 17, { align: 'center', color: GOLD, outline: '#000', scale: 1.35 });
+    this.levelPad().forEach((b, i) => {
+      const sel = i === this.lvI, L = LEVELS[i];
+      ctx.fillStyle = sel ? 'rgba(84,58,26,0.97)' : 'rgba(20,16,36,0.95)'; ctx.fillRect(b.x, b.y, b.w, b.h);
+      ctx.strokeStyle = sel ? GOLD : '#5d5772'; ctx.lineWidth = sel ? 2 : 1; ctx.strokeRect(b.x + (sel ? 1 : 0.5), b.y + (sel ? 1 : 0.5), b.w - (sel ? 2 : 1), b.h - (sel ? 2 : 1));
+      if (!L) { drawText(ctx, 'BACK', b.x + b.w / 2, b.y + b.h / 2 - 3.5, { align: 'center', outline: '#000', color: sel ? '#fff0b0' : PALE }); return; }
+      drawText(ctx, L.name.toUpperCase(), W / 2, b.y + 8, { align: 'center', scale: 1.35, outline: '#000', color: sel ? '#fff0b0' : GOLD });
+      drawText(ctx, L.blurb, W / 2, b.y + 24, { align: 'center', color: sel ? '#f0e6cc' : '#c9bda0', font: 'mixed', scale: 0.9 });
+    });
+    drawText(ctx, 'It can be lowered later from the pause menu, never raised.', W / 2, 162, { align: 'center', color: '#8a7d9a', font: 'mixed', scale: 0.85 });
+  }
   update() {
     this.t++; const g = this.g;
     if (this.mode === 'main') this.main.update(g);
@@ -331,8 +356,9 @@ export class TitleScreen {
       if (ni !== this.padI) { this.padI = ni; A.sfx('click'); }
       if (Input.pressed.confirm) press(B[this.padI]);
       if (Input.pressed.esc || (Input.pressed.back && !backspace)) leave = true;          // (ESC, X, the controller's B, or the HIT button; BACKSPACE only deletes)
-      if (leave) { this.mode = 'main'; A.sfx('back'); } else if (fresh) g.newGame(); else if (go) { const code = g.codeFor(this.seed); if (code) g.newGame(undefined, code); else g.newGame(+this.seed); }
-    } else if (this.mode === 'options') { this.opts.update(g); if (Input.pressed.back) { this.mode = 'main'; A.sfx('back'); } }
+      if (leave) { this.mode = 'main'; A.sfx('back'); } else if (fresh) this.askLevel(); else if (go) { const code = g.codeFor(this.seed); if (code) this.askLevel(undefined, code); else this.askLevel(+this.seed); }
+    } else if (this.mode === 'level') this.updateLevel(g);
+    else if (this.mode === 'options') { this.opts.update(g); if (Input.pressed.back) { this.mode = 'main'; A.sfx('back'); } }
     else if (this.mode === 'file') { /* the HTML panel has the keys and the taps until it is closed */ }
     else if (Input.pressed.back || Input.pressed.confirm || Input.taps.length) { this.mode = 'main'; A.sfx('back'); }
   }
@@ -342,7 +368,7 @@ export class TitleScreen {
     const mx = -((t * 0.15) % 192); for (let x = mx; x < W; x += 192) ctx.drawImage(IMG.cemetery_mountains, Math.round(x), 52);
     const gx = -((t * 0.4) % 384); for (let x = gx; x < W; x += 384) ctx.drawImage(IMG.cemetery_graveyard, Math.round(x), H - 123 + 20);
     ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(0, 0, W, H);
-    const lg = logo(); const bob = Math.sin(t * 0.03) * 1.5; if (this.mode !== 'seed') ctx.drawImage(lg, Math.round(W / 2 - lg.lw / 2), Math.round(14 + bob), lg.lw, lg.lh);          // (the New Game screen stands where the logo is)
+    const lg = logo(); const bob = Math.sin(t * 0.03) * 1.5; if (this.mode !== 'seed' && this.mode !== 'level') ctx.drawImage(lg, Math.round(W / 2 - lg.lw / 2), Math.round(14 + bob), lg.lw, lg.lh);          // (the New Game screen stands where the logo is)
     if (this.mode === 'main' && this.g.clean) { /* (the trailer's last card: the logo and the weather, no menu) */ }
     else if (this.mode === 'main' || this.mode === 'file') {
       this.main.draw(ctx, W / 2, 104);
@@ -354,6 +380,7 @@ export class TitleScreen {
       const top = 38, view = H - top - 30; drawCreditLines(ctx, c, top, view); ctx.fillStyle = 'rgba(10,10,28,0.9)'; ctx.fillRect(0, top - 6, W, 6);
       drawText(ctx, Input.touchOn ? 'UP / DOWN SCROLL     TAP TO GO BACK' : 'UP / DOWN SCROLL     ESC BACK', W / 2, H - 14, { align: 'center', color: DIM });
     }
+    else if (this.mode === 'level') this.drawLevel(ctx);
     else if (this.mode === 'options') { panel(ctx, 60, 66, W - 120, 148); drawText(ctx, 'OPTIONS', W / 2, 73, { align: 'center', scale: 1.5, color: GOLD, outline: '#000', font: PLAIN }); this.opts.draw(ctx, 84, 92, this.opts.gap, 'left'); }
     else if (this.mode === 'seed') {
       panel(ctx, 40, 6, W - 80, 188);
@@ -383,12 +410,12 @@ export class TitleScreen {
 const PLAIN = 'hand';
 // the next Graphics level up (d 1) or down (-1), going round
 function stepGraphics(d) { const i = GFX.indexOf(A.settings.gfx || 'high'); A.settings.gfx = GFX[(i + d + GFX.length) % GFX.length]; A.save(); if (window.game) window.game.applyGraphics(); }
-function optionsMenu(onBack) {
+function optionsMenu(onBack, g) {
   const onOff = v => (v ? 'On' : 'Off'), menu = new Menu([
     { label: 'Music', bar: () => A.settings.music, adjust: d => A.setVolume('music', A.settings.music + d * 0.1) },
     { label: 'Sound', bar: () => A.settings.sfx, adjust: d => { A.setVolume('sfx', A.settings.sfx + d * 0.1); A.sfx('select'); } },
     { label: 'Mute', val: () => onOff(A.settings.muted), action: () => A.toggleMute() },
-    { label: 'Boss hints', val: () => onOff(A.settings.hints), action: () => { A.settings.hints = !A.settings.hints; A.save(); } },
+    { label: 'Boss hints', val: () => (g && !g.level.tells ? 'Off on ' + g.level.name : onOff(A.settings.hints)), action: () => { A.settings.hints = !A.settings.hints; A.save(); } },
     { label: 'White cloak', val: () => onOff(A.settings.cloak), action: () => { A.settings.cloak = !A.settings.cloak; A.save(); } },
     { label: 'Graphics', val: () => ({ low: 'Low', medium: 'Medium' })[A.settings.gfx] || 'High', adjust: d => stepGraphics(d), action: () => stepGraphics(1) },          // (see game.js, GRAPHICS)
     { label: 'Touch pad', val: () => onOff(Touch.on), action: () => Touch.show(!Touch.on, true) },
@@ -453,22 +480,23 @@ function statRows(g) {
   const slain = Object.values(S.bestiary || {}).reduce((n, b) => n + (b.kills || 0), 0);
   return [
     [['Level', String(S.level)], ['Experience', Math.floor(S.xp) + ' / ' + g.player.xpNext()], ['Life', Math.round(S.hp) + ' / ' + Math.round(S.maxHp)], ['Mana', Math.round(S.mp) + ' / ' + Math.round(S.maxMp)], ['Sword power', String(g.player.atkPower)], ['Gold', String(S.gold)]],
-    [['Time', playTime(S.time)], ['Foes slain', String(slain)], ['Masters felled', felled + ' / ' + masters.length], ['Rooms found', rooms.found + ' / ' + rooms.total], ['Secrets found', sec.found + ' / ' + sec.total], ['Castle seed', String(S.seed)]],
+    [['Time', playTime(S.time)], ['Foes slain', String(slain)], ['Masters felled', felled + ' / ' + masters.length], ['Rooms found', rooms.found + ' / ' + rooms.total], ['Secrets found', sec.found + ' / ' + sec.total], ['Castle seed', String(S.seed)], ['Difficulty', levelOf(S).name]],
   ];
 }
 
 export class PauseMenu {
   constructor(g) {
-    this.g = g; this.mode = 'main'; this.tab = 0; this.sel = [0, 0, 1, 0, 0]; this.top = 0; this.hit = []; this.opts = optionsMenu(() => { this.mode = 'main'; });
-    this.note = null; this.armed = 0;          // (a line of feedback under the menu - { text, bad, t } - and the countdown of a QUICK LOAD that has been asked for once)
+    this.g = g; this.mode = 'main'; this.tab = 0; this.sel = [0, 0, 1, 0, 0]; this.top = 0; this.hit = []; this.opts = optionsMenu(() => { this.mode = 'main'; }, g);
+    this.note = null; this.armed = 0; this.lowArmed = 0;          // (a line of feedback under the menu - { text, bad, t } - and the countdown of a QUICK LOAD that has been asked for once)
     const say = (text, bad = false) => { this.note = { text, bad, t: 170 }; };
     this.main = new Menu([{ label: 'Resume', action: () => g.resume() }, { label: 'Map', action: () => g.openMap() }, { label: 'Bestiary', action: () => { this.mode = 'bestiary'; this.best = new BestiaryScreen(g, () => { this.mode = 'main'; }); } },
       { label: () => this.armed > 0 ? 'Sure?' : 'quick load', small: true, get disabled() { return !g.hasSave(); }, action: () => { if (this.armed > 0) { this.armed = 0; g.loadSlot(); } else { this.armed = 170; say('PRESS AGAIN: ANYTHING UNSAVED IS LOST', true); } } },          // (asked twice: it throws away the game as it is now)
       { label: 'Load game', small: true, action: () => { this.mode = 'file'; openLoadPanel(g, ok => { this.mode = 'main'; if (ok) g.loadSlot(); }); } },
-      { label: 'Options', small: true, action: () => { this.mode = 'options'; this.opts.i = 0; } }, { label: 'Controls', small: true, action: () => { this.mode = 'controls'; } }, { label: 'quit to title', small: true, action: () => g.toTitle() }], [[0], [1], [2], [3, 5], [4, 6], [7]]);          // (the loading down the left, the settings down the right.  Nothing here saves: the game is saved at the altars - see props.js)
+      { label: 'Options', small: true, action: () => { this.mode = 'options'; this.opts.i = 0; } }, { label: 'Controls', small: true, action: () => { this.mode = 'controls'; } }, ...(diffOf(g.save) ? [{ label: () => (this.lowArmed > 0 ? 'Sure?' : diffOf(g.save) ? 'lower to ' + LEVELS[diffOf(g.save) - 1].name : 'on Normal'), small: true, get disabled() { return !diffOf(g.save); }, action: () => { if (this.lowArmed > 0) { this.lowArmed = 0; g.lowerDifficulty(); say('NOW ON ' + levelOf(g.save).name.toUpperCase()); } else { this.lowArmed = 170; say('PRESS AGAIN: IT CANNOT BE RAISED AGAIN', true); } } }] : []),          // (DIFFICULTY goes down, never up: asked twice)
+      { label: 'quit to title', small: true, action: () => g.toTitle() }], diffOf(g.save) ? [[0], [1], [2], [3, 5], [4, 6], [7], [8]] : [[0], [1], [2], [3, 5], [4, 6], [7]]);          // (the loading down the left, the settings down the right.  Nothing here saves: the game is saved at the altars - see props.js)
     this.main.font = PLAIN; this.main.smallScale = 1.12; this.main.smallGap = 15;
   }
-  go(i) { this.tab = (i + TABS.length) % TABS.length; this.hit = []; this.top = 0; this.armed = 0; A.sfx('select'); }
+  go(i) { this.tab = (i + TABS.length) % TABS.length; this.hit = []; this.top = 0; this.armed = this.lowArmed = 0; A.sfx('select'); }
   // the rows of the section that is showing (ITEMS, PAGES, KEYS)
   rows() {
     const t = TABS[this.tab]; if (t === 'ITEMS') return itemRows(this.g); if (t === 'KEYS') return keyRows(this.g);
@@ -482,7 +510,7 @@ export class PauseMenu {
       return;
     }
     const I = Input.pressed, tab = TABS[this.tab];
-    if (this.armed > 0) this.armed--; if (this.note && --this.note.t <= 0) this.note = null;
+    if (this.armed > 0) this.armed--; if (this.lowArmed > 0) this.lowArmed--; if (this.note && --this.note.t <= 0) this.note = null;
     for (const t of [...Input.taps, ...Input.clicks]) if (t.y < BODY.y) {
       const i = Math.floor((t.x - TAB_X) / TAB_W); if (i >= 0 && i < TABS.length) { this.go(i); return; } }
     if (I.itemPrev || I.itemNext) { this.go(this.tab + (I.itemNext ? 1 : -1)); return; }
@@ -490,7 +518,7 @@ export class PauseMenu {
     if (tab === 'MENU') {
       const row = this.main.rows.find(r => r.includes(this.main.i));
       if (I.left && (!row || row[0] === this.main.i)) { this.go(this.tab - 1); return; } if (I.right && (!row || row[row.length - 1] === this.main.i)) { this.go(this.tab + 1); return; }
-      this.main.update(this.g); if (this.main.i !== 3) this.armed = 0;          // (the cursor left QUICK LOAD: the question is forgotten)
+      this.main.update(this.g); if (this.main.i !== 3) this.armed = 0; if (this.main.i !== 7) this.lowArmed = 0;          // (the cursor left QUICK LOAD: the question is forgotten)
       return;
     }
     if (I.left || I.right) { this.go(this.tab + (I.right ? 1 : -1)); return; }
@@ -528,7 +556,7 @@ export class PauseMenu {
   }
   drawStats(ctx) {
     statRows(this.g).forEach((col, c) => col.forEach(([name, val], i) => {
-      const x0 = c ? 206 : 28, x1 = c ? 356 : 178, y = 46 + i * 24;
+      const x0 = c ? 206 : 28, x1 = c ? 356 : 178, y = 45 + i * 22;
       drawText(ctx, name, x0, y, { color: '#b8aa8c', font: PLAIN, scale: 1.15 }); drawText(ctx, val, x1, y, { align: 'right', color: GOLD, font: PLAIN, scale: 1.15 });
       ctx.fillStyle = 'rgba(184,145,63,0.18)'; ctx.fillRect(x0, y + 12, x1 - x0, 1);
       if (name === 'Experience') { const k = clamp(this.g.save.xp / this.g.player.xpNext(), 0, 1); ctx.fillStyle = '#c89a3a'; ctx.fillRect(x0, y + 12, Math.round((x1 - x0) * k), 1); }

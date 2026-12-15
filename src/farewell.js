@@ -5,6 +5,7 @@ import * as D from './dialogue.js';
 import { voiced } from './story.js';
 import { savePages, PAGE_COUNT } from './letters.js';
 import { secretStats, roomStats } from './secrets.js';
+import { levelOf } from './difficulty.js';
 
 const WORDS = {
   'farewell': ['The Lady: Look. The sun still knows the way up.', 'The Lady: You went all the way up that keep for me. Thank you.'],
@@ -29,9 +30,9 @@ export function farewell(g) {
   const pages = savePages(g.save), all = pages.size >= PAGE_COUNT;
   const narr = D.fields(all ? 'ending wenzel' : 'ending after'), after = (narr && narr.LINE) || (all ? ['WENZEL RISES, AND GOES DOWN TO THE CITY.', 'THE SWORD GOES WITH HIM.'] : ['THE STRANGER RISES FROM THE GRAVE.', 'THE SWORD COMES WITH HIM.']);
   // THE CARD: the Pages ([ending more], its line with {FOUND} in it), the secrets and rooms ([ending tally]), and - short of all six Pages - the rest of [ending more]
-  const sec = secretStats(g), rooms = roomStats(g), put = { FOUND: pages.size, TOTAL: PAGE_COUNT, SECRETS: sec.found, SECRETS_TOTAL: sec.total, ROOMS: rooms.percent };
+  const sec = secretStats(g), rooms = roomStats(g), put = { FOUND: pages.size, TOTAL: PAGE_COUNT, SECRETS: sec.found, SECRETS_TOTAL: sec.total, ROOMS: rooms.percent, LEVEL: levelOf(g.save).name };
   const fill = list => list.map(l => l.replace(/\{(\w+)\}/g, (m, k) => (k in put ? put[k] : m)));
   const more = D.lines('ending more') || ['{FOUND} OF {TOTAL} PAGES FOUND.', 'SHE HAS MORE TO SAY.'];
-  const card = { head: fill(more.filter(l => l.includes('{FOUND}'))), tally: fill(D.lines('ending tally') || ['{SECRETS} OF {SECRETS_TOTAL} SECRETS FOUND.', '{ROOMS}% OF THE ROOMS FOUND.']), tail: all ? [] : fill(more.filter(l => !l.includes('{FOUND}'))) };
+  const card = { head: fill(more.filter(l => l.includes('{FOUND}'))), tally: fill(D.lines('ending tally') || ['{SECRETS} OF {SECRETS_TOTAL} SECRETS FOUND.', '{ROOMS}% OF THE ROOMS FOUND.', 'YOU PLAYED ON {LEVEL} DIFFICULTY.']), tail: all ? [] : fill(more.filter(l => !l.includes('{FOUND}'))) };
   return { pages, all, after, card, lines: farewellSections(pages).flatMap(k => D.lines(k) || WORDS[k] || []).map(voiced) };
 }

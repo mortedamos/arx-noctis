@@ -46,6 +46,7 @@ import { LetterReader, markPage, loadLetters, PAGE_COUNT } from './letters.js';
 import { loadDialogue, text as dtext, lines as dlines } from './dialogue.js';
 import { focus as loaderFocus } from './loader.js';
 import { keepStorage } from './pwa.js';
+import { diffOf, levelOf, LEVELS } from './difficulty.js';
 import { openSavePanel } from './savefile.js';
 
 const SAVE_KEY = 'shadowkeep.save.v1';
@@ -60,6 +61,7 @@ const ITEM_IDS = ['br_hp', 'g2_hp', 'g2_atk', 'h2_mp', 'h2_hp', 'c1_chest_u', 'u
   ...['pn_tinct', 'rl_tinct', 'sit_tinct', 'wst_tinct', 'u4_tinct', 'bh_tinct', 'h5_tinct', 'hp_tinct', 'g2_tinct', 'uh_vas', 'sit_vas', 'wst_vas', 'u4_vas1', 'u4_vas2', 'bh_vas1', 'bh_vas2', 'dv_vas', 'well_vas_torch', 'k1_vas'].map(id => id + '_u')];
 
 const newSave = world => ({
+  diff: 0, game: Math.random().toString(36).slice(2, 10),          // (diff: the difficulty, difficulty.js; game: tells one game from another, whatever castle it is in)
   seed: world.seed, room: world.start.room, spawnX: world.start.x * 16 + 8, spawnY: world.start.gy * 16, hp: 60, maxHp: 60, mp: 40, maxMp: 40, atk: 8, level: 1, xp: 0, gold: 0, patch: PATCH.n,
   abilities: { djump: false, dash: false, ember: false, thunder: false }, flags: {}, visited: {}, time: 0, kills: 0, v: 1, gv: GEN_VERSION,
   items: { dagger: 6 }, sel: 'dagger', bestiary: {},                // carried disposable items (see items.js) and the hotbar selection
@@ -192,6 +194,22 @@ export class Game {
   // for what eases toward its mark as it is drawn (a health bar running down, the ghost fading in): the share to move for a picture that covers drawSteps steps, so it takes as long at 30 pictures a second
   ease(k) { return 1 - (1 - k) ** (this.drawSteps || 1); }
 
+  // -------------------------------------------------------------------------------- difficulty (difficulty.js)
+  get level() { return levelOf(this.save); }
+  // THE FASTER CLOCK of Hard and Nightmare: o is given one more step when its share of one has been saved up (at 1.25, every fourth step).  Lights and other one-step effects are held back for it
+  // (fx.quiet), or they would be laid on twice
+  hurry(o, step) {
+    o.extraT = (o.extraT || 0) + this.level.pace - 1; if (o.extraT < 0.999) return; o.extraT -= 1;
+    this.fx.quiet = true; try { step(); } finally { this.fx.quiet = false; }
+  }
+  // one level down, never up.  It holds at once, for what is already in the room too, and is written into the game saved in this browser (if that is this game), so that dying does not bring the old one back;
+  // nothing else of that save is touched
+  lowerDifficulty() {
+    const S = this.save, d = diffOf(S) - 1; if (d < 0) return; S.diff = d; const L = LEVELS[d];
+    for (const e of this.enemies) if (e.hpBase && !e.dead && !e.dying) { const max = Math.max(1, Math.round(e.hpBase * (e.isBoss ? L.bossHp : L.hp))); e.hp = Math.max(1, Math.round(e.hp * max / e.maxHp)); e.maxHp = max; }
+    const s = this.loadSave(); if (s && s.game === S.game && s.seed === S.seed && diffOf(s) > d) { s.diff = d; try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (e) { console.warn('could not keep the difficulty', e); } }
+  }
+
   // -------------------------------------------------------------------------------- helpers used by entities
   popup(x, y, text, color = '#fff', font, life = 55) { this.popups.push({ x, y, text, color, font, life, max: life }); }          // (life: longer for words somebody calls out, so that they can be read)
   banner(title, sub = '', dur = 190, o = {}) { this.bannerObj = { title, sub, t: 0, dur, ...o }; }
@@ -253,8 +271,9 @@ export class Game {
     const C = ENEMY_TYPES[type] || BEAST_TYPES[type] || BOSS_TYPES[type]; if (!C) { console.warn('unknown enemy', type); return null; }
     const x = tx * 16 + 8, y = FLYERS.has(type) || type === 'boss_angel' || type === 'boss_shadow' || type === 'boss_bramble' || type === 'boss_librarian' || type === 'boss_rimewyrm' ? gy * 16 + 8 : gy * 16;
     const e = new C(this, x, y, o); e.typeKey = type;          // (what kind it is: the sound it dies with depends on it)
-    const m = !e.isBoss && !e.talk && !e.calm ? ZONE_HP[this.room && this.room.zone] || 1 : 1; if (m !== 1) { e.hp = e.maxHp = Math.round(e.maxHp * m); e.xp = Math.max(1, Math.round(e.xp * Math.sqrt(m))); }
-    if (e.isBoss) { const [hk, dk] = BOSS_K[this.room && this.room.zone] || [2.5, 1.5]; e.hp = e.maxHp = Math.round(e.maxHp * hk); e.dmg = Math.round(e.dmg * dk); e.dmgK = dk; }
+    // hit points: the zone's share (a master has its own), then the difficulty's.  hpBase is kept, for a difficulty lowered while it lives
+    if (e.isBoss) { const [hk, dk] = BOSS_K[this.room && this.room.zone] || [2.5, 1.5]; e.hpBase = e.maxHp * hk; e.hp = e.maxHp = Math.round(e.hpBase * this.level.bossHp); e.dmg = Math.round(e.dmg * dk); e.dmgK = dk; }
+    else if (!e.talk && !e.calm) { const m = ZONE_HP[this.room && this.room.zone] || 1; if (m !== 1) e.xp = Math.max(1, Math.round(e.xp * Math.sqrt(m))); e.hpBase = e.maxHp * m; e.hp = e.maxHp = Math.max(1, Math.round(e.hpBase * this.level.hp)); }
     this.enemies.push(e); return e;
   }
 
@@ -358,9 +377,9 @@ export class Game {
     for (const id of Object.keys(ITEMS)) addItem(S, id, itemMax(S, id));          // (a full satchel, as full as the vessels allow)
     S.hp = S.maxHp; S.mp = S.maxMp; A.sfx('ability');
   }
-  newGame(seed, code) {
+  newGame(seed, code, diff = 0) {
     if (seed === undefined) { if (this.nextSeed === undefined || this.nextSeed === null) this.prebuild(); seed = this.nextSeed; }
-    this.whenWorld(seed, () => { if (seed === this.nextSeed) { this.nextSeed = null; keepNext(null); } this.world = buildWorld(seed); this.save = newSave(this.world); if (code) this.applyCode(code); this.kills = 0; this.player = new Player(this, 0, 0); this.fx.setStorm(false); this.tellStory(); }); }          // (a new game begins with the scroll of the story, and then on the hill above Prague: see checkOpening)
+    this.whenWorld(seed, () => { if (seed === this.nextSeed) { this.nextSeed = null; keepNext(null); } this.world = buildWorld(seed); this.save = newSave(this.world); this.save.diff = diff; if (code) this.applyCode(code); this.kills = 0; this.player = new Player(this, 0, 0); this.fx.setStorm(false); this.tellStory(); }); }          // (a new game begins with the scroll of the story, and then on the hill above Prague: see checkOpening)
   tellStory() { this.state = 'intro'; this.room = null; this.fx.reset(); this.fx.setAmbient(0, [0, 0, 0], 0.5); this.fx.setAmbientFx('rain'); this.fx.setCamera(0, 0); this.fx.setShake(0, 0); A.play('intro', { fade: 2 }); this.intro = new IntroCrawl(this); }
   continueGame() {
     const s = this.loadSave(); if (!s) return; this.whenWorld(s.seed || 0, () => { this.useSave(s); this.kills = 0; this.player = new Player(this, 0, 0); this.beginPlay(true); });
@@ -370,7 +389,7 @@ export class Game {
     this.loadRoom(S.room, { x: S.spawnX, y: S.spawnY }, 1); S.hp = cont ? S.hp : S.hp; this.fade = 1; this.fadeDir = -1;
   }
   respawn() { // after death: back to the last save
-    const s = this.loadSave(); if (s) this.useSave(s); else { this.save = newSave(this.world); this.save.flags.opening_seen = true; } this.player = new Player(this, 0, 0); this.boss = null; this.slow = 0; this.save.hp = this.save.maxHp; this.save.mp = this.save.maxMp; this.beginPlay(true);
+    const s = this.loadSave(); if (s) this.useSave(s); else { const diff = diffOf(this.save); this.save = newSave(this.world); this.save.flags.opening_seen = true; this.save.diff = diff; } this.player = new Player(this, 0, 0); this.boss = null; this.slow = 0; this.save.hp = this.save.maxHp; this.save.mp = this.save.maxMp; this.beginPlay(true);
   }
   useSave(s) { if (s.flags && s.flags.got_tide) { s.flags.got_alembic = true; delete s.flags.got_tide; }          // (Aqua Regia became the Alembic Strike: whoever had the one has the other)
     if (s.items && s.items.holy) { s.items.salt = Math.min(6, (s.items.salt || 0) + s.items.holy); delete s.items.holy; } if (s.sel === 'holy') s.sel = 'salt';          // (Aqua Vitae became Sal Terrae: the flasks you carried are salt now)
@@ -658,20 +677,25 @@ export class Game {
     }
   }
   updateProjectiles() {
-    const p = this.player;
+    const fast = this.level.pace > 1;
     for (const pr of this.projectiles) {
-      pr.update(this); if (pr.dead) continue;
-      if (pr instanceof Column) continue;
-      const box = pr.box;
-      if (pr.owner === 'player') {
-        if (pr.reflected && this.save.flags.got_signet) this.signetHit(pr, box);          // the Reverberation Signet: what the Lacuna turns aside now wounds
-        if (!pr.reflected) for (const e of this.enemies) if (!e.dead && e.hitBy(box)) { if (e.parry && e.parry(pr, this)) break; if (e.hurt(pr.dmg, pr.vx >= 0 ? 1 : -1, { id: -(this.attackCounter + 5000 + Math.floor(Math.random() * 1e6)), color: '#ffb060', kb: 1.4, fire: !!pr.fireTiles, flame: pr.kind === 'fire' })) { pr.explode(this); break; } }
-        for (const o of this.props) if (o.hit && !o.dead && overlap(box, o.box)) { o.hit(this, pr.dmg, 1); pr.explode(this); break; }
-      } else if (!p.dead && overlap(box, p.hurtbox)) {
-        if (p.hurt(pr.dmg, pr.x, { kb: pr instanceof FirePatch ? 1 : 2 })) { if (!(pr instanceof Shockwave) && !(pr instanceof FirePatch) && !pr.pierce) pr.explode ? pr.explode(this) : (pr.dead = true); }
-      }
+      let gone = false; if (fast && pr.owner === 'enemy' && !pr.still && !pr.dead) this.hurry(pr, () => { this.stepShot(pr); gone = pr.dead; });          // (what moves runs on the faster clock; what only stands and burns does not)
+      if (!gone) this.stepShot(pr);
     }
     this.projectiles = this.projectiles.filter(p => !p.dead);
+  }
+  stepShot(pr) {
+    const p = this.player;
+    pr.update(this); if (pr.dead) return;
+    if (pr instanceof Column) return;
+    const box = pr.box;
+    if (pr.owner === 'player') {
+      if (pr.reflected && this.save.flags.got_signet) this.signetHit(pr, box);          // the Reverberation Signet: what the Lacuna turns aside now wounds
+      if (!pr.reflected) for (const e of this.enemies) if (!e.dead && e.hitBy(box)) { if (e.parry && e.parry(pr, this)) break; if (e.hurt(pr.dmg, pr.vx >= 0 ? 1 : -1, { id: -(this.attackCounter + 5000 + Math.floor(Math.random() * 1e6)), color: '#ffb060', kb: 1.4, fire: !!pr.fireTiles, flame: pr.kind === 'fire' })) { pr.explode(this); break; } }
+      for (const o of this.props) if (o.hit && !o.dead && overlap(box, o.box)) { o.hit(this, pr.dmg, 1); pr.explode(this); break; }
+    } else if (!p.dead && overlap(box, p.hurtbox)) {
+      if (p.hurt(pr.dmg, pr.x, { kb: pr instanceof FirePatch ? 1 : 2 })) { if (!(pr instanceof Shockwave) && !(pr instanceof FirePatch) && !pr.pierce) pr.explode ? pr.explode(this) : (pr.dead = true); }
+    }
   }
 
   // THE REVERBERATION SIGNET (the Black Knight's): a shot knocked aside with the Lacuna Shard hurts whatever it flies into, as hard as the arm that turned it (his sword's power), or as hard as it was if that is harder.  The masters of the
@@ -888,7 +912,8 @@ export class Game {
     this.cloth.pass(p, this.frame);
     const cam = this.camera, ccx = cam.x + W / 2, ccy = cam.y + H / 2;
     const still = !!(this.cutscene && this.cutscene.scene);          // (during a scripted scene the monsters neither move nor attack)
-    if (!still) for (const e of this.enemies) { if (e.dead) continue; if (e.isBoss || e.always || (Math.abs(e.x - ccx) < 380 && Math.abs(e.cy - ccy) < 240)) e.update(); }          // (always: it goes its way whether he is looking or not - the Ballroom's dancers, and the thing that holds the Lady)
+    const fast = this.level.pace > 1;
+    if (!still) for (const e of this.enemies) { if (e.dead) continue; if (e.isBoss || e.always || (Math.abs(e.x - ccx) < 380 && Math.abs(e.cy - ccy) < 240)) { if (fast && e.canHurry()) this.hurry(e, () => e.update()); if (!e.dead) e.update(); } }          // (always: it goes its way whether he is looking or not - the Ballroom's dancers, and the thing that holds the Lady)
     if (this.frame % 12 === 0) for (const e of this.enemies) if (!e.dead && Math.abs(e.x - ccx) < W / 2 + 16 && Math.abs(e.cy - ccy) < H / 2) noteSeen(this, e);          // (the bestiary notes what you can see)
     this.enemies = this.enemies.filter(e => !e.dead || (e.isBoss && false));
     if (!still) this.updateProjectiles();

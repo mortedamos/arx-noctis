@@ -125,10 +125,11 @@ LINE: THE SWORD GOES WITH HIM.
 {FOUND} OF {TOTAL} PAGES FOUND.
 SHE HAS MORE TO SAY.
 
-; ...and on the same card, under the Pages ({SECRETS} and {SECRETS_TOTAL} are the secrets, {ROOMS} is the share of rooms found, out of 100)
+; ...and on the same card, under the Pages ({SECRETS} and {SECRETS_TOTAL} are the secrets, {ROOMS} is the share of rooms found, out of 100, {LEVEL} is Normal, Hard or Nightmare)
 [ending tally]
 {SECRETS} OF {SECRETS_TOTAL} SECRETS FOUND.
 {ROOMS}% OF THE ROOMS FOUND.
+YOU PLAYED ON {LEVEL} DIFFICULTY.
 
 [chase]
 The Lady: The flames are right behind you! Jump! Climb higher!

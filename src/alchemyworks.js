@@ -67,6 +67,7 @@ export class Flask {
 }
 
 export class Quicksilver {
+  get still() { return true; }          // (it stands where it was put: not hurried on the harder levels - game.js)
   constructor(x, floor, dmg = 8) {
     this.x = x; this.y = floor; this.dmg = dmg; this.t = 0; this.dead = false; this.owner = 'enemy'; this.pierce = true; this.reflected = true; this.destructible = false; this.h = null; this.FORM = 22; this.LIFE = 330;
   }

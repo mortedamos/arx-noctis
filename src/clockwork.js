@@ -200,7 +200,7 @@ function rodArt() {          // one length of the rod: two brass bars joined by 
 export class Pendulum {
   // x: the middle of the swing; floor: the floor's height; swings: how many times it crosses; side: the end it starts from (-1 left, 1 right); half: frames to cross once
   constructor(x, floor, o = {}) {
-    this.px = x; this.floor = floor; this.py = floor - 440; this.L = floor - 24 - this.py; this.amp = Math.asin((o.reach || 178) / this.L); this.swings = o.swings || 3; this.half = o.half || 90; this.side = o.side || 1; this.dmg = o.dmg || 20; this.warn = o.warn || 60; this.t = 0; this.done = false; this.ang = this.side * this.amp; this.alpha = 0; this.passed = -1; this.clear = 0;
+    this.px = x; this.floor = floor; this.py = floor - 440; this.L = floor - 24 - this.py; this.amp = Math.asin((o.reach || 178) / this.L); this.swings = o.swings || 3; this.half = o.half || 90; this.side = o.side || 1; this.dmg = o.dmg || 20; this.warn = o.warn || 60; this.marks = o.marks !== false; this.t = 0; this.done = false; this.ang = this.side * this.amp; this.alpha = 0; this.passed = -1; this.clear = 0;
   }
   bob(ang = this.ang) { return [this.px + Math.sin(ang) * this.L, this.py + Math.cos(ang) * this.L]; }
   // the part of it that cuts: the blade (a box round the crescent)
@@ -226,7 +226,7 @@ export class Pendulum {
   draw(ctx, cx, cy) {
     const t = this.t;
     ctx.save(); ctx.imageSmoothingEnabled = false;
-    if (t <= this.warn) {          // the whole path it will take, dotted in the air, and the stretch of floor where it comes low enough to hit a standing man
+    if (t <= this.warn && this.marks) {          // the whole path it will take, dotted in the air, and the stretch of floor where it comes low enough to hit a standing man
       const k = t / this.warn;
       ctx.globalAlpha = 0.5 + 0.5 * k;
       for (let i = -18; i <= 18; i++) { if ((i + 18 + Math.floor(t / 4)) % 2) continue; const [x, y] = this.bob(this.amp * i / 18), px = Math.round(x - cx), py = Math.round(y - cy) + 12; ctx.fillStyle = '#1a0c04'; ctx.fillRect(px - 3, py - 3, 6, 6); ctx.fillStyle = '#ffe0a0'; ctx.fillRect(px - 2, py - 2, 4, 4); }
