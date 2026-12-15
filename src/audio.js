@@ -14,7 +14,7 @@ const SAMPLES = { record_scratch: 'assets/sfx/record_scratch.mp3' };
 export const GFX = ['low', 'medium', 'high'];
 export const Audio_ = {
   ctx: null, master: null, sfxGain: null, noiseBuf: null,
-  settings: { music: 0.7, sfx: 0.8, muted: false, hints: true, cloak: true, buzz: true },     // hints = show boss attack icons + names;  buzz = the touch buttons vibrate (touch.js)
+  settings: { music: 0.7, sfx: 0.8, muted: false, cloak: true, buzz: true },     // buzz = the touch buttons vibrate (touch.js)
   tracks: {},          // id -> { file, type }
   available: null,     // Map (lowercase name -> real name) of the files in music/, when they can be listed (a local server, or music/files.json)
   cur: null, outgoing: [], want: null, failed: new Set(), duck: 1, duckTarget: 1, indoor: 1, indoorTarget: 1, hush: 1, stingEl: null, lastSfx: {}, unlocked: false, blurred: false,

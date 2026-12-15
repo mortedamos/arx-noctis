@@ -184,10 +184,10 @@ A gamepad also works (A jump, X attack, B dash, Y use selected, bumpers move the
   the optional **Reflection**: a second door on the upper floor of the Entrance Hall opens on the Mirror Room, where a great gilt mirror hangs on the back wall and shows you, mirrored, doing whatever you do. Walk in front of it and meet your reflection in the middle: the glass
   cracks and your reflection crashes out of it in silver and violet, with red eyes. It fights with a sword (a two-blow combo, three in the second half), a **shadow dash** that cuts as it ends, a leap,
   and the same items you carry: **daggers** (duck under them), a **torch** and **salt**, violet (lobbed at where you stand: the landing spot is marked) and a homing **magic arrow**
-  (cut it down, or outrun it) - and it binds its wounds with a **bandage** when it can find a quiet moment: that is your opening. It leaves a mana container. Every attack is telegraphed: an **icon and name** appear over the boss about a second before it
+  (cut it down, or outrun it) - and it binds its wounds with a **bandage** when it can find a quiet moment: that is your opening. It leaves a mana container. On Normal difficulty every attack is telegraphed: an **icon and name** appear over the boss about a second before it
   acts, then a coloured aura, a warning sound and a **danger zone** (charge lane, breath sweep, landing marker, slam
   area, lightning/flame columns) show during the windup. The boss is open to counter-attack after each move.
-  Turn the icons/names off in Options > Boss Hints if you want a purer challenge (zones and sounds stay).
+  Hard and Nightmare leave the icon, name, sound and zones out.
 * **Metroidvania progression:** Double Jump (Aether), Quicksilver Step (dash), Sulphur (fire - burns barricades) and Vitriol
   (lightning - shatters crystal). Several secrets (Elixirs Vitae, Quintessences, Sal Martis) are only reachable once
   you own the right power, so backtracking pays off. Levels, XP and item drops included. **Stone statues** are the breakable

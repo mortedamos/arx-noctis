@@ -381,7 +381,7 @@ export class TitleScreen {
       drawText(ctx, Input.touchOn ? 'UP / DOWN SCROLL     TAP TO GO BACK' : 'UP / DOWN SCROLL     ESC BACK', W / 2, H - 14, { align: 'center', color: DIM });
     }
     else if (this.mode === 'level') this.drawLevel(ctx);
-    else if (this.mode === 'options') { panel(ctx, 60, 66, W - 120, 148); drawText(ctx, 'OPTIONS', W / 2, 73, { align: 'center', scale: 1.5, color: GOLD, outline: '#000', font: PLAIN }); this.opts.draw(ctx, 84, 92, this.opts.gap, 'left'); }
+    else if (this.mode === 'options') { panel(ctx, 60, 66, W - 120, 36 + this.opts.items.length * 14); drawText(ctx, 'OPTIONS', W / 2, 73, { align: 'center', scale: 1.5, color: GOLD, outline: '#000', font: PLAIN }); this.opts.draw(ctx, 84, 92, this.opts.gap, 'left'); }
     else if (this.mode === 'seed') {
       panel(ctx, 40, 6, W - 80, 188);
       drawText(ctx, 'BEGIN A NEW GAME', 148, 23, { color: GOLD, outline: '#000', scale: 1.35 });          // the first way: just begin (the key beside these words)
@@ -410,19 +410,18 @@ export class TitleScreen {
 const PLAIN = 'hand';
 // the next Graphics level up (d 1) or down (-1), going round
 function stepGraphics(d) { const i = GFX.indexOf(A.settings.gfx || 'high'); A.settings.gfx = GFX[(i + d + GFX.length) % GFX.length]; A.save(); if (window.game) window.game.applyGraphics(); }
-function optionsMenu(onBack, g) {
+function optionsMenu(onBack) {
   const onOff = v => (v ? 'On' : 'Off'), menu = new Menu([
     { label: 'Music', bar: () => A.settings.music, adjust: d => A.setVolume('music', A.settings.music + d * 0.1) },
     { label: 'Sound', bar: () => A.settings.sfx, adjust: d => { A.setVolume('sfx', A.settings.sfx + d * 0.1); A.sfx('select'); } },
     { label: 'Mute', val: () => onOff(A.settings.muted), action: () => A.toggleMute() },
-    { label: 'Boss hints', val: () => (g && !g.level.tells ? 'Off on ' + g.level.name : onOff(A.settings.hints)), action: () => { A.settings.hints = !A.settings.hints; A.save(); } },
     { label: 'White cloak', val: () => onOff(A.settings.cloak), action: () => { A.settings.cloak = !A.settings.cloak; A.save(); } },
     { label: 'Graphics', val: () => ({ low: 'Low', medium: 'Medium' })[A.settings.gfx] || 'High', adjust: d => stepGraphics(d), action: () => stepGraphics(1) },          // (see game.js, GRAPHICS)
     { label: 'Touch pad', val: () => onOff(Touch.on), action: () => Touch.show(!Touch.on, true) },
     ...(Touch.canBuzz ? [{ label: 'Vibration', val: () => onOff(A.settings.buzz !== false), action: () => { A.settings.buzz = A.settings.buzz === false; A.save(); Touch.buzz(); } }] : []),          // (the buzz of the touch buttons; turned on, it is felt at once)
     { label: 'Back', action: onBack },
   ]);
-  menu.font = PLAIN; menu.gap = menu.items.length > 9 ? 12 : menu.items.length > 8 ? 13 : 14; return menu;          // (with the ninth and tenth rows, the rows close up a little to stay in the box)
+  menu.font = PLAIN; menu.gap = 14; return menu;          // (the box it is drawn in is as tall as its rows: seven, or eight where there is a Vibration row)
 }
 export function controlsScreen(ctx) {
   panel(ctx, 36, 14, W - 72, H - 28, 0.96); drawText(ctx, 'CONTROLS', W / 2, 22, { align: 'center', color: GOLD, scale: 2, font: PLAIN });          // (the headings in capitals, as on the credits: this face's mixed case makes a heading look all small)
@@ -486,7 +485,7 @@ function statRows(g) {
 
 export class PauseMenu {
   constructor(g) {
-    this.g = g; this.mode = 'main'; this.tab = 0; this.sel = [0, 0, 1, 0, 0]; this.top = 0; this.hit = []; this.opts = optionsMenu(() => { this.mode = 'main'; }, g);
+    this.g = g; this.mode = 'main'; this.tab = 0; this.sel = [0, 0, 1, 0, 0]; this.top = 0; this.hit = []; this.opts = optionsMenu(() => { this.mode = 'main'; });
     this.note = null; this.armed = 0; this.lowArmed = 0;          // (a line of feedback under the menu - { text, bad, t } - and the countdown of a QUICK LOAD that has been asked for once)
     const say = (text, bad = false) => { this.note = { text, bad, t: 170 }; };
     this.main = new Menu([{ label: 'Resume', action: () => g.resume() }, { label: 'Map', action: () => g.openMap() }, { label: 'Bestiary', action: () => { this.mode = 'bestiary'; this.best = new BestiaryScreen(g, () => { this.mode = 'main'; }); } },
@@ -534,7 +533,7 @@ export class PauseMenu {
   }
   draw(ctx) {
     ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, 0, W, H);
-    if (this.mode === 'options') { panel(ctx, 70, 40, W - 140, 150); drawText(ctx, 'OPTIONS', W / 2, 47, { align: 'center', scale: 1.5, color: GOLD, outline: '#000', font: PLAIN }); this.opts.draw(ctx, 94, 68, this.opts.gap, 'left'); return; }
+    if (this.mode === 'options') { panel(ctx, 70, 40, W - 140, 38 + this.opts.items.length * 14); drawText(ctx, 'OPTIONS', W / 2, 47, { align: 'center', scale: 1.5, color: GOLD, outline: '#000', font: PLAIN }); this.opts.draw(ctx, 94, 68, this.opts.gap, 'left'); return; }
     if (this.mode === 'bestiary') { this.best.draw(ctx); return; }
     if (this.mode === 'reader') { this.reader.draw(ctx); return; }
     if (this.mode === 'controls') { controlsScreen(ctx); return; }

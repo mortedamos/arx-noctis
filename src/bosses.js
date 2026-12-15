@@ -1,7 +1,7 @@
 // Bosses.  Each fight: dormant -> (player approaches) intro/seal doors/music -> pattern loop -> dying sequence -> relic reward.
 //
 // TELEGRAPHING - every attack announces itself three ways so it can be read and dodged:
-//   1. an ICON + NAME floats over the boss during the last ~50 frames of its rest period (toggle: Options > Boss Hints)
+//   1. an ICON + NAME floats over the boss during the last ~50 frames of its rest period
 //   2. a coloured aura, a warning sound and (for most attacks) a DANGER ZONE painted on the floor/air during the windup
 //   3. a windup that always lasts at least ~0.75s before anything can hurt you; after an attack the boss is open for a beat
 // Passive body contact only does a fraction of damage; the full amount is reserved for the moment the attack is live.
@@ -376,7 +376,7 @@ export class Boss extends Enemy {
     }
   }
   drawIntent(ctx, cx, cy) {
-    if (!this.intent || !A.settings.hints || !this.g.level.tells || this.dying) return; const info = ATTACKS[this.intent]; if (!info) return;
+    if (!this.intent || !this.g.level.tells || this.dying) return; const info = ATTACKS[this.intent]; if (!info) return;
     const x = Math.round(this.x - cx), y = Math.round(Math.max(40, this.y - this.h - 22 - cy)), t = this.t, col = rgba(info.rgb, 1), pulse = 0.55 + 0.45 * Math.sin(t * 0.35);
     ctx.fillStyle = 'rgba(8,4,14,0.82)'; ctx.fillRect(x - 13, y - 13, 26, 26); ctx.strokeStyle = rgba(info.rgb, 0.45 + 0.55 * pulse); ctx.lineWidth = 1; ctx.strokeRect(x - 12.5, y - 12.5, 25, 25);
     if (info.icon) drawSheet(ctx, 'icons', ICON.indexOf(info.icon), x, y, { ay: 0.5, scale: 1.4 }); else if (info.sheet) drawSheet(ctx, info.sheet, Math.floor(t / 6) % 4, x, y, { ay: 0.5, scale: 1.4 });
@@ -1736,7 +1736,7 @@ export class BossVampire extends Boss {
   }
   drawIntent(ctx, cx, cy) {
     if (!this.holding) return super.drawIntent(ctx, cx, cy);
-    const p = this.g.player, n = this.need, x = Math.round(p.x - cx), y = Math.round(p.y - cy - 78);          // (shown whatever the hints setting: without it there is no knowing how to get free)
+    const p = this.g.player, n = this.need, x = Math.round(p.x - cx), y = Math.round(p.y - cy - 78);          // (shown on every difficulty: without it there is no knowing how to get free)
     drawText(ctx, Input.touchOn ? 'TAP THE SWORD!' : 'TAP ATTACK!', x, y - 9, { align: 'center', color: this.t % 16 < 8 ? '#ffffff' : '#ffc890', outline: '#000' });
     for (let i = 0; i < n; i++) { const bx = x - n * 4 + i * 8; ctx.fillStyle = '#000'; ctx.fillRect(bx - 1, y + 1, 7, 5); ctx.fillStyle = i < this.mash ? '#ffd860' : '#6a1824'; ctx.fillRect(bx, y + 2, 5, 3); }
   }
