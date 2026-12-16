@@ -374,6 +374,7 @@ export class TitleScreen {
       this.main.draw(ctx, W / 2, 104);
       if (this.homeHint) drawText(ctx, 'KEEP YOUR SAVE: SHARE > ADD TO HOME SCREEN', W / 2 - 6, H - 12, { align: 'center', color: '#b5a47a', scale: 0.85 });          // (see savefile.js; small, to clear the build number in the corner)
       else drawText(ctx, Input.touchOn ? 'TAP AN ITEM' : 'ENTER / Z TO SELECT', W / 2, H - 13, { align: 'center', color: DIM });
+      drawText(ctx, '© 2026 ArxNWorks', 3, H - 8, { color: '#6a6280', alpha: 0.8, scale: 0.7, font: 'mixed' });          // (the copyright notice, bottom left, across from the build number; the full wording is at the end of credits.txt)
     }
     else if (this.mode === 'credits') {
       const c = this.cr; ctx.fillStyle = 'rgba(6,4,14,0.95)'; ctx.fillRect(0, 0, W, H); drawText(ctx, 'CREDITS', W / 2, 12, { align: 'center', scale: 1.8, color: GOLD, outline: '#000', font: 'hand' });

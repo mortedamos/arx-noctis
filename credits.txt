@@ -41,6 +41,18 @@ The game's code was written with the help of an AI assistant (Claude, by Anthrop
 
 ---
 
+## Playtesters
+
+Special thanks to our Arx Noctis playtesters.
+
+Dix Colombes
+NedZep
+Alexander Nicolen
+Sarah Nicolen
+Patricia Wehrle
+
+---
+
 # ART
 ## Luis Zuno (Ansimuz) - CC0
 Gothicvania Patreon's Collection
@@ -71,14 +83,20 @@ More from the author - luizmelo.itch.io
 ## Chloe Wolfe - CC BY 4.0
 Castlevania-esque Tilemap (Stone and Bricks)
 opengameart.org/content/castlevania-esque-tilemap-stone-and-bricks
+Cropped and rearranged for this game.
+creativecommons.org/licenses/by/4.0
 
 ## Balmer, with Redshrike - CC BY 3.0
 Bosses and Monsters Spritesheets (Ars Notoria)
 opengameart.org/content/bosses-and-monsters-spritesheets-ars-notoria
+Cropped, rearranged and recoloured for this game.
+creativecommons.org/licenses/by/3.0
 
 ## Emcee Flesher - OGA-BY 3.0
 Super Dead Gunner: Cyber-tooth
 opengameart.org/content/super-dead-gunner-cyber-tooth-enemy
+Sliced and put back together for this game.
+opengameart.org/content/oga-by-30-faq
 
 ## CaptainSkolot - Magic Books pack (itch.io)
 Magic Book pixel-art grimoires, captainskolot.itch.io/magic-books-pixelart-pixel-art-sprite-grimoire-pack-for-rpg-fantasy
@@ -159,6 +177,7 @@ freesound.org, opengameart.org, kenney.nl, pixabay.com and freesoundslibrary.com
 
 ## CC BY 4.0 - Free Sounds Library (credit asked for)
 Trimmed, level-matched and re-encoded for the game.
+creativecommons.org/licenses/by/4.0
 
 Evil Laugh Sound Effect
 freesoundslibrary.com/evil-laugh-sound-effect
@@ -521,13 +540,20 @@ pixabay.com/sound-effects/film-special-effects-item-pickup-3-540193
 Made with Suno
 suno.com/@abstractchord957
 
-Full Album at:
-suno.com/album/468ee47b-014a-4b98-9cd2-02b9469f55a8
+Full Soundtrack Available
 
 ---
 
 # STORY
 Story by Shawn Nicolen
+
+---
+
+# COPYRIGHT
+Arx Noctis © 2026 ArxNWorks
+The story, writing, code and artwork made for this game belong to ArxNWorks. All rights reserved.
+
+Other art, fonts, sounds and code libraries belong to their creators and remain under their own licences, listed above.
 
 ---
 
