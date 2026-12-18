@@ -151,9 +151,9 @@ const SPEC = {
   wf: { kind: 'shaft', zone: 7, name: 'The Weeping Falls', w: [28, 32], T: 7, S: 6, G: 6, levels: [3, 3], bends: [0, 0], lastOpen: 'M', bottomEdge: true, bottomSpur: true, floorPools: true, cascades: true, signpost: 'falls', signText: 'TO THE LEFT - THE WAYSTONE.  TO THE RIGHT - THE SHRINE.', torchEvery: 2, abilities: ['djump'], theme: 'swamp', opts: { ...LOOK[7], ambient: 0.4, weather: null, fog: 0.35 }, foes: [] },
   sf: { kind: 'sanctuary', zone: 7, name: 'Falls Shrine', openL: true },
   // between the Drowned Boardwalk and the Mother, THE BLACK WATER: a river crossed on a raft (ferry.js) - a long ride, with things that climb aboard, spiders that let themselves down, bats, drowned ghosts, and smiles that watch from the dark and
-  // spit what the wizards throw.  On the far bank a waystone, an altar to save at (so that a death to the Mother does not mean the ride again), and a find; the Hollow lies just past it.
+  // spit what the wizards throw.  On the far bank a waystone and a find (no altar to save at); the Hollow lies just past it.
   rv: { kind: 'river', zone: 7, name: 'The Black Water', theme: 'swamp', abilities: ['djump'], opts: { ...LOOK[7], ambient: 0.36, weather: null, fog: 0.3, wisps: 2 } },
-  rl: { kind: 'teleport', zone: 7, name: 'Waystone Far Bank', outdoor: true, altar: true, w: [30, 32], find: { kind: 'tinctura', id: 'rl_tinct' }, abilities: ['djump'], opts: LOOK[7] },
+  rl: { kind: 'teleport', zone: 7, name: 'Waystone Far Bank', outdoor: true, w: [30, 32], find: { kind: 'tinctura', id: 'rl_tinct' }, abilities: ['djump'], opts: LOOK[7] },
   tm: { kind: 'teleport', zone: 7, name: 'Waystone Pools', outdoor: true, deadLeft: true, abilities: ['djump'], opts: LOOK[7] },
   sw: { kind: 'sanctuary', zone: 7, name: 'Boardwalk Chapel', parent: 'w2' },
   vw: { kind: 'interior', zone: 7, name: "The Ferryman's Vault", parent: 'w2', look: 'vault', theme: 'hall', ambient: 0.42, tint: [0.0, 0.06, 0.03], npcs: [0, 0], chest: { kind: 'mpup', id: 'vw_chest' } },
@@ -1631,14 +1631,13 @@ function genRiver(id, spec, r) {
 // A calm, enemy-free room in the zone's own look (open sky in the outdoor zones) with the waystone in the middle.  Walking up to it attunes it; UP opens the travel map.
 function genTeleport(id, spec, r) {
   const W = r.i(...(spec.w || [26, 32])), H = 14, BASE = 12, outdoor = !!spec.outdoor, cx = W >> 1;
-  const b = new B(id, spec.name, spec.zone, W, H, { ...spec.opts, music: 'save', theme: spec.theme, ...(spec.altar ? { save: true } : {}) });
+  const b = new B(id, spec.name, spec.zone, W, H, { ...spec.opts, music: 'save', theme: spec.theme });
   b.floor(0, W, BASE); if (!outdoor) b.ceil(0, W, 2);
   b.e('waystone', cx, BASE, { id: 'tp_' + id }); if (ZONES[spec.zone].theme !== 'ice') b.d('brazier', cx - 7, BASE).d('brazier', cx + 7, BASE);          // (no fires in the wilderness of the Frozen Caverns: ghostly wisps light it)
   if (spec.deadLeft) b.rect(0, 2, 2, BASE - 2);          // (a chamber with one way in: stone at its other end)
   if (spec.deadRight) b.rect(W - 2, 2, 2, BASE - 2);
   if (spec.find) b.e('chest', W - 5, BASE, { contents: spec.find.kind, id: spec.find.id });          // (a chest past the stone: the reward for the way here)
-  if (spec.altar) b.e('altar', cx - 4, BASE);          // (a stone to travel by AND an altar to save at: the far bank of the Black Water, at the Mother's door)
-  const meta = { abilities: [...(spec.abilities || [])], back: BACK[spec.zone], entry: { L: spec.doorL || spec.deadLeft ? null : { tx: 1, gy: BASE }, R: spec.deadRight ? null : { tx: spec.exitGate ? W - 4 : W - 2, gy: BASE } }, must: [{ tx: cx, gy: BASE, name: 'waystone' }, ...(spec.altar ? [{ tx: cx - 4, gy: BASE, name: 'altar' }] : [])], items: [], start: { tx: 3, gy: BASE } };
+  const meta = { abilities: [...(spec.abilities || [])], back: BACK[spec.zone], entry: { L: spec.doorL || spec.deadLeft ? null : { tx: 1, gy: BASE }, R: spec.deadRight ? null : { tx: spec.exitGate ? W - 4 : W - 2, gy: BASE } }, must: [{ tx: cx, gy: BASE, name: 'waystone' }], items: [], start: { tx: 3, gy: BASE } };
   if (spec.exitGate) b.rect(W - 1, BASE - 3, 1, 3, GATE[spec.exitGate]);                                                              // (a wall across the way on - ice, that only fire melts - at the far end)
   if (spec.doorL) { b.door(4, BASE, spec.doorL.to, 3, BASE, spec.doorL.kind || 'crypt'); patchDoor(b, spec.doorL); }                   // (a branch's first room is entered by a door from the crossroads)
   b.def.meta = meta; b.def.entries = { L: meta.entry.L, R: meta.entry.R };

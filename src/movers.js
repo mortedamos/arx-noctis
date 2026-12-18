@@ -4,12 +4,12 @@
 // Two kinds are dangerous.  A CRUMBLING slab (def.crumble) shakes for two thirds of a second after you land on it, then drops away and comes back a few seconds later.  A STEAM-VENT slab (def.vent) has a grille in
 // the middle: it hisses first, then blasts a column of scalding steam over its middle for half a second (the ends of the slab are safe).
 // (Player.update carries a rider with the platform before it moves, and calls land() after its normal movement.)
-import { gearSprite } from './world.js';
+import { drawGear } from './gearart.js';
 import { Audio_ as A } from './audio.js';
 
 const TAU = Math.PI * 2, SLAB_H = 9;
 
-// colours: plate, bright standing edge, highlight, plate underside, truss body, truss gaps, rivet dark/light, rail and its glint, sleepers, cog style (see gearSprite)
+// colours: plate, bright standing edge, highlight, plate underside, truss body, truss gaps, rivet dark/light, rail and its glint, sleepers, cog style (see drawGear)
 const PAL = {
   brass: { plate: '#7a5a22', edge: '#e8c66a', hl: '#fff0b0', low: '#4a3310', body: '#2a1c0a', dark: '#12090a', rivD: '#2a1c0a', rivL: '#d8b050', rail: '#1c1409', railHi: '#4a3516', tie: '#6a4c1c', link: ['#6a4c1c', '#2a1c0a'], cog: 0 },
   stone: { plate: '#5b5d6c', edge: '#b4b8cc', hl: '#e6e8f6', low: '#33343e', body: '#22222c', dark: '#0e0e14', rivD: '#1c1c24', rivL: '#9a9eb4', rail: '#16161c', railHi: '#3a3a48', tie: '#50505e', link: ['#6a6a7c', '#22222c'], cog: 1 },
@@ -77,7 +77,7 @@ export class Movers {
   }
   // the rail it runs along: a groove with a small turning cog at each end (sideways), or a chain up to a cog under the ceiling (up and down)
   track(ctx, d, vertical, cx, cy, s, pal) {
-    const cog = (x, y, r, dir) => { const sp = gearSprite(r, 8, pal.cog); ctx.save(); ctx.translate(Math.round(x - cx), Math.round(y - cy)); ctx.rotate(dir * (s * 5 + (d.ph || 0))); ctx.drawImage(sp, -sp.width / 2, -sp.height / 2); ctx.restore(); };
+    const cog = (x, y, r, dir) => drawGear(ctx, x - cx, y - cy, r, 8, pal.cog, dir * (s * 5 + (d.ph || 0)));
     if (vertical) {
       const x = d.x0, top = Math.min(d.y0, d.y1), bot = Math.max(d.y0, d.y1), px = Math.round(x - cx), ry = Math.round(top - cy) - 40, rh = Math.round(bot - top) + 52;
       ctx.fillStyle = pal.rail; ctx.fillRect(px - 14, ry, 3, rh); ctx.fillRect(px + 11, ry, 3, rh);                           // two guide rails

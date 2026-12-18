@@ -8,6 +8,7 @@ import { drawHanging, isBanner } from './banner.js';
 import { IMG, SHEET, drawSheet } from './assets.js';
 import { extra, TILE } from './world.js';
 import { T } from './util.js';
+import { drawGear } from './gearart.js';
 import { drawFramedPortrait, FH } from './portraitart.js';
 import { orlojTower, TOWER_W, TOWER_H } from './orlojtower.js';
 import { keepGate, KEEP_W, KEEP_H } from './keepgate.js';
@@ -103,19 +104,9 @@ export function platesOver(room) {
   return [...found.values()];
 }
 
-// a turning brass cogwheel (the Orloj Tower's works): a toothed rim, six spokes and a hub.  r = radius, n = teeth, spin = radians a frame (the sign is the direction), a = its opacity
+// a turning brass cogwheel (the Orloj Tower's works): a toothed rim, spokes and a hub.  r = radius, n = teeth, spin = radians a frame (the sign is the direction), a = its opacity
 function drawCog(g, x, y, r, n, ang, a) {
-  const root = r * 0.86, pal = ['#8a6a2c', '#5d4519', '#33260f', '#b99444'];
-  g.save(); g.translate(x, y); g.rotate(ang); g.globalAlpha = a;
-  g.fillStyle = pal[1]; g.beginPath();
-  for (let i = 0; i < n; i++) { const a0 = i / n * Math.PI * 2, w = Math.PI / n * 0.62; g.lineTo(Math.cos(a0 - w) * root, Math.sin(a0 - w) * root); g.lineTo(Math.cos(a0 - w * 0.7) * r, Math.sin(a0 - w * 0.7) * r); g.lineTo(Math.cos(a0 + w * 0.7) * r, Math.sin(a0 + w * 0.7) * r); g.lineTo(Math.cos(a0 + w) * root, Math.sin(a0 + w) * root); }
-  g.closePath(); g.fill();
-  g.fillStyle = pal[2]; g.beginPath(); g.arc(0, 0, root * 0.78, 0, Math.PI * 2); g.fill();                          // the open centre, with spokes across it
-  g.strokeStyle = pal[0]; g.lineWidth = Math.max(2, r * 0.09); for (let i = 0; i < 6; i++) { const a0 = i / 6 * Math.PI * 2; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a0) * root * 0.8, Math.sin(a0) * root * 0.8); g.stroke(); }
-  g.strokeStyle = pal[0]; g.lineWidth = Math.max(1.5, r * 0.07); g.beginPath(); g.arc(0, 0, root * 0.8, 0, Math.PI * 2); g.stroke();
-  g.fillStyle = pal[3]; g.beginPath(); g.arc(0, 0, Math.max(2, r * 0.16), 0, Math.PI * 2); g.fill();
-  g.strokeStyle = 'rgba(255,235,170,0.4)'; g.lineWidth = 1; g.beginPath(); g.arc(0, 0, r * 0.93, Math.PI * 1.15, Math.PI * 1.5); g.stroke();       // a glint along the rim
-  g.restore();
+  const was = g.globalAlpha; g.globalAlpha = a; drawGear(g, x, y, r, n, 0, ang); g.globalAlpha = was;          // (painted pixel by pixel in gearart.js, and never rotated as a bitmap)
 }
 
 // ALCHEMICAL SYMBOLS for the sigils on a sealed door (each boss that must fall has its own): sulphur, water, salt, air, earth, and for the Reliquary the skull.  Strokes only, about 12 px tall, centred on (x, y).

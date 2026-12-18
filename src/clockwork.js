@@ -1,7 +1,7 @@
 // The works of the Brazen Hierophant: the PENDULUM he sets swinging and THE HOURS (two great hands of light, and a third that sweeps the whole dial).  Here too is the cog BELT the Boiler Golem's floor turns into.
 // The solid things are painted dot by dot at the game's own scale and then turned, so that they sit with the sprites; the light they give off is the effects layer's.
 // None of them is a projectile: he owns them (see BossColossus), so no sword, Lacuna Shard or boss damage factor touches them.  Their damage is whatever he hands them.
-import { gearSprite } from './world.js';
+import { drawGear } from './gearart.js';
 import { Audio_ as A } from './audio.js';
 import { COLORS } from './fx.js';
 import { drawText } from './font.js';
@@ -112,7 +112,7 @@ export class ClockHands {
     else if (this.phase === 'sweep') { for (let i = 3; i >= 1; i--) hand('second', this.second - i * 3.5 * DEG, 0.2 - i * 0.045); hand('second', this.second, 1); }
     else if (this.phase === 'out') hand('second', 0, 0.9 * fade);
     // the boss of the dial
-    ctx.globalAlpha = born * fade; const sp = gearSprite(15, 10, 0); ctx.translate(x, y); ctx.rotate(this.t * 0.02); ctx.drawImage(sp, -sp.width / 2, -sp.height / 2);
+    ctx.globalAlpha = born * fade; drawGear(ctx, x, y, 15, 10, 0, this.t * 0.02);
     ctx.restore();
   }
 }
@@ -163,7 +163,7 @@ export class TurnBack {
     hand('hour', this.ha, great); hand('minute', this.ma, great);
     if (this.phase === 'fade') { hand('second', 0, 0.15 + 0.55 * t / a); const k = t % 20; ctx.globalAlpha = 0.9; ctx.fillStyle = '#ffd0a0'; for (let i = 0; i < 3; i++) { const [dx, dy] = dirOf(-(10 + i * 9 + k * 0.4) * DEG), r = 70; ctx.fillRect(Math.round(x + dx * r) - 1, Math.round(y + dy * r) - 1, 3, 3); } }          // (three dots run from twelve the WRONG way)
     else if (this.phase === 'back') { for (let i = 3; i >= 1; i--) hand('second', this.second + i * 3.5 * DEG, 0.2 - i * 0.045); hand('second', this.second, 1); }
-    ctx.globalAlpha = born * fade; const sp = gearSprite(15, 10, 0); ctx.translate(x, y); ctx.rotate(this.phase === 'stuck' ? Math.sin(t * 0.8) * 0.06 : -t * 0.05); ctx.drawImage(sp, -sp.width / 2, -sp.height / 2);
+    ctx.globalAlpha = born * fade; drawGear(ctx, x, y, 15, 10, 0, this.phase === 'stuck' ? Math.sin(t * 0.8) * 0.06 : -t * 0.05);
     ctx.restore();
   }
 }
@@ -264,8 +264,7 @@ export class CogBelt {
       const l = Math.max(x0, x), r = Math.min(x1, x + 8); if (r <= l) continue; const sx = Math.round(l - cx), sw = Math.round(r - l);
       ctx.fillStyle = '#8a6220'; ctx.fillRect(sx, y, sw, 5); ctx.fillStyle = '#e8c66a'; ctx.fillRect(sx, y, sw, 1); ctx.fillStyle = '#4a3310'; ctx.fillRect(sx, y + 4, sw, 1);
     }
-    const sp = gearSprite(6, 8, 0);
-    for (let x = Math.floor(x0 / 48) * 48 + 24; x < x1; x += 48) { if (x < x0) continue; ctx.save(); ctx.translate(Math.round(x - cx), y + 8); ctx.rotate(this.off / 6); ctx.drawImage(sp, -sp.width / 2, -sp.height / 2); ctx.restore(); }
+    for (let x = Math.floor(x0 / 48) * 48 + 24; x < x1; x += 48) { if (x < x0) continue; drawGear(ctx, Math.round(x - cx), y + 8, 6, 8, 0, this.off / 6); }
     // arrows over it, showing which way it runs
     ctx.fillStyle = '#ffd070'; const d = this.dir;
     for (let x = Math.floor(x0 / 64) * 64 - 64 + wrap(this.off, 64); x < x1; x += 64) { if (x < x0 + 4 || x > x1 - 6) continue; const sx = Math.round(x - cx); ctx.globalAlpha = 0.75; for (let r = -3; r <= 3; r++) ctx.fillRect(sx + d * (3 - Math.abs(r)), y - 8 + r, 2, 1); }

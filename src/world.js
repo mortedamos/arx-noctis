@@ -7,6 +7,7 @@ import { LIBRARY_THEME, ICE_THEME, BLACK_ICE_THEME, bookTile, drawIceBlock, draw
 import { plankWall, plankRail } from './woodwork.js';
 import { drawCharnelVault, dressCharnel } from './charnelvault.js';
 import { masonryTile, grain } from './masonry.js';
+import { drawGear } from './gearart.js';
 export { drawForeground };
 
 export const TILE = { EMPTY: 0, SOLID: 1, PLAT: 2, SPIKE: 3, CRACK: 4, BARRICADE: 5, CRYSTAL: 6, SEAL: 7, ICE: 8, GATE: 9, FLOOR: 10 };          // (FLOOR: a cracked floor block that only the Alembic Strike breaks; ICE: a barrier of ice that the Ember spell melts; GATE: a portcullis of iron bars that a LEVER, somewhere else in the room, raises - see props.js Lever)
@@ -354,32 +355,7 @@ function drawInterior(g, room, camX, camY, t) {
 }
 
 // ---------------------------------------------------------------- the Clockwork Dungeon: gears
-// A gear is painted once (a toothed wheel with spokes you can see through) and then simply turned, so any number of them are cheap.  Tooth k stands at angle 2*PI*k/n when the wheel is not
-// turned: the playable gears (gears.js) rely on that to put each tooth's platform where the picture's tooth is.
-const GEAR_CACHE = new Map(), GEAR_PAL = [['#6a4c1c', '#a8822e', '#e0be66', '#2a1c0a'], ['#26242c', '#403d4a', '#6a6678', '#100e14'], ['#3e2c14', '#6e5220', '#a07c34', '#160e06']];   // [shade, body, highlight, dark]
-export function gearSprite(R, n, style = 0) {
-  const key = R + '_' + n + '_' + style, hit = GEAR_CACHE.get(key); if (hit) return hit;
-  const S = Math.ceil(R * 2 + 6), c = canvasOf(S, S), g = c.getContext('2d'), mid = S / 2, pal = GEAR_PAL[style % 3], TAU = Math.PI * 2;
-  const root = R - Math.max(4, R * 0.13), hw = Math.PI / n;
-  g.beginPath();
-  for (let k = 0; k < n; k++) {
-    const a = k * TAU / n, pts = [[a - hw * 0.9, root], [a - hw * 0.4, R], [a + hw * 0.4, R], [a + hw * 0.9, root]];
-    for (const [aa, rr] of pts) { const x = mid + Math.cos(aa) * rr, y = mid + Math.sin(aa) * rr; if (k === 0 && aa === pts[0][0]) g.moveTo(x, y); else g.lineTo(x, y); }
-  }
-  g.closePath();
-  const gr = g.createRadialGradient(mid - R * 0.3, mid - R * 0.3, R * 0.1, mid, mid, R); gr.addColorStop(0, pal[2]); gr.addColorStop(0.45, pal[1]); gr.addColorStop(1, pal[0]);
-  g.fillStyle = gr; g.fill(); g.lineWidth = 1; g.strokeStyle = pal[3]; g.stroke();
-  const spokes = R > 40 ? 6 : R > 16 ? 5 : 0;
-  if (spokes) {                                                                                                     // see-through windows between the spokes
-    g.save(); g.globalCompositeOperation = 'destination-out'; const rin = R * 0.3, rout = root - Math.max(4, R * 0.16), sw = Math.max(0.12, 3 / R);
-    for (let i = 0; i < spokes; i++) { const a0 = i * TAU / spokes + sw + 0.2, a1 = (i + 1) * TAU / spokes - sw + 0.2; g.beginPath(); g.arc(mid, mid, rout, a0, a1); g.arc(mid, mid, rin, a1, a0, true); g.closePath(); g.fill(); }
-    g.restore();
-  }
-  g.fillStyle = pal[3]; g.beginPath(); g.arc(mid, mid, Math.max(2, R * 0.12), 0, TAU); g.fill();                    // the axle
-  g.fillStyle = pal[2]; g.beginPath(); g.arc(mid - 0.5, mid - 0.5, Math.max(1, R * 0.07), 0, TAU); g.fill();
-  g.strokeStyle = 'rgba(255,240,190,0.35)'; g.beginPath(); g.arc(mid, mid, root - 1, Math.PI * 1.1, Math.PI * 1.55); g.stroke();      // a glint along the rim
-  GEAR_CACHE.set(key, c); return c;
-}
+// The wheels themselves are painted pixel by pixel in gearart.js (drawGear): the rim from a few kept frames, the spokes at the step the wheel is at, and never rotated as bitmaps.
 // the background of the Clockwork Dungeon: gears behind gears, from ones barely half a hero tall to ones the size of the room, each layer turning at its own pace and sliding by at its own depth
 const GEAR_LAYERS = [
   { par: 0.1, style: 2, dim: 0.5, n: 4, r: [110, 200], strip: 1500 },          // massive: the works of the whole dungeon
@@ -394,10 +370,10 @@ function drawGears(g, room, camX, camY, t) {
     for (let i = 0; i < L.n; i++) {
       const hs = k => hash1(seed + li * 101.3 + i * 17.7 + k * 3.9), R = Math.round(L.r[0] + (L.r[1] - L.r[0]) * hs(1)), n = Math.max(8, Math.round(R / 3.4)), spin = (i % 2 ? 1 : -1) * 0.55 / R;
       const wx = hs(2) * L.strip, wy = (hs(3) * 1.15 - 0.1) * Math.max(H, room.ph * L.par + H * 0.9), sy = wy - camY * L.par, ang = hs(4) * 6.28 + spin * t;
-      const spr = gearSprite(R, n, L.style); let sx = (((wx - camX * L.par) % L.strip) + L.strip) % L.strip;
+      let sx = (((wx - camX * L.par) % L.strip) + L.strip) % L.strip;
       for (const ox of [-L.strip, 0, L.strip]) {
         const x = sx + ox; if (x < -R - 6 || x > W + R + 6 || sy < -R - 6 || sy > H + R + 6) continue;
-        g.save(); g.globalAlpha = L.dim; g.translate(Math.round(x), Math.round(sy)); g.rotate(ang); g.drawImage(spr, -spr.width / 2, -spr.height / 2); g.restore();
+        g.globalAlpha = L.dim; drawGear(g, x, sy, R, n, L.style, ang); g.globalAlpha = 1;
       }
     }
   });
