@@ -225,13 +225,15 @@ export function canUseItem(g, p, id) {
 // THE POWER OF THE THROWN ITEMS grows with the hero's sword, but only three quarters as fast: when the sword has become twice as strong as it was at the start (power 8), a dagger does three quarters as much again, not twice as much.
 // Each number below is what the item does at the starting power; ITEM_SHARE is how much of the sword's growth it takes up.
 const START_POWER = 8, ITEM_SHARE = 0.75, itemK = atk => 1 + ITEM_SHARE * (atk / START_POWER - 1);
+// how hard a torch's flame burns (BRIMSTONE gives the Sulphur fire the same burn: player.js)
+export const torchBurn = (atk, tinct) => exalt(Math.max(1, Math.round(1.76 * itemK(atk))), tinct);
 export function releaseItem(g, p, id) {            // called mid-animation
   const S = g.save; if (itemCount(S, id) <= 0) return; S.items[id]--;
   const atk = p.atkPower, k = itemK(atk), d = p.dir, x = p.x + d * 12, y = p.y - (p.crouch ? 13 : 24);
   const hit = (base, least) => exalt(Math.max(least, Math.round(base * k)), S.flags.tinct);          // (each Tinctura Exaltationis found makes it 3% more: itemdata.js)
   switch (id) {
     case 'dagger': g.addProjectile(new Dagger(g, x, y, d, hit(5.6, 2))); A.sfx('slash'); break;
-    case 'torch': g.addProjectile(new ThrownTorch(g, x, y - 2, d, hit(2.6, 1), hit(1.76, 1))); A.sfx('cast'); break;
+    case 'torch': g.addProjectile(new ThrownTorch(g, x, y - 2, d, hit(2.6, 1), torchBurn(atk, S.flags.tinct))); A.sfx('cast'); break;
     case 'marrow': g.addProjectile(new MagicArrow(g, x, y, d, hit(5.36, 2))); A.sfx('cast'); break;
     case 'salt': g.addProjectile(new SaltThrow(g, x, y - 2, d, hit(1.96, 1))); A.sfx('cast'); break;
     case 'bandage': p.healT = 100; p.healPer = S.maxHp * 0.35 / 100; A.sfx('heal'); g.fx.ring(p.x, p.y - 18, 20, [0.95, 0.95, 0.9], 18, 0.2); g.popup(p.x, p.y - 42, 'PANACEA', '#f2efe6'); break;

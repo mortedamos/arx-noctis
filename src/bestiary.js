@@ -144,7 +144,7 @@ export class BestiaryScreen {
         if (all.length > fit.length) fit[end] = fit[end].slice(0, fit[end].lastIndexOf(',') + 1 || fit[end].length) + ' ...';
         for (const ln of fit) { drawText(ctx, ln, X, y, { color: '#b5a47a', font: FACE, scale: TXT }); y += 8.5; } y += weak.length ? 1.5 : 3; }
       for (const line of weak) { for (const [text, color, dx] of line) drawText(ctx, text, X + dx, y, { color, font: FACE, scale: TXT }); y += 8.5; } if (weak.length) y += 1.5;
-      drawText(ctx, b.kills ? `HP ${e && e.maxHp ? Math.round(e.maxHp * (e.isBoss ? this.g.level.bossHp : this.g.level.hp)) : '?'}     Harm ${(e && e.dmg) || '?'}     Defeated ${b.kills}` : 'Defeat one to learn its strength', X, Math.min(y, H - 28), { color: b.kills ? PALE : '#6a6078', scale: TXT, font: FACE });
+      drawText(ctx, b.kills ? `HP ${e && e.maxHp ? Math.round(e.maxHp * (e.isBoss ? this.g.level.bossHp : this.g.level.hp)) : '?'}     Harm ${e && e.dmg ? Math.round(e.dmg * this.g.level.dmg) : '?'}     Defeated ${b.kills}` : 'Defeat one to learn its strength', X, Math.min(y, H - 28), { color: b.kills ? PALE : '#6a6078', scale: TXT, font: FACE });
     }
     drawText(ctx, 'Up / Down to choose        Esc to go back', W / 2, H - 16, { align: 'center', color: DIM, scale: TXT, font: FACE });
   }

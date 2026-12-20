@@ -1565,7 +1565,7 @@ export class BossVampire extends Boss {
     this.cry(); A.sfx('hurt'); g.shake(3, 12); g.fx.flash([0.8, 0, 0.05], 0.35); if (p.addStain) p.addStain('blood', 0.5);
   }
   drain(g) {
-    const p = g.player, S = g.save, take = Math.max(3, Math.round(this.dmg * 0.27)), give = Math.round(this.maxHp * 0.016);
+    const p = g.player, S = g.save, take = Math.max(3, Math.round(this.dmg * 0.27 * g.level.dmg)), give = Math.round(this.maxHp * 0.016);
     S.hp -= take; g.popup(p.x - this.dir * -16, p.y - 30, take, '#ff5a64'); this.hp = Math.min(this.maxHp, this.hp + give); g.popup(this.x, this.y - 78, '+' + give, '#ff9aa4'); A.sfx('hit'); g.fx.hurtFlash(0.45);
     if (S.hp <= 0) { S.hp = 0; this.release(false); p.die(); }
   }
@@ -1606,7 +1606,7 @@ export class BossVampire extends Boss {
       g.fx.glow(q.x, q.y - 2, 15, [0.95, 0.04, 0.1], 0.26 + 0.1 * Math.sin(q.t * 0.08));          // (so it shows in the dark)
       if (q.t % 9 === 0) g.fx.emit({ x: q.x + rand(-q.r, q.r), y: q.y - 2, vx: 0, vy: -rand(0.15, 0.45), life: 26, s0: 4, s1: 1, c0: [0.9, 0.08, 0.14], c1: [0.35, 0, 0.04], a0: 0.8, a1: 0, kind: 1 });
       if (!p.dead && !q.cd && p.invT === 0 && p.onGround && Math.abs(p.y - q.y) < 8 && Math.abs(p.x - q.x) < q.r + 3) {          // standing in it
-        q.cd = 30; const take = Math.max(2, Math.round(this.dmg * 0.18)); g.save.hp -= take; g.popup(p.x, p.y - 38, take, '#ff5a64'); g.fx.hurtFlash(0.25); A.sfx('hit'); if (g.save.hp <= 0) { g.save.hp = 0; p.die(); }
+        q.cd = 30; const take = Math.max(2, Math.round(this.dmg * 0.18 * g.level.dmg)); g.save.hp -= take; g.popup(p.x, p.y - 38, take, '#ff5a64'); g.fx.hurtFlash(0.25); A.sfx('hit'); if (g.save.hp <= 0) { g.save.hp = 0; p.die(); }
       }
       if (this.state === 'idle' && this.onGround && this.hp < this.maxHp && q.t % 10 === 0 && Math.abs(this.x - q.x) < q.r + 6) {          // he drinks from it
         const give = Math.max(2, Math.round(this.maxHp * 0.007)); this.hp = Math.min(this.maxHp, this.hp + give); q.life -= 40; g.popup(this.x, this.y - 78, '+' + give, '#ff9aa4');

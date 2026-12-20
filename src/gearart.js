@@ -102,32 +102,33 @@ const keep = (key, c) => {
   while (held > CAP && CACHE.size > 1) { const old = CACHE.keys().next().value, oc = CACHE.get(old); CACHE.delete(old); held -= oc.width * oc.height; COMPLETE.delete(old.slice(0, old.lastIndexOf('_'))); }
 };
 // A wheel of radius 56 or more takes a good few thousandths of a second to paint (a great one, a good many, and far more on a phone), which would stop the game for a moment: those are painted on a
-// worker thread (gearworker.js).  The frame wanted goes first and the rest of the wheel's turn follows, so that none is waited for later; the jobs are not all sent at once, and one nobody has asked
-// for in a moment (the hero has left the room) is dropped.  Until a picture comes back the nearest one the wheel already has stands in - or, the first time a room is entered, nothing is drawn for a
+// worker thread (gearworker.js).  A wheel that cannot be shown at all goes first, then the rim frame wanted now, and the rest waits its turn; the jobs are not all sent at once, and one nobody has
+// asked for in a moment (the hero has left the room) is dropped.  Until a picture comes back the last one the wheel had stands in - so only the first time a room is entered is nothing drawn for a
 // moment (they are far-off and dim).  Without workers they are painted on the spot, but never more than one in a while.
-const PENDING = new Set(), WANT = new Map(); let worker = null, workerOk = typeof Worker !== 'undefined', nextBig = 0, inflight = 0;
+const PENDING = new Map(), WANT = new Map(); let worker = null, workerOk = typeof Worker !== 'undefined', nextBig = 0, inflight = 0;
 function ensureWorker() {
   if (!worker && workerOk) {
     try {
       worker = new Worker(new URL('./gearworker.js', import.meta.url), { type: 'module' });
-      worker.onmessage = e => { const m = e.data; PENDING.delete(m.key); inflight = Math.max(0, inflight - 1); if (m.web) storeWeb(m.key.slice(1), m.W, m.data); else keep(m.key, toCanvas(m.S, m.data)); pump(); };
+      worker.onmessage = e => { const m = e.data, job = PENDING.get(m.key); PENDING.delete(m.key); inflight = Math.max(0, inflight - 1); if (m.web) storeSpokes(m.key, job ? job.k : NaN, m.W, m.data); else keep(m.key, toCanvas(m.S, m.data)); pump(); };
       worker.onerror = () => { workerOk = false; worker = null; PENDING.clear(); WANT.clear(); inflight = 0; };
     } catch (err) { workerOk = false; worker = null; }
   }
   return !!worker;
 }
-function want(key, R, n, style, phi, urgent) {          // (urgent: 2 a web for the step a wheel is at now, 1 the rim frame wanted now, 0 the rest of a rim's turn)
+function want(key, R, n, style, phi, urgent, k) {          // (urgent: 3 a picture without which the wheel cannot be shown at all, 2 the rim frame wanted now, 1 newer spokes and the rest of a rim's turn)
   const w = WANT.get(key), now = performance.now();
-  if (w) { w.stamp = now; if (urgent > w.urgent) w.urgent = urgent; } else WANT.set(key, { R, n, style, phi, stamp: now, urgent: urgent || 0 });
+  if (w) { w.stamp = now; w.phi = phi; w.k = k; if (urgent > w.urgent) w.urgent = urgent; }          // (a newer step takes the older one's place, and keeps its turn in the queue)
+  else WANT.set(key, { R, n, style, phi, k, urgent, since: now, stamp: now });
 }
 function pump() {
   if (!worker) return;
   const now = performance.now();
   while (inflight < 3) {
     let best = null, bk = null;
-    for (const [k, w] of WANT) { if (now - w.stamp > 600) { WANT.delete(k); continue; } if (!best || w.urgent > best.urgent || (w.urgent === best.urgent && w.stamp < best.stamp)) { best = w; bk = k; } }
+    for (const [k, w] of WANT) { if (now - w.stamp > 600) { WANT.delete(k); continue; } if (!PENDING.has(k) && (!best || w.urgent > best.urgent || (w.urgent === best.urgent && w.since < best.since))) { best = w; bk = k; } }
     if (!best) break;
-    WANT.delete(bk); PENDING.add(bk); inflight++; worker.postMessage({ key: bk, web: bk.charCodeAt(0) === 119, R: best.R, n: best.n, style: best.style, phi: best.phi });          // (a web's key starts with w)
+    WANT.delete(bk); PENDING.set(bk, best); inflight++; worker.postMessage({ key: bk, web: bk.charCodeAt(0) === 119, R: best.R, n: best.n, style: best.style, phi: best.phi });          // (a web's key starts with w)
   }
 }
 const nearest = (gk, f, F) => { for (let d = 1; d <= F >> 1; d++) for (const k of [f - d, f + d]) { const near = CACHE.get(gk + '_' + ((k + F) % F)); if (near) return near; } return null; };
@@ -136,8 +137,8 @@ const nearest = (gk, f, F) => { for (let d = 1; d <= F >> 1; d++) for (const k o
 function rimImage(R, n, style, f, F) {
   const gk = R + '_' + n + '_' + style, key = gk + '_' + f, hit = CACHE.get(key), big = R >= 56, pitch = TAU / n;
   const topUp = () => {          // (ask for what is missing of the wheel's turn, the frame wanted first)
-    let all = true;
-    for (let j = 0; j < F; j++) { const g = (f + j) % F, k = gk + '_' + g; if (CACHE.has(k)) continue; all = false; if (!PENDING.has(k)) want(k, R, n, style, g / F * pitch, j === 0 ? 1 : 0); }
+    let all = true; const none = !CACHE.has(key) && !nearest(gk, f, F);
+    for (let j = 0; j < F; j++) { const g = (f + j) % F, k = gk + '_' + g; if (CACHE.has(k)) continue; all = false; if (!PENDING.has(k)) want(k, R, n, style, g / F * pitch, j === 0 ? (none ? 3 : 2) : 1); }
     if (all) COMPLETE.add(gk); else pump();
   };
   if (hit) { CACHE.delete(key); CACHE.set(key, hit); if (big && workerOk && !COMPLETE.has(gk)) topUp(); return hit; }
@@ -197,8 +198,8 @@ function paintWeb(R, style, phi, buf) {
   return W;
 }
 export function paintWebPixels(R, style, phi) { const W = wpolar(R).W, data = new Uint8ClampedArray(W * W * 4); paintWeb(R, style, phi, data); return { W, data }; }          // (for the worker)
-// the web of the wheel at step k: kept a moment (the wheel is at one step for a few frames, and the same wheel is drawn again further along a strip), its canvases used again when it is let go
-const WEBS = new Map(), POOL = new Map(), RECENT = new Map(), ASKED = new Map(), WCAP = 3e6; let wheld = 0, WBUF = null;
+// the web of a wheel painted on the spot, at step k: kept a moment (the wheel is at one step for a few frames), its canvases used again when it is let go
+const WEBS = new Map(), POOL = new Map(), WCAP = 3e6; let wheld = 0, WBUF = null;
 function putWeb(key, c) {
   WEBS.set(key, c); wheld += c.width * c.height;
   while (wheld > WCAP && WEBS.size > 1) {
@@ -207,20 +208,25 @@ function putWeb(key, c) {
   }
 }
 const webCanvas = W => { const free = POOL.get(W); return free && free.length ? free.pop() : canvasOf(W, W); };
-function storeWeb(key, W, data) { const c = webCanvas(W); c.getContext('2d').putImageData(new ImageData(data, W, W), 0, 0); putWeb(key, c); }          // (one painted on the worker)
-function webImage(R, n, style, k, dl) {
-  const gk = R + '_' + n + '_' + style, key = gk + '_' + k, hit = WEBS.get(key);
-  if (hit) {
-    WEBS.delete(key); WEBS.set(key, hit);
-    const rec = RECENT.get(gk) || []; if (rec[0] !== k) { rec.unshift(k); if (rec.length > 6) rec.pop(); RECENT.set(gk, rec); }          // (the steps this wheel has been shown at)
-    return hit;
-  }
-  if (R >= 56 && ensureWorker()) {          // a great wheel: asked of the worker, the web it was last shown at standing in until it is back (a request not yet sent for an earlier step is dropped)
-    const wk = 'w' + key; if (!PENDING.has(wk)) { const prev = ASKED.get(gk); if (prev && prev !== wk) WANT.delete(prev); ASKED.set(gk, wk); want(wk, R, n, style, (k * dl) % TAU, 2); pump(); }
-    const rec = RECENT.get(gk); let best = null, bd = 1e9;
-    if (rec) for (const kk of rec) { const c = WEBS.get(gk + '_' + kk), d = Math.abs(kk - k); if (c && d < bd) { bd = d; best = c; } }
-    return best;
-  }
+
+// A great wheel's spokes, painted on the worker, have a canvas of their own that is painted over as each newer picture comes back, so there is always something to show however far behind the
+// worker is.  (They must not share a store that lets old pictures go: the one standing in was soon pushed out by others, and the whole wheel went missing until the next came.)
+const SPOKES = new Map();          // (one for each wheel on the go, the longest unseen let go)
+function greatWeb(R, n, style, k, dl, who) {
+  const key = 'w' + R + '_' + n + '_' + style + '_' + who, s = SPOKES.get(key), sent = PENDING.get(key);
+  if (s) { SPOKES.delete(key); SPOKES.set(key, s); }
+  if ((!s || s.k !== k) && !(sent && sent.k === k)) { want(key, R, n, style, (k * dl) % TAU, s ? 1 : 3, k); pump(); }
+  return s ? s.c : null;
+}
+function storeSpokes(key, k, W, data) {
+  let s = SPOKES.get(key);
+  if (!s) { s = { c: canvasOf(W, W), k }; SPOKES.set(key, s); while (SPOKES.size > 24) SPOKES.delete(SPOKES.keys().next().value); }
+  s.c.getContext('2d').putImageData(new ImageData(data, W, W), 0, 0); s.k = k;
+}
+function webImage(R, n, style, k, dl, who) {
+  if (R >= 56 && ensureWorker()) return greatWeb(R, n, style, k, dl, who);
+  const key = R + '_' + n + '_' + style + '_' + k, hit = WEBS.get(key);
+  if (hit) { WEBS.delete(key); WEBS.set(key, hit); return hit; }
   const W = wpolar(R).W, c = webCanvas(W);
   if (!WBUF || WBUF.length < W * W * 4) WBUF = new Uint8ClampedArray(W * W * 4);
   paintWeb(R, style, (k * dl) % TAU, WBUF);
@@ -228,12 +234,13 @@ function webImage(R, n, style, k, dl) {
   return c;
 }
 
-// the wheel of radius R pixels and n teeth, in style 0 brass, 1 iron, 2 dark bronze, turned by ang radians (clockwise on screen), with its middle at (x, y) of ctx.  Never rotate it.
-export function drawGear(ctx, x, y, R, n, style = 0, ang = 0) {
+// the wheel of radius R pixels and n teeth, in style 0 brass, 1 iron, 2 dark bronze, turned by ang radians (clockwise on screen), with its middle at (x, y) of ctx.  Never rotate it.  (who: tells one great wheel from another of the same size.)
+export function drawGear(ctx, x, y, R, n, style = 0, ang = 0, who = 0) {
   R = Math.max(4, Math.round(R)); n = Math.max(5, Math.round(n)); style = ((Math.round(style) % 3) + 3) % 3; if (!Number.isFinite(ang)) ang = 0;
   const F = frames(R, n), dl = TAU / n / F, k = Math.floor(ang / dl + 1e-9), f = ((k % F) + F) % F;          // (the step it is at: whole steps all the way round; the rim repeats every F of them)
-  const rim = rimImage(R, n, style, f, F); if (!rim) return;
+  const rim = rimImage(R, n, style, f, F), whole = dims(R).whole, web = whole ? null : webImage(R, n, style, k, dl, who);          // (both asked for at once)
+  if (!rim || (!whole && !web)) return;
   const cx = Math.round(x), cy = Math.round(y);
-  if (!dims(R).whole) { const web = webImage(R, n, style, k, dl); if (!web) return; ctx.drawImage(web, cx - web.width / 2, cy - web.height / 2); }
+  if (web) ctx.drawImage(web, cx - web.width / 2, cy - web.height / 2);
   ctx.drawImage(rim, cx - rim.width / 2, cy - rim.height / 2);
 }

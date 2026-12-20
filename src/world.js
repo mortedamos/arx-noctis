@@ -6,6 +6,8 @@ import { drawAloftSky, drawRoofs } from './aloft.js';
 import { LIBRARY_THEME, ICE_THEME, BLACK_ICE_THEME, bookTile, drawIceBlock, drawFloorBlock, drawLibrary, drawIceCave, drawForeground } from './newzones.js';
 import { plankWall, plankRail } from './woodwork.js';
 import { drawCharnelVault, dressCharnel } from './charnelvault.js';
+import { drawBarrow, rockLayer } from './barrow.js';
+import { drawFurnaceHall } from './furnaces.js';
 import { masonryTile, grain } from './masonry.js';
 import { drawGear } from './gearart.js';
 export { drawForeground };
@@ -16,7 +18,7 @@ export const isSolid = v => v === 1 || v === 4 || v === 5 || v === 6 || v === 7 
 // A PORTCULLIS: iron bars (brass in the Clockwork Dungeon) with a crossbar every third course, hanging from a heavy housing in the ceiling.  One 16x16 cell at pixel (x, y); `top` is the first cell of its column
 // (it carries the housing).  Drawn into the room's prerendered picture, and again - sliding up - while the gate is rising (Game.openGate).
 export function drawGateTile(g, x, y, theme, top, row = 0) {
-  const brass = theme === 'clockwork', bar = brass ? '#7c5e26' : '#2e2d34', lit = brass ? '#d9b65c' : '#76748a', dark = brass ? '#2c1d08' : '#121116', rivet = brass ? '#f1d27a' : '#a6a4b8';
+  const [bar, lit, dark, rivet] = theme === 'clockwork' ? ['#7c5e26', '#d9b65c', '#2c1d08', '#f1d27a'] : theme === 'frost' ? ['#5c7c9e', '#cde8fa', '#1b2c42', '#f0fbff'] : ['#2e2d34', '#76748a', '#121116', '#a6a4b8'];          // (frost: the bars that come down in the Frozen Well)
   g.fillStyle = 'rgba(0,0,0,0.38)'; g.fillRect(x + 2, y, 12, T);                                         // (the dark behind the bars: the far side is dim)
   for (const bx of [x + 2, x + 10]) { g.fillStyle = bar; g.fillRect(bx, y, 4, T); g.fillStyle = lit; g.fillRect(bx, y, 1, T); g.fillStyle = dark; g.fillRect(bx + 3, y, 1, T); }
   if (row % 3 === 1) { g.fillStyle = bar; g.fillRect(x, y + 4, T, 3); g.fillStyle = lit; g.fillRect(x, y + 4, T, 1); g.fillStyle = dark; g.fillRect(x, y + 6, T, 1); g.fillStyle = rivet; g.fillRect(x + 3, y + 5, 1, 1); g.fillRect(x + 11, y + 5, 1, 1); }
@@ -77,14 +79,14 @@ function swampLip() {
 const BONE_TONES = [['#51452f', '#2a2318', '#665841'], ['#a59372', '#4d4130', '#bfae8a'], ['#e3d7b6', '#85744f', '#fbf4dd']], SOCKET = '#130c06';          // [body, shadow, light]
 const SKULL_BITS = ['..###..', '.#####.', '#######', '#oo#oo#', '#oo#oo#', '.##o##.', '..###..', '..o#o..'];
 const dot = (g, x, y, c, w = 1) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, w); };
-function pixelBone(g, cx, cy, a, len, tone) {          // a long bone at any angle: a shaft with its shadow under it, two knuckles at each end
+export function pixelBone(g, cx, cy, a, len, tone) {          // a long bone at any angle: a shaft with its shadow under it, two knuckles at each end
   const [body, shade, light] = BONE_TONES[tone], dx = Math.cos(a), dy = Math.sin(a), h = len / 2, flip = dx < 0 ? -1 : 1, px = -dy * flip, py = dx * flip;          // (px, py): across the bone, pointing downward
   for (let t = -h; t <= h; t += 0.5) dot(g, cx + dx * t + px * 1.8, cy + dy * t + py * 1.8, 'rgba(0,0,0,0.6)');
   for (let t = -h; t <= h; t += 0.5) dot(g, cx + dx * t + px * 0.9, cy + dy * t + py * 0.9, shade);
   for (let t = -h; t <= h; t += 0.5) dot(g, cx + dx * t, cy + dy * t, body);
   for (const e of [-h, h]) for (const q of [-1.2, 1.6]) { const x = cx + dx * e + px * q - 1, y = cy + dy * e + py * q - 1; dot(g, x, y, q > 0 ? shade : body, 2); if (q < 0) { dot(g, x + 1, y, body); dot(g, x, y, light); } }
 }
-function pixelSkull(g, cx, cy, a, tone) {          // a skull about 7 x 8, turned any way up
+export function pixelSkull(g, cx, cy, a, tone) {          // a skull about 7 x 8, turned any way up
   const [body, shade, light] = BONE_TONES[tone], c = Math.cos(a), sn = Math.sin(a), cells = [];
   for (let j = -6; j <= 6; j++) for (let i = -6; i <= 6; i++) {
     const u = c * i + sn * j + 3.5, v = -sn * i + c * j + 4; if (u < 0 || u >= 7 || v < 0 || v >= 8) continue;
@@ -343,6 +345,7 @@ function drawInterior(g, room, camX, camY, t) {
   for (let bx = Math.floor((wx - 40) / 160) * 160 + 24; bx < wx + W + 40; bx += 160) { g.fillStyle = '#1d140f'; g.fillRect(bx - wx, 0, 10, H); g.fillStyle = '#2e2018'; g.fillRect(bx - wx + 1, 0, 3, H); g.fillStyle = '#120b08'; g.fillRect(bx - wx + 8, 0, 2, H); }          // upright beams
   for (let by = Math.floor((wy - 20) / 128) * 128 + 40; by < wy + H + 20; by += 128) {
     g.fillStyle = '#1d140f'; g.fillRect(0, by - wy, W, 8); g.fillStyle = '#2e2018'; g.fillRect(0, by - wy, W, 2); g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(0, by - wy + 8, W, 5);                                   // cross beams
+    if (room.noWindows) continue;
     const row = Math.round(by / 128), wxx = ((Math.floor(hash1(row * 5.1) * 3) * 53 + 70) % 160);
     for (let bx = Math.floor((wx - 90) / 160) * 160; bx < wx + W + 90; bx += 160) {                                                                                                                          // a narrow arched window in each bay
       const x = bx + wxx - wx, y = by - wy + 22; if (x < -30 || x > W + 30) continue; const fl = 0.8 + 0.2 * Math.sin(t * 0.07 + row);
@@ -373,7 +376,7 @@ function drawGears(g, room, camX, camY, t) {
       let sx = (((wx - camX * L.par) % L.strip) + L.strip) % L.strip;
       for (const ox of [-L.strip, 0, L.strip]) {
         const x = sx + ox; if (x < -R - 6 || x > W + R + 6 || sy < -R - 6 || sy > H + R + 6) continue;
-        g.globalAlpha = L.dim; drawGear(g, x, sy, R, n, L.style, ang); g.globalAlpha = 1;
+        g.globalAlpha = L.dim; drawGear(g, x, sy, R, n, L.style, ang, li * 100 + i); g.globalAlpha = 1;
       }
     }
   });
@@ -668,6 +671,7 @@ function ballWindows(room, camX, camY) {
 export function moonWindows(room, camX, camY) {
   const th = room.theme, out = [];
   if (room.ballroom) return ballWindows(room, camX, camY);
+  if (room.barrow) return out;          // (underground: no windows, and so no light from any - barrow.js)
   if (room.disco || room.dark || room.house || ['library', 'ice', 'clockwork', 'parapet', 'cave', 'cistern'].includes(th)) return out;
   if (room.interior) {
     if (th === 'village') return out;          // (the light outside those windows is the town burning)
@@ -697,6 +701,8 @@ export function drawBackground(g, room, camX, camY, t) {
   const th = room.theme;
   if (room.disco) { drawDisco(g, room, camX, camY, t); return; }
   if (room.ballroom) { drawBallroom(g, room, camX, camY, t); return; }
+  if (room.barrow) { drawBarrow(g, room, camX, camY, t, drawBackground); return; }          // (under the graves: the Bone Hall's stonework behind the painted rock - barrow.js)
+  if (room.furnaceHall) { drawFurnaceHall(g, room, camX, camY, t); return; }          // (the Chamber of Seven Furnaces: furnaces.js)
   if (room.charnel) { drawCharnelVault(g, room, camX, camY, t); return; }          // (the vault under the Library, that turns into a crypt: charnelvault.js)
   if (th === 'library') { drawLibrary(g, room, camX, camY, t); return; }          // (towers too: the shelves run up the shaft)
   if (th === 'ice') { drawIceCave(g, room, camX, camY, t); if (room.blackIce) { g.fillStyle = 'rgba(1,2,8,0.72)'; g.fillRect(0, 0, W, H); } return; }          // (the same caverns, all but lost in the dark)
@@ -818,14 +824,19 @@ export class Room {
     (this.blackIce ? BLACK_ICE_THEME : icy ? THEME.ice : crypt ? THEME.underworks : THEME[this.theme])[kind](g, tx, ty, nbs, depth);
     if (f > 0 && !icy) frost(g, tx, ty, Math.max(0.05, f + (hash1(tx * 4.13 + ty * 9.57) - 0.5) * 0.2), kind === 'plat' || depth === 0, kind === 'plat' ? 10 : T);
   }
-  isBony(tx, ty) { return !!this.boneWalls && (this.boneEnd === undefined || hash1(tx * 3.17 + ty * 7.77) < (this.boneEnd + 6 - tx) / 12); }
+  isBony(tx, ty) {
+    if (!this.boneWalls) return false; const h = () => hash1(tx * 3.17 + ty * 7.77);
+    if (this.boneFrom !== undefined) return h() < (ty - this.boneFrom) / (this.boneFull - this.boneFrom);          // (the Deep Graves: stone turns to bone going down)
+    return this.boneEnd === undefined || h() < (this.boneEnd + 6 - tx) / 12;
+  }
   solid(tx, ty) { return isSolid(this.get(tx, ty)); }
 
   isHollow(tx, ty) { if (!this.hollow) return false; if (!this.hollowSet) this.hollowSet = new Set(this.hollow); return this.hollowSet.has(tx + ',' + ty); }
   prerender() {
     this.canvas = this.canvas || canvasOf(this.pw, this.ph); const g = this.canvas.getContext('2d'); g.imageSmoothingEnabled = false; g.clearRect(0, 0, this.pw, this.ph);
     const th = THEME[this.theme]; this.anim.length = 0; this.spikes = []; this.brk = [];          // (spikes are also drawn again on the clear layer above fog and darkness: a hazard must always be seen)
-    const heaps = [], rafts = [];          // (bone rooms: the tiles to heap with bones once everything else is painted)
+    const heaps = [], rafts = [];
+    const rock = ty => this.rockWalls && ty >= (this.rockFrom || 0); if (this.rockWalls) g.drawImage(rockLayer(this), 0, 0);          // (under the graves the stone is one painted mass, not tiles: barrow.js)          // (bone rooms: the tiles to heap with bones once everything else is painted)
     // depth: contiguous solid tiles above
     for (let ty = 0; ty < this.h; ty++) for (let tx = 0; tx < this.w; tx++) {
       const v = this.tiles[ty * this.w + tx]; if (!v) continue;
@@ -834,8 +845,8 @@ export class Room {
         // ceilings/overhangs: tile with air below and solid above shouldn't look like grass-top
         const nbs = { u: this.solid(tx, ty - 1), d: this.solid(tx, ty + 1), l: this.solid(tx - 1, ty), r: this.solid(tx + 1, ty) }, dr = this.dividerRows;
         if (th.wall && dr && this.divider !== undefined && tx >= this.divider && tx <= this.divider + 1 && ty >= dr[0] && ty <= dr[1]) th.wall(g, tx, ty, nbs, depth, ty - dr[0], tx - this.divider);          // (a divider wall - a tall free-standing wall in a two-floor room - gets the theme's wall tiles: an earth tile ten rows deep is just a black bar)
-        else if (!this.isBony(tx, ty)) this.ground(g, 'solid', tx, ty, nbs, depth);
-        if (this.isBony(tx, ty)) { const above = ty > 0 ? this.tiles[(ty - 1) * this.w + tx] : TILE.SOLID, open = { u: !nbs.u && above !== TILE.SPIKE, d: !nbs.d, l: !nbs.l, r: !nbs.r }; boneShade(g, tx, ty, false, open); heaps.push([tx, ty, open]); }
+        else if (!this.isBony(tx, ty) && !rock(ty)) this.ground(g, 'solid', tx, ty, nbs, depth);
+        if (this.isBony(tx, ty)) { const above = ty > 0 ? this.tiles[(ty - 1) * this.w + tx] : TILE.SOLID, open = { u: !nbs.u && above !== TILE.SPIKE, d: !nbs.d, l: !nbs.l, r: !nbs.r }; if (!rock(ty)) boneShade(g, tx, ty, false, open); heaps.push([tx, ty, open]); }
       } else if (v === TILE.PLAT) { if (!(this.platSet && this.platSet.has(tx + ',' + ty))) { if (this.isBony(tx, ty)) { boneShade(g, tx, ty, true); rafts.push([tx, ty]); } else this.ground(g, 'plat', tx, ty); } }          // (a platform that some scenery overlaps is not painted into the room's picture: drawPlatsOver paints it over the scenery)
       else if (v === TILE.SPIKE && this.theme === 'parapet') { /* (a gap in the wall is a drop to the lands below: the spikes that catch him are not to be seen) */ }
       else if (v === TILE.SPIKE) { if (!(this.rivers && this.rivers.some(c => ty * T >= c.y))) drawSheet(g, 'spikes', 0, tx * T, ty * T, { ax: 0, ay: 0 }); this.spikes.push([tx, ty]); }          // (under a river the spikes are unseen)
@@ -844,7 +855,7 @@ export class Room {
       else if (v === TILE.ICE) { drawIceBlock(g, tx, ty); this.brk.push([tx, ty, v]); }
       else if (v === TILE.FLOOR) { drawFloorBlock(g, tx, ty); this.brk.push([tx, ty, v]); }
       else if (v === TILE.CRYSTAL || v === TILE.SEAL) this.anim.push([tx, ty, v]);
-      else if (v === TILE.GATE) { if (!(this.gateRising && this.gateRising.has(tx + ',' + ty))) drawGateTile(g, tx * T, ty * T, this.theme, this.tiles[(ty - 1) * this.w + tx] !== TILE.GATE, ty); }          // (a gate that is rising is drawn by Game.draw, sliding up)
+      else if (v === TILE.GATE) { if (!(this.gateRising && this.gateRising.has(tx + ',' + ty))) drawGateTile(g, tx * T, ty * T, this.gateLook || this.theme, this.tiles[(ty - 1) * this.w + tx] !== TILE.GATE, ty); }          // (a gate that is rising is drawn by Game.draw, sliding up)
     }
     for (const pass of [0, 1, 2]) { for (const [tx, ty, open] of heaps) boneHeap(g, tx, ty, open, pass); if (pass) for (const [tx, ty] of rafts) boneRaft(g, tx, ty, pass); }
     if (this.overgrown) overgrow(g, this);

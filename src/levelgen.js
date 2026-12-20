@@ -22,7 +22,7 @@ export const GEN_VERSION = 22;          // (22: the Lower Road is an OPEN descen
 //                                        // (21: past the Mire Mother, the Weeping Falls lead down to a shrine and a waystone (her return door is gone); the mire's upper floors are rebuilt.  20: floor caches under cracked floors; the Cooper's House floor breaks (no lever); a taller Stone Bridge Tower; the Belfry's top leads left to a waystone; the Bellfounder's Cache under the Bell Tower Descent.  19: the Lower Road leads down to the Mire; the Restless Tower is now the Ossuary, going DOWN to the Moonlit Chapel; the Freezing Deep and Black Ice Falls lead down to the Frozen Caverns; the Index and Black Stairs climb to the Library and the Throne; the Pier Falls and Bell Tower Descent are serpentines.  18: the Moonlit Chapel is entered from the Great Hall, by a door at the top of a new tall stair between the Entrance Hall and the Portrait Gallery; the Gate of Arx Noctis has one door.  17: the Cistern is entered from under Karluv Bridge, and the Frozen Caverns lie beyond it)
 // A change to SOME rooms that leaves every other stone where it was does not call for a new GEN_VERSION (which sends every saved hero back to the start): count it here and name the rooms, and only a hero saved inside one of
 // them is moved, to that room's way in.  rooms: the change each one last had.  (1: the Ossuary got its second door, to the Drowned Vault.  2: Letosnik Abyss got its way into the Hoarfrost Plunge.  3: the Frozen Gallery, the Drowned Aqueduct and the Sluice were cut to fit the map.  4: the Broken Wall was shortened to make room for the Knight's Post.  5: the Bell Tower Descent was opened up.  6: the Portrait Gallery was shortened and ends in the Ballroom's door.  7: the city gate went up across the road on the Hill.  8: the city gate's passage became a door to the Cart Road; the Hill ends just past it, and the gate stands at the near end of the Cart Road.  9: short steps were set about the Ballroom.  10: the Frozen Well's door became a passage to the right.  11: the High Tower - a way out of the Entrance Hall's upper floor, and a third door high in the Ballroom.  12: the Falls Shrine got a way on, to the raft over the Black Water.  13: the Reading Gallery was made again, with room for its sliding case.  14: the Black Water was put before the Mire Mother: the Falls Shrine is walled again on the right, and the far bank opens on the Hollow and has an altar.  15: the shut places that finds lie in got six new shapes - see nooks.js - and every corridor with one was laid out afresh; the Cistern rooms cut to fit and the Drowned Vault moved with them.)
-export const PATCH = { n: 15, rooms: { l1: 15, h5: 1, ls: 2, i1: 15, q3: 15, q1: 15, p1: 4, vd: 5, h2: 15, v0: 8, vt: 8, bl: 11, ic: 10, h1: 11, sf: 14, l3: 15, rl: 14, br: 15, g1: 15, g2: 15, g4: 15, w1: 15, w2: 15, w3: 15, c1: 15, c2: 15, hub2: 15, u1: 15, u4: 15, k1: 15, i3: 15, t1: 15, dv: 15 } };
+export const PATCH = { n: 16, rooms: { hr: 16, l1: 15, h5: 1, ls: 2, i1: 15, q3: 15, q1: 15, p1: 4, vd: 5, h2: 15, v0: 8, vt: 8, bl: 11, ic: 10, h1: 11, sf: 14, l3: 15, rl: 14, br: 15, g1: 15, g2: 15, g4: 15, w1: 15, w2: 15, w3: 15, c1: 15, c2: 15, hub2: 15, u1: 15, u4: 15, k1: 15, i3: 15, t1: 15, dv: 15 } };
 const MAX_TRY = 60;
 
 // ------------------------------------------------------------------------------------------------ seeded random helpers
@@ -93,6 +93,9 @@ const SPEC = {
     mods: [{ t: 'cell', gate: 'crack', kind: 'hpup', id: 'br_hp' }, { t: 'tablet', id: 'tab19', near: 'start', text: 'THIRTY SAINTS STAND WATCH ON THIS BRIDGE, AND NOT ONE COULD STOP THE FIRE. THE VLTAVA TAKES WHAT FALLS. THE TOLL-KEEPERS KEPT A CELLAR UNDER THE STONES, WHERE THE OLD WATERWORKS BEGIN, AND I HAVE ALWAYS WONDERED ABOUT THE PLANKS IN THE DECK.' }],
     candles: [3, 4], mix: { zombie: [1, 2], skeleton: [2, 3], hound: [1, 1], bat: [2, 3], fireskull: [2, 2] } },
   sv: { kind: 'sanctuary', zone: 6, name: 'Chapel Cellar', parent: 'v2' },
+  // behind one of the burning houses on the Lane: the Alchemist's Quarters (an ice wall across them: Sulphur), and under them the Chamber of Seven Furnaces (late: placed by joinFurnaces, so nothing already there moves)
+  aq: { kind: 'quarters', zone: 6, name: "The Alchemist's Quarters", late: true, abilities: ['djump'] },
+  af: { kind: 'furnaces', zone: 6, name: 'Chamber of Seven Furnaces', late: true, abilities: ['djump'] },
   // the houses of the village can be entered (UP at the door): calm people inside, who give you something for listening
   hv1: { kind: 'interior', zone: 6, name: "Weaver's Cottage", parent: 'v1', look: 'cottage', npcs: [2, 2] },
   hv2: { kind: 'interior', zone: 6, name: "Smith's House", parent: 'v1', look: 'cottage', npcs: [1, 2], sellers: 1 },
@@ -180,6 +183,8 @@ const SPEC = {
     foes: [['skeleton', 14], ['fireskull', 2]] },
   // THE BONE HALL: out through the Ossuary's left-hand wall at its foot, a long dead end of skeletons and bone wyrms; the greatest of them lies at the far end, on the chests (see genBoneHall)
   bh: { kind: 'bonehall', zone: 2, name: 'The Bone Hall', abilities: ['djump'], opts: { ...LOOK[2], ambient: 0.3, tint: [0.03, 0.02, 0.02], vig: 0.66, music: 'zone4' }, mods: [{ t: 'tablet', id: 'tabbone', near: 'start', text: 'HERE THE CASTLE THROWS WHAT IT HAS NO MORE USE FOR. THE OLDEST THING IN THE HEAP HAS NOT HEARD THAT IT IS DEAD.' }] },
+  dg: { kind: 'barrow', zone: 1, name: 'The Deep Graves', late: true, abilities: ['djump'], opts: { ambient: 0.34, tint: [0.02, 0.02, 0.04], vig: 0.55, music: 'zone4', weather: 'dust' } },          // (late: placed on the map after the packing, by joinBarrow)
+  gw: { kind: 'greatwork', zone: 1, name: 'The Great Work', late: true, abilities: ['djump'], opts: { ambient: 0.32, tint: [0.03, 0.02, 0.05], vig: 0.6, music: 'zone4' } },
   ob: { kind: 'teleport', zone: 2, name: 'Waystone Undercroft', deadLeft: true, boneWalls: true, opts: { ...LOOK[2], ambient: 0.32, tint: [0.03, 0.02, 0.02], vig: 0.66 } },
   // THE DROWNED VAULT: where the mire has broken into the bone cellars - a short cut from the foot of the Ossuary down to the Weeping Hollow, shut by a gate whose lever is on the Ossuary side (see genDrowned and joinVault)
   dv: { kind: 'drowned', zone: 7, name: 'The Drowned Vault', theme: 'swamp', abilities: ['djump'], opts: { ...LOOK[7], ambient: 0.34, weather: null, fog: 0.35, wisps: 2 } },
@@ -371,7 +376,7 @@ const SPEC = {
   s4: { kind: 'sanctuary', zone: 5, name: 'Last Sanctuary', parent: 't1', mapSide: 'above' },          // (its door is on the floor, but the map shows it over the Hall of Shadows, as asked)
   ta: { kind: 'interior', zone: 5, name: 'The Hidden Study', parent: 't1', look: 'study', theme: 'hall', ambient: 0.5, tint: [0.03, 0.0, 0.05], npc: { kind: 'oldman', title: 'THE LORD\'S SCRIBE', text: 'I WROTE DOWN EVERYTHING HE DID, AND NEVER ONCE LOOKED UP. NOW I CANNOT STOP LOOKING. HE IS ABOVE US. TAKE THIS, STRANGER - AND WHEN YOU MEET HIM, DO NOT LET HIM SPEAK.', again: 'I HAVE NO MORE PAGES. ONLY THE ONES I CANNOT BURN.', gifts: ['it_salt', 'it_salt', 'heart'], sells: { item: 'salt', price: 50 } } },
 };
-const ORDER = ['v0', 'vq', 'vt', 'v1', 'tv', 'v2', 'v3', 'vd', 'vdh', 'vb', 'vs', 'br', 'ot', 'og', 'sv', 'tg', 'g1', 'g2', 'g4', 'vg', 'g3', 'pd', 'ls', 'hp', 's1', 'hw', 'hub1', 'hk', 'hr', 'sr', 'lr', 'wv', 'shr', 'tw', 'w1','w2', 'vw', 'w3', 'wb', 'wf', 'sf', 'rv', 'rl', 'tm', 'sw', 'q0', 'tq', 'q1', 'q2', 'q3', 'qb', 'tf', 'sq', 'th', 'h1', 'kt', 'uh', 'pn', 'h5', 'ob', 'bh', 'dv', 'wc', 'h2', 'sit', 'vh', 'bl', 'an', 'h4', 'h3', 'p0', 'pk', 'p1', 'p2', 'pb', 'pg', 'tbf', 's2', 'tc', 'c1', 'c2', 'vc', 'c3', 's3', 'dc', 'hx', 'hub2', 'vy', 'hl', 'ht', 'tu', 'u1', 'vu', 'u4', 'u2', 'u3', 'tuc', 's5', 'tk', 'k1', 'vk', 'k2', 'kp', 'k3', 'kb', 'tkb', 'sk', 'xl', 'tl', 'l1', 'stkv', 'l2', 'nook', 'l3', 'wst', 'lb', 'ld', 'tld', 'lsv', 'sl', 'cs', 'fd', 'fb', 'lz', 'ti', 'i1', 'i2', 'i3', 'ib', 'ic', 'tic', 'si', 'shc', 'shu', 'shl', 'sht', 'xt', 'tt', 't1', 'tz', 'tp', 't2', 's4', 'hv1', 'hv2', 'hv3', 'hv4', 'hc', 'shk', 'ga', 'wa', 'ha', 'ta', 'mr'];
+const ORDER = ['v0', 'vq', 'vt', 'v1', 'tv', 'v2', 'aq', 'af', 'v3', 'vd', 'vdh', 'vb', 'vs', 'br', 'ot', 'og', 'sv', 'tg', 'g1', 'g2', 'g4', 'vg', 'g3', 'pd', 'ls', 'hp', 's1', 'hw', 'hub1', 'hk', 'hr', 'sr', 'dg', 'gw', 'lr', 'wv', 'shr', 'tw', 'w1','w2', 'vw', 'w3', 'wb', 'wf', 'sf', 'rv', 'rl', 'tm', 'sw', 'q0', 'tq', 'q1', 'q2', 'q3', 'qb', 'tf', 'sq', 'th', 'h1', 'kt', 'uh', 'pn', 'h5', 'ob', 'bh', 'dv', 'wc', 'h2', 'sit', 'vh', 'bl', 'an', 'h4', 'h3', 'p0', 'pk', 'p1', 'p2', 'pb', 'pg', 'tbf', 's2', 'tc', 'c1', 'c2', 'vc', 'c3', 's3', 'dc', 'hx', 'hub2', 'vy', 'hl', 'ht', 'tu', 'u1', 'vu', 'u4', 'u2', 'u3', 'tuc', 's5', 'tk', 'k1', 'vk', 'k2', 'kp', 'k3', 'kb', 'tkb', 'sk', 'xl', 'tl', 'l1', 'stkv', 'l2', 'nook', 'l3', 'wst', 'lb', 'ld', 'tld', 'lsv', 'sl', 'cs', 'fd', 'fb', 'lz', 'ti', 'i1', 'i2', 'i3', 'ib', 'ic', 'tic', 'si', 'shc', 'shu', 'shl', 'sht', 'xt', 'tt', 't1', 'tz', 'tp', 't2', 's4', 'hv1', 'hv2', 'hv3', 'hv4', 'hc', 'shk', 'ga', 'wa', 'ha', 'ta', 'mr'];
 // The castle is a GRAPH, not a road.  Each chain is a run of rooms joined edge to edge (a's right end opens into b's left end); the chains meet at two crossroads (hub1, hub2), whose doors are signed:
 //   village - graveyard - hub1 -+- the Mire (a door high on a ledge: needs the double jump) - the Mother's Hollow (a dead end: its return door drops you back at hub1)
 //                               +- the Great Hall (Entrance Hall - the Warder's Chamber - Portrait Gallery - ...).  Under the Chamber's grate is the Ossuary, a drop to a door to the Chapel with two sigils (the Hall's boss and the Rimewyrm)
@@ -1677,8 +1682,9 @@ function genInterior(id, spec, r) {
   if (!bare) for (let i = 0; i < 3; i++) b.candle(8, 12);                                            // (set properly by arrangeCandelabras: beside the door and about the room)
   if (nook) {          // THE BOOK NOOK: shelves, a rug, an armchair drawn up to a fire, a cat asleep on the rug, a table with a candle - and, by the far shelf, a lever
     b.def.music = 'save';
-    b.d('rug', 12, 12, { w: 128 }).d('bookcase', 6, 12, { back: true }).d('bookcase', 8, 12, { back: true }).d('hearth', 13.5, 12).d('armchair', 10, 12).d('cat', 11.5, 12).d('table', 17, 12).d('bookcase', 21.25, 12, { back: true });
+    b.d('rug', 12, 12, { w: 128 }).d('bookcase', 6, 12, { back: true }).d('bookcase', 8, 12, { back: true }).d('hearth', 13.5, 12).d('armchair', 10, 12).d('cat', 11.5, 12).d('table', 17, 12, { tome: true }).d('bookcase', 21.25, 12, { back: true });
     b.e('lever', 19, 12, { id: spec.lever });
+    b.e('tablet', 16, 12, { id: 'tabgreatwork', narr: true, text: 'A book lies open on the table, much thumbed. The Great Work, it says, has four colours, and their order may never be changed. ~ First Nigredo, the black of decomposition. Then Albedo, the white of purification. Then Citrinitas, the golden yellow of awakening. Last of all Rubedo, the red of integration.' });          // (the book open on the table: the order of the four colours - see colorstones.js; the words: [tablet tabgreatwork] in dialogue.txt)
   }
   const PZ = spec.puzzle ? PUZZLE_ROOMS[spec.puzzle.look || 'candelabra'] : null;
   if (PZ) {          // A PUZZLE ROOM: the levers on the floor, what they light, the chest at the far end - and the dressing that goes with it (and tells what is wanted)
@@ -2450,7 +2456,199 @@ function joinHigh(rooms) {
   return errs;
 }
 
-const GEN = { bonehall: genBoneHall, study: genStudy, sitters: genSitters, river: genRiver, keeptower: genKeepTower, upperhall: genUpperHall, pinnacle: genPinnacle, ballroom: genBallroom, anteroom: genAnteroom, gatehouse: genGatehouse, charnel: genCharnel, plunge: genPlunge, drowned: genDrowned, warder: genWarder, hoardwell: genHoardWell, shaft: genShaft, cavern: genCavern, chasm: genChasm, despair: genDespair, abyss: genAbyss, well: genWell, shop: genShop, gatetower: genGateTower, cellar: genCellar, gears: genGears, disco: genDisco, authored: id => ({ ok: true, def: authoredDef(id) }), corridor: genCorridor, tower: genTower, arena: genArena, sanctuary: genSanctuary, teleport: genTeleport, interior: genInterior };
+// ------------------------------------------------------------------------------------------------ THE DEEP GRAVES (under the Quiet Corner, over the far end of the Bone Hall)
+// A late short cut, two cells by three, all of it under the ground.  TOP: rock under the churchyard, coffin ends and roots through its roof; a wall of ICE (the Sulphur fire) and, past it, a stretch of cracked floor
+// that only the ALEMBIC STRIKE breaks, the one way further down.  MIDDLE: the buried dead, and a bed of spikes to leap.  BOTTOM: the stone turns to bone (def.boneFrom, row by row); here is the door to the Bone
+// Hall, and the door to THE GREAT WORK, a chamber of its own where four turning stones hold BRIMSTONE.  Walked either way once the floor is broken.  joinBarrow, once the map is drawn, hangs both there.
+export const BARROW = { w: 48, h: 42, a: 12, b: 26, c: 39, ice: 24, lid: [38, 44], spikes: [17, 24], up: [5, 12], down: [12, 39], vault: [38, 39] };          // (a, b, c: the standing rows of the three floors; lid, spikes: [first column, last + 1]; up, down, vault: [column, standing row] of the three doors)
+export const WORK = { w: 30, door: 3, stones: [11, 14, 17, 20], chest: 25 };
+function genBarrow(id, spec, r) {
+  const { w: W, h: H, a: A, b: Bf, c: C, ice: IX, lid: [LX, LR], spikes: [S0, S1], up: [UX, UY], down: [NX, NY], vault: [VX, VY] } = BARROW;
+  const b = new B(id, spec.name, spec.zone, W, H, { ...spec.opts, theme: 'cave', horizon: C });
+  Object.assign(b.def, { barrow: true, rockWalls: true, graves: true, boneWalls: true, boneFrom: Bf + 2, boneFull: C + 3, interior: true });
+  b.rect(0, 0, 2, H).rect(W - 2, 0, 2, H).rect(2, 0, W - 4, 4);          // (the walls, and the ground of the churchyard overhead)
+  b.rect(2, A, LX - 2, 2).rect(LR, A, W - 2 - LR, 2).rect(LX, A, LR - LX, 2, TILE.FLOOR);          // (the first floor, and in it the cracked stretch)
+  b.rect(8, Bf, S0 - 8, 2).rect(S0, Bf + 1, S1 - S0, 1, TILE.SPIKE).rect(S0, Bf + 2, S1 - S0, 1).rect(S1, Bf, W - 2 - S1, 2);          // (the second floor: open at its left end, down to the bone)
+  b.floor(2, W - 2, C);
+  b.rect(IX, 4, 2, A - 4, TILE.ICE);
+  // the planks: back up through the broken floor, and up the left-hand shaft from the bone
+  b.plat(42, 4, A + 10).plat(38, 3, A + 6).plat(40, 4, A + 3);
+  b.plat(2, 4, C - 4).plat(5, 3, C - 8).plat(2, 4, C - 11);
+  b.d('cdl', UX - 2, A, { keep: true }).d('img', 13, A, { img: 'dg_urn_1', back: true }).d('cdl', 20, A, { keep: true }).d('img', 33, A, { img: 'dg_urn_3', back: true }).d('cdl', 36, A, { keep: true });
+  b.d('brazier', 34, Bf).d('brazier', 12, Bf).d('img', 40, Bf, { img: 'dg_urn_2', back: true });
+  b.d('cdl', 8, C, { keep: true }).d('img', 19, C, { img: 'dg_urn_' + r.i(1, 3), back: true }).d('brazier', 25, C).d('cdl', VX - 3, C, { keep: true }).d('cdl', VX + 3, C, { keep: true });
+  b.e('ghoul', 30, A); b.e('bat', 17, 6);
+  b.e('skeleton', 31, Bf); b.e('skeleton', 22, C); b.e('fireskull', 9, C - 6);
+  // its three doors (where the first two lead is filled in by joinBarrow).  reqs: what it takes to get from one of them to the other - for the tests that walk the castle
+  for (const [x, gy, to, tag, tx, tgy] of [[UX, UY, 'hr', 'barrow_up_back', 3, 12], [NX, NY, 'bh', 'barrow_down_back', 3, 12], [VX, VY, 'gw', 'barrow_vault', WORK.door, 12]]) { b.door(x, gy, to, tx, tgy, 'crypt'); patchDoor(b, { tag, reqs: ['ember', 'alembic'] }); }
+  b.def.meta = { abilities: ['djump'], back: ['djump', 'dash'], entry: { L: null, R: null }, start: { tx: UX, gy: UY }, must: [], items: [] };
+  b.def.entries = { L: null, R: null };
+  const v = validateRoom(b.def); if (!v.ok) return { ok: false, errs: v.errs, def: b.def };
+  // PROVED, each with the hero's own leaps: the ice and the cracked floor are the only ways on; with both gone every door can be reached from every other, both ways
+  const fail = why => ({ ok: false, errs: [why], def: b.def });
+  const look = gone => { const tiles = Uint8Array.from(b.def.tiles); for (let i = 0; i < tiles.length; i++) if (gone.includes(tiles[i])) tiles[i] = TILE.EMPTY; const room = roomOf({ ...b.def, tiles }), S = surfaces(room), at = (x, gy) => S.id[gy * W + x];
+    return { at, from: (x, gy) => reach(room, S, [at(x, gy)], ['djump', 'dash']) }; };
+  const up = [UX, UY], down = [NX, NY], vault = [VX, VY], past = [W - 4, A], under = [W - 4, Bf];
+  { const o = look([TILE.ICE, TILE.FLOOR]), top = o.from(...up), foot = o.from(...down), crypt = o.from(...vault);
+    if (!top.has(o.at(...down)) || !top.has(o.at(...vault))) return fail('the churchyard does not lead down to the two lower doors');
+    if (!foot.has(o.at(...up)) || !foot.has(o.at(...vault))) return fail('there is no climbing up from the Bone Hall door');
+    if (!crypt.has(o.at(...up)) || !crypt.has(o.at(...down))) return fail('there is no getting away from the door of the Great Work'); }
+  { const o = look([TILE.ICE]); if (o.from(...up).has(o.at(...under))) return fail('the way down is open without the Alembic Strike'); if (o.from(...down).has(o.at(...up))) return fail('the top can be reached from below the unbroken floor'); }
+  { const o = look([TILE.FLOOR]); if (o.from(...up).has(o.at(...past))) return fail('the ice can be got round'); }
+  const sp = checkSpawns(b.def); if (sp.length) return fail(sp[0]);
+  return { ok: true, def: b.def };
+}
+// THE GREAT WORK: a small crypt in the rock.  Four stones, each with a jewel that a blow turns; set black, white, golden yellow and red from the left, they open the chest (see colorstones.js).
+function genGreatWork(id, spec, r) {
+  const Q = WORK, H = 14, BASE = 12;
+  const b = new B(id, spec.name, spec.zone, Q.w, H, { ...spec.opts, theme: 'cave', horizon: BASE });
+  Object.assign(b.def, { barrow: true, rockWalls: true, interior: true });
+  b.floor(0, Q.w, BASE).ceil(0, Q.w, 3).rect(0, 0, 1, H).rect(Q.w - 1, 0, 1, H);
+  b.door(Q.door, BASE, 'dg', BARROW.vault[0], BARROW.vault[1], 'crypt');
+  b.e('chest', Q.chest, BASE, { contents: 'brimstone', id: 'dg_chest', lock: 'dg_stones' });
+  const goal = [0, 2, 4, 5];          // (black, white, golden yellow, red)
+  Q.stones.forEach((x, i) => { let c = r.i(0, 5); if (c === goal[i]) c = (c + 1 + r.i(0, 4)) % 6; b.e('colorstone', x, BASE, { i, c, flag: 'dg_stones' }); });
+  for (const x of [8, 23]) b.d('cdl', x, BASE, { keep: true });
+  b.d('img', 27.5, BASE, { img: 'dg_urn_2', back: true });
+  b.def.meta = { abilities: [], entry: {}, start: { tx: Q.door, gy: BASE }, must: [{ tx: Q.chest, gy: BASE, name: 'chest' }], items: [] }; b.def.entries = {};
+  const v = validateRoom(b.def); if (!v.ok) return { ok: false, errs: v.errs, def: b.def };
+  const sp = checkSpawns(b.def); if (sp.length) return { ok: false, errs: sp, def: b.def };
+  return { ok: true, def: b.def };
+}
+// THE PIT IN THE QUIET CORNER (the gravedigger's): the room is made two rows deeper than the ground it had, so that nothing above it moves and it takes no more of the map; near its right-hand end a pit is cut, five
+// tiles wide and three deep (one leap gets the hero out), with the door to the Deep Graves standing in its floor.  The dug earth and the spade are to its left, where he comes from, and the spade has a note on it.
+// def.camFloor keeps the view where it always was; def.dip lets it sink while he is near the pit, so that he can see down into it.
+const PIT_W = 5, PIT_D = 3;
+function digPit(R, mine) {
+  const W = R.w, H = R.h, gy = H - 2, KEPT = new Set(['tablet', 'statue', 'skull', 'chest', 'altar', 'lever', 'upgrade', 'waystone']);
+  const near = (x, P) => x >= P - 3 && x <= P + PIT_W + 1;
+  let P = W - PIT_W - 2;
+  while (P >= 6 && (R.spawns.some(s => KEPT.has(s.type) && near(s.x, P)) || R.doors.some(d => Math.abs(d.x - (P + 1)) < 9))) P--;
+  if (P < 6) return false;
+  const HH = gy + PIT_D + 1, tiles = new Uint8Array(W * HH).fill(TILE.SOLID); tiles.set(R.tiles);          // (one row under the pit's floor, no more)
+  for (let x = P - 3; x <= P + PIT_W + 1; x++) for (let y = gy - 5; y < gy; y++) tiles[y * W + x] = TILE.EMPTY;          // (a low rock or two may stand there)
+  for (let x = P; x < P + PIT_W; x++) for (let y = gy; y < gy + PIT_D; y++) tiles[y * W + x] = TILE.EMPTY;
+  const trial = { ...R, tiles, h: HH, doors: [...R.doors], decos: R.decos.filter(d => d.t === 'door' || d.t === 'sigils' || d.x < (P - 3) * 16 - 12 || d.x > (P + PIT_W + 2) * 16 + 12), spawns: R.spawns.filter(s => KEPT.has(s.type) || !near(s.x, P)) };
+  const b = Object.assign(Object.create(B.prototype), { def: trial, w: W, h: HH });
+  b.door(P + 1, gy + PIT_D, 'dg', mine[0], mine[1], 'pit'); Object.assign(trial.doors[trial.doors.length - 1], { tag: 'barrow_up' });
+  b.d('gravepit', P, gy, { x: P * 16, w: PIT_W * 16, d: PIT_D * 16 }).d('gravedig', P, gy, { x: P * 16, w: PIT_W * 16 });
+  b.e('tablet', P - 1, gy, { id: 'tabundertaker', narr: true, text: 'A note is tied to the handle of the spade, written in haste. ~ I dig no further. My spade has broken into a passage older than any grave here, and in it, a door. A chill comes up from below that is not of this earth.  - the Undertaker' });
+  // PROVED: he can get to the door at the bottom, and from there back to where he came in
+  const walk = roomOf(trial), S = surfaces(walk), at = (x, y) => S.id[y * W + x], start = at(R.meta.start.tx, R.meta.start.gy), foot = at(P + 1, gy + PIT_D);
+  if (foot < 0 || !reach(walk, S, [start], R.meta.abilities).has(foot) || !reach(walk, S, [foot], R.meta.abilities).has(start)) return false;
+  Object.assign(R, { tiles, h: HH, doors: trial.doors, decos: trial.decos, spawns: trial.spawns, horizon: R.horizon ?? gy * 16, camFloor: H * 16, rockWalls: true, rockFrom: gy + 1, dip: [P * 16 - 112, W * 16] });
+  return true;
+}
+
+// ITS PLACE ON THE MAP, AND THE TWO DOORS THAT LEAD INTO IT (after layoutMap and the other joins, so that every other room stays where it is).  It hangs under the Quiet Corner with the Bone Hall's far end under it.  No random
+// numbers: both rooms are stone for stone what they were.  -> a list of what could not be done (it should be empty)
+function joinBarrow(rooms) {
+  const { dg, hr, bh } = rooms; if (!dg || !hr || !bh) return ['the Deep Graves have nothing to join'];
+  const cw = R => mapCells(R).cw, ch = R => mapCells(R).ch, W = cw(dg), H = ch(dg), top = hr.map.y + ch(hr);
+  const taken = new Set(); for (const o of Object.values(rooms)) if (o !== dg && !o.hidden && o.map) for (let j = 0; j < ch(o); j++) for (let i = 0; i < cw(o); i++) taken.add((o.map.x + i) + ',' + (o.map.y + j));
+  const free = ([x, y]) => x >= 0 && !Array.from({ length: W * H }, (_, k) => (x + k % W) + ',' + (y + Math.floor(k / W))).some(k => taken.has(k));
+  // right under the Quiet Corner if it can be, sliding sideways as far as it must, and only then further down
+  const spots = []; for (let down = 0; down < 6; down++) for (const x of [hr.map.x + 1, bh.map.x, hr.map.x, bh.map.x - 1, hr.map.x + 2, hr.map.x - 1, hr.map.x + 3, hr.map.x - 2, hr.map.x + 4, hr.map.x - 3]) spots.push([x, top + down]);
+  const at = spots.find(free);
+  if (!at) return ['no place on the map for the Deep Graves'];
+  dg.map = { x: at[0], y: at[1] };
+  const set = (R, rows, order, kind, tag, mine) => {
+    const walk = roomOf(R), S = surfaces(walk), seen = reach(walk, S, [S.id[R.meta.start.gy * R.w + R.meta.start.tx]], R.meta.abilities);
+    const spots = []; for (let c = 2; c < R.w - 1; c++) for (const gy of rows) spots.push([c, gy]); spots.sort(order);
+    const trial = { ...R, doors: [...R.doors], decos: [...R.decos], spawns: [...R.spawns] }, as = Object.assign(Object.create(B.prototype), { def: trial, w: R.w, h: R.h });
+    if (!lateDoor(as, { to: 'dg', kind }, S, seen, spots)) return false;
+    R.doors = trial.doors; R.decos = trial.decos; R.spawns = trial.spawns;
+    const door = R.doors[R.doors.length - 1]; Object.assign(door, { tag, tx: mine[0], tgy: mine[1] });
+    Object.assign(dg.doors.find(d => d.room === R.id), { tx: door.x, tgy: door.gy });
+    return true;
+  };
+  const errs = [];
+  if (!digPit(hr, BARROW.up)) errs.push('no ground in the Quiet Corner for the pit');
+  else { const d = hr.doors.find(q => q.tag === 'barrow_up'); Object.assign(dg.doors.find(q => q.room === 'hr'), { tx: d.x, tgy: d.gy }); }
+  if (!set(bh, [12], (p, q) => p[0] - q[0], 'crypt', 'barrow_down', BARROW.down)) errs.push('no floor in the Bone Hall for its door');
+  // the Great Work beside the foot of the Deep Graves, or as near it as there is a free cell
+  const gw = rooms.gw; for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) taken.add((dg.map.x + i) + ',' + (dg.map.y + j));
+  const near = [[W, H - 1], [W, H - 2], [-1, H - 1], [1, H], [0, H], [W, 0], [-1, H - 2], [-1, 0], [W + 1, H - 1], [1, H + 1], [0, H + 1]].map(([x, y]) => [dg.map.x + x, dg.map.y + y]).find(([x, y]) => x >= 0 && !taken.has(x + ',' + y));
+  if (!gw || !near) errs.push('no place on the map for the Great Work'); else gw.map = { x: near[0], y: near[1] };
+  return errs;
+}
+
+// ------------------------------------------------------------------------------------------------ THE ALCHEMIST'S QUARTERS, AND THE CHAMBER OF SEVEN FURNACES UNDER THEM
+// The Quarters: a house's wooden room, the alchemist's bench and his glassware, and the door down.  That door waits for the Athanor (the Boiler Golem's), for the relic below doubles what the Athanor does.
+export const QUARTERS = { w: 30, door: 3, note: 13, down: 26 };
+// The Chamber: seven athanors, high and low and far apart, for the Ouroboros to chain between.  at: [the furnace's column, standing row, its ledge from, to] - Lead, Tin, Iron, Copper, Quicksilver, Silver, Gold.
+// Nothing else is in there: no ice, no crystal, nothing to strike for mana.  Seven bolts of Sulphur are 84 mana, and a furnace burns a minute.
+export const HALL = { w: 64, h: 40, door: 4, chest: 32, at: [[15, 38], [55, 31, 50, 57], [5, 27, 2, 9], [32, 23, 28, 37], [58, 17, 53, 61], [14, 13, 10, 18], [40, 7, 36, 45]] };
+function genQuarters(id, spec, r) {
+  const Q = QUARTERS, H = 14, BASE = 12;
+  const b = new B(id, spec.name, spec.zone, Q.w, H, { theme: 'hall', ambient: 0.46, tint: [0.1, 0.05, 0.02], vig: 0.6, horizon: 12, indoor: true, music: 'save' });
+  b.def.house = true;
+  b.floor(0, Q.w, BASE).ceil(0, Q.w, 2).torches([23], 6).door(Q.door, BASE, 'v2', 0, BASE, 'wood');          // (one torch, by the way down: another by the door would push the bookcase out)
+  b.d('bookcase', 6, BASE, { back: true }).d('alchbench', 10, BASE, { back: true }).d('jarshelf', 10, 7, { back: true }).d('table', Q.note, BASE, { tome: true }).d('jarshelf', 14, 8, { back: true, v: 1 }).d('img', 15.5, BASE, { img: 'dg_urn_2', back: true });
+  b.e('tablet', Q.note, BASE, { id: 'tabfurnace', narr: true, text: "A page lies under the candle, written small and close. ~ Seven metals, seven fires, and below them the eighth. The work is lost if one goes cold before the last is woken. Only sulphur will wake them. Each takes its price of the spirit: come with a full measure, or do not come." });
+  b.d('cdl', 17.5, BASE, { keep: true }).d('jarshelf', 20, 7, { back: true, v: 2 }).d('carboys', 20, BASE, { back: true });
+  b.door(Q.down, BASE, 'af', HALL.door, HALL.h - 2, 'crypt'); Object.assign(b.def.doors[b.def.doors.length - 1], { lock: ['got_athanor'] }); b.d('sigils', Q.down, BASE, { flags: ['got_athanor'] });
+  b.def.meta = { abilities: [], entry: {}, start: { tx: Q.door, gy: BASE }, must: [{ tx: Q.note, gy: BASE, name: 'note' }], items: [] }; b.def.entries = {};
+  const v = validateRoom(b.def); if (!v.ok) return { ok: false, errs: v.errs, def: b.def };
+  const sp = checkSpawns(b.def); if (sp.length) return { ok: false, errs: sp, def: b.def };
+  return { ok: true, def: b.def };
+}
+function genFurnaces(id, spec, r) {
+  const C = HALL, BASE = C.h - 2;
+  const b = new B(id, spec.name, spec.zone, C.w, C.h, { theme: 'chapel', ambient: 0.3, tint: [0.08, 0.03, 0.02], vig: 0.66, horizon: BASE, indoor: true, music: 'zone4', weather: 'dust' });
+  b.def.furnaceHall = true;
+  b.floor(0, C.w, BASE).ceil(0, C.w, 2).door(C.door, BASE, 'aq', QUARTERS.down, 12, 'wood');
+  for (const [, gy, from, to] of C.at) if (from !== undefined) b.rect(from, gy, to - from + 1, 2, TILE.SOLID);
+  b.torches([9, 55], BASE - 6);
+  b.d('img', 22, BASE, { img: 'dg_urn_1', back: true }).d('img', 46, BASE, { img: 'dg_crates', back: true }).d('img', 60, BASE, { img: 'dg_urn_3', back: true });
+  C.at.forEach(([x, gy], i) => b.e('furnace', x, gy, { i, flag: 'furnaces_lit' }));
+  b.e('furnacetally', C.chest, BASE).e('chest', C.chest, BASE, { contents: 'ignis', id: 'af_chest', lock: 'furnaces_lit' });
+  b.def.meta = { abilities: [], entry: {}, start: { tx: C.door, gy: BASE }, must: [{ tx: C.chest, gy: BASE, name: 'chest' }], items: [] }; b.def.entries = {};
+  // PROVED: with the Ouroboros he can go wherever there is air to go, so every furnace must be joined to the door by open air
+  const open = (x, y) => x >= 0 && x < C.w && y >= 1 && y < C.h && b.def.tiles[y * C.w + x] !== TILE.SOLID && b.def.tiles[(y - 1) * C.w + x] !== TILE.SOLID;
+  const seen = new Set(), q = [[C.door, BASE - 1]];
+  while (q.length) { const [x, y] = q.pop(), k = x + y * C.w; if (seen.has(k) || !open(x, y)) continue; seen.add(k); q.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]); }
+  if (C.at.some(([x, gy]) => !seen.has(x - 2 + (gy - 1) * C.w) && !seen.has(x + 2 + (gy - 1) * C.w))) return { ok: false, errs: ['a furnace is shut away'], def: b.def };
+  const v = validateRoom(b.def); if (!v.ok) return { ok: false, errs: v.errs, def: b.def };
+  const sp = checkSpawns(b.def); if (sp.length) return { ok: false, errs: sp, def: b.def };
+  return { ok: true, def: b.def };
+}
+// THE DOOR ON THE LANE, AND THEIR PLACE ON THE MAP.  One of the burning houses on Smouldering Lane that nobody lives in gets a door that opens, with a sign beside it that has a flask on it (where every house is
+// taken, a plain wooden door with the same sign stands on an open stretch of the street instead); the Quarters go under the Lane on the map and the Chamber under them.  No random numbers, and not a tile of the
+// Lane changes.  -> a list of what could not be done (it should be empty)
+function joinFurnaces(rooms) {
+  const { v2, aq, af } = rooms; if (!v2 || !aq || !af) return ['the furnaces have nothing to join'];
+  const gy = v2.h - 2, at = (x, y) => v2.tiles[y * v2.w + x], READ = new Set(['tablet', 'waystone', 'altar', 'chest', 'upgrade', 'lever', 'skull']);          // (things UP works: a door beside one could not be opened)
+  const room = c => c > 3 && c < v2.w - 4 && [-1, 0, 1].every(k => at(c + k, gy) === TILE.SOLID && [1, 2, 3].every(j => at(c + k, gy - j) !== TILE.SOLID));
+  const clear = c => room(c) && !v2.spawns.some(s => READ.has(s.type) && Math.abs(s.x - c) < 3 && Math.abs(s.y - gy) < 4);
+  const apart = c => Math.min(99, ...v2.doors.filter(q => Math.abs(q.gy - gy) < 6).map(q => Math.abs(q.x - c)));
+  const best = list => list.filter(h => clear(h.c) && apart(h.c) >= 7).sort((a, b) => apart(b.c) - apart(a.c) || a.c - b.c)[0];
+  const house = best(v2.decos.filter(d => d.t === 'img' && DOORS[d.img]).map(d => ({ d, c: Math.round((d.x - 8 + DOORS[d.img][0]) / 16) })));
+  const spot = house || best(Array.from({ length: v2.w }, (_, c) => ({ c })));
+  if (!spot) return ['nowhere on the Lane for the alchemist'];
+  const col = spot.c, px = col * 16 + 8;
+  v2.spawns = v2.spawns.filter(s => READ.has(s.type) || !(Math.abs(s.x - col) < 4 && Math.abs(s.y - gy) < 4));          // (nothing stands in his doorway)
+  v2.decos = v2.decos.filter(d => !(d.t === 'img' && !/^town_(house|sign)/.test(d.img) && d.y === gy * 16 && Math.abs(d.x - px) < 30));
+  v2.doors.push({ x: col, gy, room: 'aq', tx: QUARTERS.door, tgy: 12, house: !!house });
+  if (!house) v2.decos.push({ t: 'door', x: px, y: gy * 16, kind: 'wood' });
+  // the sign: where the house would hang its own, or beside the plain door
+  const [dx, up] = house ? DOORS[house.d.img] : [0, 0], sx = house ? house.d.x + dx + 8 : px + 26, sy = house ? house.d.y - up - 5 : gy * 16 - 30;
+  if (!v2.decos.some(d => d.t === 'img' && d.img === 'town_sign' && Math.abs(d.x - sx) < 24)) v2.decos.push({ t: 'img', x: sx, y: sy, img: 'town_sign', back: true });
+  const sign = v2.decos.find(d => d.t === 'img' && d.img === 'town_sign' && Math.abs(d.x - sx) < 24); v2.decos.push({ t: 'alchsign', x: sign.x, y: sign.y, back: true });
+  Object.assign(aq.doors.find(d => d.room === 'v2'), { tx: col, tgy: gy });
+  // on the map: under the Lane, as near its door as there is room for the pair
+  const cw = R => mapCells(R).cw, ch = R => mapCells(R).ch, taken = new Set();
+  for (const o of Object.values(rooms)) if (o !== aq && o !== af && !o.hidden && o.map) for (let j = 0; j < ch(o); j++) for (let i = 0; i < cw(o); i++) taken.add((o.map.x + i) + ',' + (o.map.y + j));
+  const free = (x, y, R) => x >= 0 && !Array.from({ length: cw(R) * ch(R) }, (_, k) => (x + k % cw(R)) + ',' + (y + Math.floor(k / cw(R)))).some(k => taken.has(k));
+  const cell = v2.map.x + Math.floor((col / v2.w) * cw(v2)), top = v2.map.y + ch(v2);
+  for (let down = 0; down < 8; down++) for (const off of [0, -1, 1, -2, 2, -3, 3, -4, 4]) {
+    const x = cell + off, y = top + down; if (!free(x, y, aq)) continue;
+    for (const under of [-1, 0, -2]) if (free(x + under, y + ch(aq), af)) { aq.map = { x, y }; af.map = { x: x + under, y: y + ch(aq) }; return []; }
+  }
+  return ['no place on the map for the furnaces'];
+}
+
+const GEN = { quarters: genQuarters, furnaces: genFurnaces, barrow: genBarrow, greatwork: genGreatWork, bonehall: genBoneHall, study: genStudy, sitters: genSitters, river: genRiver, keeptower: genKeepTower, upperhall: genUpperHall, pinnacle: genPinnacle, ballroom: genBallroom, anteroom: genAnteroom, gatehouse: genGatehouse, charnel: genCharnel, plunge: genPlunge, drowned: genDrowned, warder: genWarder, hoardwell: genHoardWell, shaft: genShaft, cavern: genCavern, chasm: genChasm, despair: genDespair, abyss: genAbyss, well: genWell, shop: genShop, gatetower: genGateTower, cellar: genCellar, gears: genGears, disco: genDisco, authored: id => ({ ok: true, def: authoredDef(id) }), corridor: genCorridor, tower: genTower, arena: genArena, sanctuary: genSanctuary, teleport: genTeleport, interior: genInterior };
 
 // ------------------------------------------------------------------------------------------------ authored fallback + linking
 function authoredDef(id) {
@@ -2655,7 +2853,7 @@ function* buildSteps(seed, opts = {}) {
   }
   report.doorLinks = [...linked];
   yield made / whole; const cut = fitCistern(rooms, specs, seed, report); yield (made + FIT_COST) / whole;
-  link(rooms, linked); layoutMap(rooms); const joins = [...cut, ...joinUnder(rooms), ...joinParapets(rooms), ...addWatchStone(rooms), ...joinVault(rooms, seed), ...joinPlunge(rooms), ...joinHigh(rooms), ...joinCharnel(rooms)]; report.linkErrors = [...joins, ...checkLinks(rooms)];
+  link(rooms, linked); layoutMap(rooms); const joins = [...cut, ...joinUnder(rooms), ...joinParapets(rooms), ...addWatchStone(rooms), ...joinVault(rooms, seed), ...joinPlunge(rooms), ...joinHigh(rooms), ...joinCharnel(rooms), ...joinBarrow(rooms), ...joinFurnaces(rooms)]; report.linkErrors = [...joins, ...checkLinks(rooms)];
   for (const id of ORDER) if (rooms[id]) { thinBanners(rooms[id]); waterAndFlame(rooms[id]); }
   const world = { seed, rooms, start: { room: 'v0', x: 12, gy: 12 }, order: ORDER.filter(id => rooms[id]), stones: ORDER.filter(id => rooms[id] && rooms[id].spawns.some(s => s.type === 'waystone')), report };
   report.ms = Math.round(now() - t0); cache.set(seed, world); if (cache.size > 6) cache.delete(cache.keys().next().value);

@@ -26,6 +26,8 @@ import { Shopkeeper, ShopScreen } from './shop.js';
 import { KEYS } from './itemdata.js';
 import { Projectile, Shockwave, FirePatch } from './projectiles.js';
 import { Skull, SKULL_COUNT, Bell, LitCandle, Statue, Barrel, Altar, Waystone, Tablet, GONE_TABLETS, GATE_TABLETS, Chest, Lever, Upgrade, Relic, Pickup, chestGift, ABILITIES, UPGRADES, SecretCase, BookPull } from './props.js';
+import { ColorStone } from './colorstones.js';
+import { Furnace, FurnaceTally } from './furnaces.js';
 import { PuzzleLever, puzzlePiece, puzzleDress } from './puzzleprops.js';
 import { drawDeco, isBack, roomFlames, drawFlames2D, drawFireWall, decoCoversHazard, platesOver, sigilOf, drawSigilCard, unstack } from './decor.js';
 import { isBanner, bannerHem, stirBanner } from './banner.js';
@@ -56,7 +58,7 @@ const FEET = 138, FEET_DOWN = 88;          // where the hero's feet sit, in pixe
 const CHASE_DELAY = 140 + 180;          // steps (60 a second) from the Bell Tower's flames igniting to their first step upward: 140 to get moving, plus 3 seconds
 const DOOR_CLEAR = 200;          // px: no enemy starts within this distance of a door you have just come through (about half a screen)
 const FLYERS = new Set(['bat', 'ghost', 'wraith', 'fireskull', 'wyrm', 'greatwyrm', 'frostwyrm', 'emberwyrm', 'tome', 'grimoire', 'dancers']);
-const ITEM_IDS = ['br_hp', 'g2_hp', 'g2_atk', 'h2_mp', 'h2_hp', 'c1_chest_u', 'u1_hp', 'u2_atk', 't1_mp', 'v2_atk', 'v3_hp', 'g4_mp', 'w1_hp', 'w2_mp', 'w3_atk', 'bu_vb', 'bu_wb', 'stk_atk', 'kp_chest_u', 'vy_chest_u', 'wv_chest_u', 'lz_chest_u', 'got_djump', 'got_dash', 'got_ember', 'got_thunder',
+const ITEM_IDS = ['br_hp', 'g2_hp', 'g2_atk', 'h2_mp', 'h2_hp', 'c1_chest_u', 'u1_hp', 'u2_atk', 't1_mp', 'v2_atk', 'v3_hp', 'g4_mp', 'w1_hp', 'w2_mp', 'w3_atk', 'bu_vb', 'bu_wb', 'stk_atk', 'kp_chest_u', 'vy_chest_u', 'wv_chest_u', 'lz_chest_u', 'dg_chest_u', 'af_chest_u', 'got_djump', 'got_dash', 'got_ember', 'got_thunder',
   // the nineteen finds, all out of chests (nine Tinctura, ten Vas): '<chest>_u' is set when its gift is taken up
   ...['pn_tinct', 'rl_tinct', 'sit_tinct', 'wst_tinct', 'u4_tinct', 'bh_tinct', 'h5_tinct', 'hp_tinct', 'g2_tinct', 'uh_vas', 'sit_vas', 'wst_vas', 'u4_vas1', 'u4_vas2', 'bh_vas1', 'bh_vas2', 'dv_vas', 'well_vas_torch', 'k1_vas'].map(id => id + '_u')];
 
@@ -364,7 +366,7 @@ export class Game {
     if (code !== 'all') return; const S = this.save;
     this.song = true; try { localStorage.setItem('shadowkeep.song', '1'); } catch { /* private mode: for this visit only */ }
     for (const k of Object.keys(S.abilities)) S.abilities[k] = true;
-    for (const f of ['got_mantle', 'got_lantern', 'got_shard', 'got_spring', 'got_alembic', 'got_astrolabe', 'got_ouroboros', 'got_shoes', 'got_athanor', 'got_signet']) S.flags[f] = true;
+    for (const f of ['got_mantle', 'got_lantern', 'got_shard', 'got_spring', 'got_alembic', 'got_astrolabe', 'got_ouroboros', 'got_shoes', 'got_athanor', 'got_signet', 'got_brimstone', 'got_ignis']) S.flags[f] = true;
     for (let n = 1; n <= PAGE_COUNT; n++) { S.flags['page' + n] = true; markPage(n); }
     for (const id of this.world.stones || []) S.flags['tp_' + id] = true;
     for (const K of KEYS) S.flags['has_' + K.id] = true;          // (every key is in the pocket: the doors still have to be opened, and the keys that lie in the castle are marked as taken, below)
@@ -424,7 +426,7 @@ export class Game {
     this.webs.load(def, this.room);           // (cobwebs and hanging chains: cobwebs.js)
     this.room.setPlatOver(platesOver(this.room));          // (a platform a crate, cart or lamp stands across is drawn over it: see Room.drawPlatsOver)
     if (this.gaze) { this.gaze = null; this.playerFrozen = false; } this.gateAnims = []; this.grateAnim = null; for (const d of this.room.decos) if (d.t === 'grate') d.p = S.flags[d.lever] ? 1 : 0;          // (a grate whose lever has been thrown stays drawn back: p = how far it has slid, 0..1)
-    this.keyTold = null; this.blackout = null; this.well = null; this.enemies = []; this.projectiles = []; this.pickups = []; this.props = []; this.popups = []; this.boss = null; this.delayed = []; this.fx.reset(); this.fx.skyClouds.set(def.aloft ? { w: def.w * 16, h: def.h * 16 } : null); this.fx.setWisps(def.wisps || 0); this.flames = roomFlames(this.room); this.smokeSpots = this.room.fireOut ? this.room.decos.filter(d => d.t === 'blaze' && !d.small).map(d => ({ x: d.x, y: d.y })) : []; this.falls = this.room.decos.filter(d => d.t === 'waterfall'); this.iceFalls = this.room.decos.filter(d => d.t === 'frozenfall'); this.fx.setWater(this.waterList()); this.mirrorView = def.mirror ? new MirrorView(def.mirror, !!S.flags['boss_' + id]) : null;          // (the Mirror Room: a great mirror - whole until you walk up to it)
+    this.keyTold = null; this.wellShut = false; this.blackout = null; this.well = null; this.enemies = []; this.projectiles = []; this.pickups = []; this.props = []; this.popups = []; this.boss = null; this.delayed = []; this.fx.reset(); this.fx.skyClouds.set(def.aloft ? { w: def.w * 16, h: def.h * 16 } : null); this.fx.setWisps(def.wisps || 0); this.flames = roomFlames(this.room); this.smokeSpots = this.room.fireOut ? this.room.decos.filter(d => d.t === 'blaze' && !d.small).map(d => ({ x: d.x, y: d.y })) : []; this.falls = this.room.decos.filter(d => d.t === 'waterfall'); this.iceFalls = this.room.decos.filter(d => d.t === 'frozenfall'); this.fx.setWater(this.waterList()); this.mirrorView = def.mirror ? new MirrorView(def.mirror, !!S.flags['boss_' + id]) : null;          // (the Mirror Room: a great mirror - whole until you walk up to it)
     const dusk = def.zone === 6 && !S.flags.village_fire && !def.keepLook;          // Prague before the Cinder Warden's torches: a calm violet dusk, with golden dust in the air - the monsters are loose, but nothing burns yet
     A.hush = 1; if (!A.stingEl) A.duckTarget = 1;          /* (a scene may have hushed the music and been cut short: the Hierophant's knocking) */ this.fx.setShadowMask(this.room); this.fx.setAmbient(dusk ? Math.max(def.ambient, 0.42) : def.ambient, dusk ? [0.05, 0.03, 0.12] : this.room.fireOut ? [0.09, 0.05, 0.06] : def.tint, def.vig); if (def.dark) this.fx.setDark(); this.fx.setAmbientFx(dusk ? 'dust' : this.room.fireOut ? 'mist' : def.weather); A.setIndoor(def.indoor); this.fx.setStorm(def.storm, 0.0035);
     this.fx.setFog(def.theme === 'graveyard' && def.weather === 'rain' ? 0 : def.fog * (def.theme === 'swamp' ? 0.8 * 0.9 : 1),          // (no ground fog in the rain of the Graveyard)
@@ -449,6 +451,9 @@ export class Game {
       else if (s.type === 'secretportrait') this.props.push(new SecretPortrait(x, y, { ...o, open: !!S.flags[o.id] }));
       else if (s.type === 'bellpull') this.props.push(new BellPull(x, y, o));
       else if (s.type === 'bookpull') this.props.push(new BookPull(x, y, { ...o, open: !!S.flags[o.id] }));
+      else if (s.type === 'colorstone') this.props.push(new ColorStone(x, y, o, S.flags));
+      else if (s.type === 'furnace') this.props.push(new Furnace(x, y, o, S.flags));
+      else if (s.type === 'furnacetally') this.props.push(new FurnaceTally(x, y));
       else if (s.type === 'itemspawn') { if (!S.flags[o.id]) { const pk = new Pickup('it_' + o.item, x, y - 6, 0, 0); pk.qty = o.qty || pk.qty; pk.flagId = o.id; pk.life = 1e9; this.pickups.push(pk); } }
       else if (s.type === 'tablet') { const gated = GATE_TABLETS.has(o.id); if (!GONE_TABLETS.has(o.id) && !(gated && S.flags[id + '_gate'])) this.props.push(new Tablet(x, y, gated ? { ...o, gate: id + '_gate' } : o)); }          // (some stones are no longer set up; and "worked from the other side" is not set up once its gate is open - props.js)
       else if (s.type === 'bell') this.props.push(new Bell(x, y, o));
@@ -533,6 +538,7 @@ export class Game {
     if (n.d.lock) {                                          // a door sealed until bosses fall: one sigil for each
       const left = n.d.lock.filter(f => !this.save.flags[f]);
       if (left.length && left[0] === 'skulls_done') { A.sfx('back'); return true; }          // (the door of the Reliquary says nothing: the skulls are a secret)
+      if (left.length && left[0] === 'got_athanor') { A.sfx('back'); this.showDialog(dtext('athanor door') || 'THE DOOR IS COLD IRON, AND A FURNACE IS CUT INTO IT. IT WAITS FOR THE FIRE OF THE ATHANOR.'); return true; }
       if (left.length) { A.sfx('back'); this.showDialog((dtext('door sigils') || 'THE DOOR WILL NOT OPEN. {LIT} OF {TOTAL} SIGILS BURN. {HINTS}').replace('{LIT}', n.d.lock.length - left.length).replace('{TOTAL}', n.d.lock.length).replace('{HINTS}', left.map(f => dtext('lockhint ' + f) || LOCK_HINTS[f]).filter(Boolean).join(' ') || n.d.lockText || '')); return true; }          // (and it says where each master that still lives is to be found)
     }
     A.sfx('door'); this.changeRoom({ room: n.d.room, x: n.d.tx * 16 + 8, y: n.d.tgy * 16, door: true }, 1); return true;
@@ -567,10 +573,7 @@ export class Game {
       if (pr.k && (pr.kind === 'bone' || pr.kind === 'ember' || pr.destructible)) { pr.explode(this); hit = true; }
     }
     if (down) for (let ty = Math.floor((p.y - 4) / T); ty <= Math.floor((p.y + 36) / T); ty++) for (let tx = tx0; tx <= tx1; tx++) if (this.room.get(tx, ty) === TILE.FLOOR) { this.breakFloor(tx, ty); hit = true; }          // (the floor gives as far down as the arc is drawn)
-    if (down && !p.onGround && !p.pogoUsed) {          // spikes under the blade throw him up too, before his feet reach them
-      for (let ty = ty0; ty <= ty1 && !spring; ty++) for (let tx = tx0; tx <= tx1; tx++) if (this.room.get(tx, ty) === TILE.SPIKE && box.y + box.h > ty * T + 6) { spring = true; A.sfx('block'); break; }
-      if (spring) p.bounce();
-    }
+    if (down && spring) p.bounce();
     if (hit && p.hitsThisSwing++ === 0) { this.hitstop = 3; this.shake(1.5, 5); }
   }
   // A LEVER is thrown: its flag is kept, and the camera glides over to the gate it works (when that is out of sight), which rises; then the camera comes back.  (The hero stands still, and cannot be hurt, for the few seconds it takes.)
@@ -594,6 +597,20 @@ export class Game {
     A.sfx('seal'); A.sfx('gear'); this.shake(3, 40);
     this.after(30, () => { const rr = this.room; if (rr !== r) return; for (const [tx, ty] of tiles) if (rr.get(tx, ty) === TILE.GATE) rr.set(tx, ty, TILE.EMPTY); });
   }
+  // THE FROZEN WELL KEEPS WHOEVER COMES INTO IT until they have the key that lies there: bars drop across the one way out as soon as he stands clear of it, and rise when the key is taken
+  stepWellBars() {
+    const r = this.room, S = this.save, p = this.player, col = r.w - 2, tiles = [col, col + 1].flatMap(x => [6, 5, 4].map(k => [x, r.h - k])), has = S.flags.has_key_frost || S.flags.unlocked_key_frost;
+    if (!has && !this.wellShut && !p.dead && p.onGround && p.x < col * T - 12) { this.wellShut = true; this.dropGate(tiles); }
+    else if (has && this.wellShut) { this.wellShut = false; this.openGate(tiles); }
+    else if (this.wellShut && p.x > col * T - 30 && p.y > (r.h - 7) * T && this.frame >= (this.gateHintT || 0)) { this.popup(Math.min(p.x, r.pw - 100), p.y - 48, 'BARRED - SOMETHING HERE HOLDS IT SHUT', '#e8dcc0'); this.gateHintT = this.frame + 300; A.sfx('back'); }
+  }
+  // bars come down: solid at once, seen to fall (the rising gate run backwards)
+  dropGate(tiles) {
+    const r = this.room, cols = [...new Set(tiles.map(q => q[0]))], ys = tiles.map(q => q[1]), y0 = Math.min(...ys), y1 = Math.max(...ys) + 1; r.gateRising = r.gateRising || new Set(); r.gateLook = 'frost';
+    for (const [x, y] of tiles) { r.gateRising.add(x + ',' + y); r.set(x, y, TILE.GATE); }
+    for (const tx of cols) this.gateAnims.push({ tx, y0, y1, t: 0, dur: 22, down: true }); A.sfx('seal'); this.shake(3, 16);
+    this.after(22, () => { if (this.room !== r) return; A.sfx('boom'); this.shake(4, 10); for (const tx of cols) this.fx.burst(tx * T + 8, y1 * T - 2, 8, [[0.8, 0.9, 1], [0.45, 0.6, 0.8]], { speed: 1.8, s0: 9, gy: 0.04 }); });
+  }
   // A GRATE in the floor draws back: it slides under the floor beside it, and each column under it is cleared as its edge passes (a hole into the room below: see def.dropTo)
   openGrate(def) {
     const d = this.room.decos.find(q => q.t === 'grate' && q.lever === def.id); if (!d) { for (const [tx, ty] of def.gate) this.room.set(tx, ty, TILE.EMPTY); this.room.dirty = true; return; }
@@ -614,20 +631,20 @@ export class Game {
       if (p.x > x0 - 24 && p.x < x0 + 56 && p.y > y0 && p.y < y1 + 8) { this.popup(p.x, p.y - 48, lv.farText && (lv.farLeft ? p.x < x0 + 16 : p.x > x0 + 16) ? lv.farText : 'BARRED - A LEVER MUST RAISE IT', '#e8dcc0'); this.gateHintT = this.frame + 300; A.sfx('back'); return; }
     }
   }
-  gateLift(a) { return (1 - Math.pow(1 - Math.min(1, a.t / a.dur), 2)) * (a.y1 - a.y0 + 0.5) * 16; }          // how far (px) a rising gate's bars have gone up
+  gateLift(a) { const k = Math.min(1, a.t / a.dur); return (a.down ? 1 - k * k : 1 - Math.pow(1 - k, 2)) * (a.y1 - a.y0 + 0.5) * 16; }          // how far (px) above its place a gate's bars are: rising, or (a.down) falling
   stepGates() {
     for (let i = this.gateAnims.length - 1; i >= 0; i--) {
       const a = this.gateAnims[i]; a.t++;
       if (a.t % 5 === 0 && a.t < a.dur) { A.sfx('gear'); this.fx.emit({ x: a.tx * 16 + 8 + rand(-7, 7), y: a.y1 * 16 - this.gateLift(a) + 2, vx: rand(-0.2, 0.2), vy: rand(0.2, 0.7), life: 22, s0: 4, s1: 1, c0: [0.7, 0.62, 0.5], a0: 0.8, a1: 0, kind: 6, gy: 0.03 }); }
       if (a.t >= a.dur) this.gateAnims.splice(i, 1);
     }
-    if (!this.gateAnims.length && this.room.gateRising && this.room.gateRising.size) this.room.gateRising.clear();
+    if (!this.gateAnims.length && this.room.gateRising && this.room.gateRising.size) { this.room.gateRising.clear(); this.room.dirty = true; }
   }
   drawGates(ctx, cx, cy) {
     for (const a of this.gateAnims) {
       const up = this.gateLift(a), X = a.tx * 16 - cx, Y0 = a.y0 * 16 - cy, H0 = (a.y1 - a.y0) * 16;
       ctx.save(); ctx.beginPath(); ctx.rect(X - 1, Y0, 18, H0); ctx.clip();
-      for (let ty = a.y0; ty < a.y1; ty++) drawGateTile(ctx, X, ty * 16 - cy - up, this.room.theme, ty === a.y0, ty);
+      for (let ty = a.y0; ty < a.y1; ty++) drawGateTile(ctx, X, ty * 16 - cy - up, this.room.gateLook || this.room.theme, ty === a.y0, ty);
       ctx.restore();
     }
   }
@@ -691,8 +708,8 @@ export class Game {
     const box = pr.box;
     if (pr.owner === 'player') {
       if (pr.reflected && this.save.flags.got_signet) this.signetHit(pr, box);          // the Reverberation Signet: what the Lacuna turns aside now wounds
-      if (!pr.reflected) for (const e of this.enemies) if (!e.dead && e.hitBy(box)) { if (e.parry && e.parry(pr, this)) break; if (e.hurt(pr.dmg, pr.vx >= 0 ? 1 : -1, { id: -(this.attackCounter + 5000 + Math.floor(Math.random() * 1e6)), color: '#ffb060', kb: 1.4, fire: !!pr.fireTiles, flame: pr.kind === 'fire' })) { pr.explode(this); break; } }
-      for (const o of this.props) if (o.hit && !o.dead && overlap(box, o.box)) { o.hit(this, pr.dmg, 1); pr.explode(this); break; }
+      if (!pr.reflected) for (const e of this.enemies) if (!e.dead && e.hitBy(box)) { if (e.parry && e.parry(pr, this)) break; if (e.hurt(pr.dmg, pr.vx >= 0 ? 1 : -1, { id: -(this.attackCounter + 5000 + Math.floor(Math.random() * 1e6)), color: '#ffb060', kb: 1.4, fire: !!pr.fireTiles, flame: pr.kind === 'fire' })) { if (pr.brim) e.ignite(200, pr.brim); pr.explode(this); break; } }          // (pr.brim: the Sulphur fire with Brimstone in it)
+      for (const o of this.props) if (o.hit && !o.dead && overlap(box, o.box)) { o.hit(this, pr.dmg, 1, pr); pr.explode(this); break; }
     } else if (!p.dead && overlap(box, p.hurtbox)) {
       if (p.hurt(pr.dmg, pr.x, { kb: pr instanceof FirePatch ? 1 : 2 })) { if (!(pr instanceof Shockwave) && !(pr instanceof FirePatch) && !pr.pierce) pr.explode ? pr.explode(this) : (pr.dead = true); }
     }
@@ -898,7 +915,7 @@ export class Game {
     if (Input.pressed.pause && !this.cutscene && !p.dead) { this.pause(); return; }
     if (Input.pressed.map && !this.cutscene && !p.dead) { this.openMap(); return; }
     if (this.room.pitFade && this.room.pitFade.on) this.stepPitFade();          // (the Last Dark: the music and the light go out as the hero crosses the pit)
-    S.time += 1 / 60; if (S.flags.got_athanor && S.mp < S.maxMp) { S.mpAcc = (S.mpAcc || 0) + 1.75 / 540; if (S.mpAcc >= 1) { S.mpAcc -= 1; p.gainMp(1); } }          // (the Athanor: one point of mana every 5.1 seconds, for ever - 75% quicker than its first nine)
+    S.time += 1 / 60; if (S.flags.got_athanor && S.mp < S.maxMp) { S.mpAcc = (S.mpAcc || 0) + (S.flags.got_ignis ? 2 : 1) * 1.75 / 540; if (S.mpAcc >= 1) { S.mpAcc -= 1; p.gainMp(1); } }          // (the Athanor: one point of mana every 5.1 seconds, for ever - 75% quicker than its first nine)
     fx.clearLights(); if (this.room && this.room.maskDirty) { this.room.maskDirty = false; fx.setShadowMask(this.room); }
     this.checkVillageScene(); this.checkOpening(); this.discoStep(); this.stepChase(); this.ladyNotes(); if (this.ball) this.ball.update(); if (this.six) this.six.update(); if (this.shade) { this.shade.update(); if (this.shade.over) this.shade = null; }
     if (S.flags.guide && !this.boss && !this.cutscene && !this.playerFrozen && !this.trans && !this.well && !(this.ball && (this.ball.holds || !S.flags.ball_freed)) && !(this.six && this.six.busy) && !p.dead && p.onGround && (this.guideT = (this.guideT || 0) + 1) > 150) this.ladyGuides();          // (after the sigil and the master's last words)
@@ -908,6 +925,7 @@ export class Game {
     if (this.cutscene) this.updateCutscene();
     if (this.gaze) this.stepGaze(); if (this.gateAnims.length) this.stepGates(); if (this.grateAnim) this.stepGrate(); if (this.room.levers && this.frame % 10 === 0) this.gateHint();
     p.update(); this.stepBreath(p);
+    if (this.room.id === 'ic') this.stepWellBars();
     { const v = Math.abs(p.vx); if (v > 1.4) for (const d of this.hangings || []) if (Math.abs(d.x - p.x) < 20 && p.y - 40 - bannerHem(d) < 90) stirBanner(d, Math.sign(p.vx) * (v > 3 ? 1 : 0.35), this.frame); }          // (the air he moves stirs the cloth: much more when he dashes)
     this.cloth.pass(p, this.frame);
     const cam = this.camera, ccx = cam.x + W / 2, ccy = cam.y + H / 2;
@@ -1026,7 +1044,7 @@ export class Game {
     this.camFeet += ((this.lookDown ? FEET_DOWN : FEET) - this.camFeet) * 0.045;
   }
   camTargetX(p, r) { return r.pw <= W ? (r.pw - W) / 2 : clamp(p.x + p.dir * 18 - W / 2, 0, r.pw - W); }
-  camTargetY(p, r) { const foot = r.camFloor && p.y < r.camFloor - 24 ? r.camFloor : r.ph, lead = r.descent ? Math.max(0, p.vy || 0) * 7 : 0; return r.ph <= H ? (r.ph - H) / 2 : clamp(p.y - (this.camFeet || FEET) + lead, 0, foot - H); }          // (camFloor: a room with a hollow under its floor shows no more depth than usual until the hero goes down into it)          // (the hero stands about two thirds of the way down the picture, as everywhere: on the bridge too, where the river still shows below him)
+  camTargetY(p, r) { const foot = !(r.dip && p.x > r.dip[0] && p.x < r.dip[1]) && r.camFloor && p.y < r.camFloor - 24 ? r.camFloor : r.ph,          /* (def.dip: the view sinks as he nears a pit) */ lead = r.descent ? Math.max(0, p.vy || 0) * 7 : 0; return r.ph <= H ? (r.ph - H) / 2 : clamp(p.y - (this.camFeet || FEET) + lead, 0, foot - H); }          // (camFloor: a room with a hollow under its floor shows no more depth than usual until the hero goes down into it)          // (the hero stands about two thirds of the way down the picture, as everywhere: on the bridge too, where the river still shows below him)
   updateCamera() {
     const p = this.player, r = this.room, c = this.camera, gz = this.gaze;
     this.fx.rainCount = 0.52; this.fx.rainK = r && r.id === 'v0' && p ? Math.max(0, Math.min(1, 1 - (p.x - r.pw * 0.38) / (r.pw * 0.5 - 24))) : 1;          // (the rain on the hill thins out as he walks towards the way down to Prague, and is gone by the time he reaches it)

@@ -795,3 +795,30 @@ The Boiler Golem keeps the fires at the top of Orloj Tower.
 [lockhint boss_kb]
 The Hierophant works the Clockwork Dungeon in Prague: the high door leads up Orloj Tower where you need the Key of Tin.
 
+; in the Book Nook: the book lying open on the table  (a line holding only ~ begins a new box)
+[tablet tabgreatwork]
+A book lies open on the table, much thumbed. The Great Work, it says, has four colours, and their order may never be changed.
+~
+First Nigredo, the black of decomposition. Then Albedo, the white of purification.
+Then Citrinitas, the golden yellow of awakening. Last of all Rubedo, the red of integration.
+
+; in the Quiet Corner: the note tied to the spade beside the pit  (a line holding only ~ begins a new box)
+[tablet tabundertaker]
+A note is tied to the handle of the spade, written in haste.
+~
+I dig no further. My spade has broken into a passage older than any grave here,
+and in it, a door. A chill comes up from below that is not of this earth.  - the Undertaker
+
+; in the Alchemist's Quarters (behind a house on Smouldering Lane): the page under the candle
+[tablet tabfurnace]
+A page lies under the candle, written small and close.
+~
+Seven metals, seven fires, and below them the eighth.
+The work is lost if one goes cold before the last is woken.
+~
+Only sulphur will wake them. Each takes its price of the spirit:
+come with a full measure, or do not come.
+
+; said at the door there, while the hero has not yet got the Athanor
+[athanor door]
+The door is cold iron, and a furnace is cut into it. It waits for the fire of the Athanor.

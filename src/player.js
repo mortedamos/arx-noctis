@@ -10,7 +10,7 @@ import { TILE } from './world.js';
 import { Fireball, SwordFire } from './projectiles.js';
 import { ENCH, TUNE, enchTime } from './enchant.js';
 import { STAINS, STAIN_KEYS, RAIN_WASH, stainSource } from './stain.js';
-import { ITEM_ORDER, itemCount, canUseItem, releaseItem } from './items.js';
+import { ITEM_ORDER, itemCount, canUseItem, releaseItem, torchBurn } from './items.js';
 
 import { RUN, GRAV, MAXFALL, JUMP, DJUMP, ACC, FRIC, AIRACC, DASH_V, DASH_T, PW, PH } from './physics.js';
 export { RUN, GRAV, MAXFALL, JUMP, DJUMP };
@@ -29,7 +29,7 @@ const AIR_ATTACK = seq({ sheet: 'hero_jump_attack', air: true, durs: [3, 3, 3, 3
 // ducking (hold Down): a low, quick slash that skims the ground - it hits what a standing swing sails over
 const CROUCH_ATTACK = seq({ sheet: 'hero_crouch_slash', crouch: true, durs: [4, 4, 4, 4], active: [1, 2], dmg: 1.0, reach: 40, kb: 1.4 });
 // THE ALEMBIC STRIKE (the Seraph of Ash's gift): in the air, hold Down and attack - a quick slash in an arc beneath him (frame 2 of the air swing, gathered, then frame 3, cloak flung up).  What it lands on - a foe, a barrel,
-// a statue, spikes - throws him back up, ONCE between touching the ground: no chaining one bounce off the next.
+// a statue - throws him back up, ONCE between touching the ground: no chaining one bounce off the next.
 const DOWN_STRIKE = seq({ sheet: 'hero_jump_attack', air: true, down: true, frames: [2, 3, 3], durs: [3, 8, 6], active: [1, 1], dmg: 1.0, reach: 40, kb: 1.2 });
 const BOUNCE = -3.2, BOUNCE_HOLD = 14;          // (the bounce - it lifts him about 23 px, half what it first did - and for how long letting go of jump does not cut it short)
 const WET_RUN = 0.5, WET_JUMP = Math.SQRT1_2;          // standing in water: half the running speed, and a jump half as HIGH (the height of a jump goes with the square of its speed, so the speed is 0.707 of the usual)
@@ -76,6 +76,7 @@ export class Player extends Entity {
     { const el = opts.el || stainSource(g, fromX);
       if (el === 'soot' && S.flags.got_mantle) { dmg = Math.max(1, Math.round(dmg * 0.5)); g.popup(this.x, this.y - 52, 'ASHEN', '#ffb070'); }          // the Ashen Mantle: fire hurts half as much (and leaves no soot)
       else if (el) this.addStain(el, clamp(dmg / 14, 0.18, 0.5)); }      // fire singes, filth dirties, claws and fangs draw blood
+    dmg *= g.level.dmg;          // (the harder levels: every blow takes more - difficulty.js)
     S.hp -= Math.max(1, Math.round(dmg)); this.hurtT = opts.stun || 18; this.invT = opts.inv || 80; this.atk = 0; this.atkBuf = 0; this.dashT = 0; this.castT = 0;
     const d = this.x < fromX ? -1 : 1; this.vx = d * (opts.kb === undefined ? 2.0 : opts.kb); this.vy = -(opts.lift || 2.6); this.onGround = false; this.dir = -d; this.flungT = opts.fling ? this.hurtT : 0;
     g.fx.hurtFlash(0.9); g.fx.sparks(this.x, this.y - 18, 10, COLORS.red, 3); g.shake(3, 10); g.hitstop = 5; A.sfx('hurt');
@@ -242,7 +243,7 @@ export class Player extends Entity {
       this.castT--; if (this.castItem && this.castT <= 9) { releaseItem(g, this, this.castItem); this.castItem = null; }
       if (!this.castFired && this.castT <= 11) {
         this.castFired = true; const sp = this.spell;
-        if (sp === 'ember') { g.addProjectile(new Fireball(this.x + this.dir * 16, this.y - 24, this.dir, this.atkPower + 8, 'player')); A.sfx('fireball'); g.fx.burst(this.x + this.dir * 14, this.y - 24, 8, COLORS.fire, { speed: 1.5 }); }
+        if (sp === 'ember') { const fire = new Fireball(this.x + this.dir * 16, this.y - 24, this.dir, this.atkPower + 8, 'player'); if (this.S.flags.got_brimstone) fire.brim = torchBurn(this.atkPower, this.S.flags.tinct); g.addProjectile(fire); A.sfx('fireball'); g.fx.burst(this.x + this.dir * 14, this.y - 24, 8, COLORS.fire, { speed: 1.5 }); }
         else if (sp === 'thunder') g.castThunder(this);
       }
     }

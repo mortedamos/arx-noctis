@@ -9,6 +9,7 @@ import { IMG, SHEET, drawSheet } from './assets.js';
 import { extra, TILE } from './world.js';
 import { T } from './util.js';
 import { drawGear } from './gearart.js';
+import { drawBench, drawShelf, drawCarboys, drawEmblem } from './furnaces.js';
 import { drawFramedPortrait, FH } from './portraitart.js';
 import { orlojTower, TOWER_W, TOWER_H } from './orlojtower.js';
 import { keepGate, KEEP_W, KEEP_H } from './keepgate.js';
@@ -16,7 +17,7 @@ import { bridgeTower, BT_W, BT_H } from './bridgetower.js';
 import { masonry } from './masonry.js';
 import { cityGateBack, cityGateFront, drawPennants, CG_W, CG_H, CG_TORCH } from './citygate.js';
 
-const BACK_KINDS = new Set(['frozenfall', 'battlement', 'gatehouse', 'column', 'waterfall', 'spill', 'portrait', 'cog', 'pendulum', 'animgear', 'orlojtower', 'keepgate', 'bridgetower', 'citygate', 'chandelier', 'icicles', 'crystals', 'voidpit', 'vaultback', 'table', 'stool', 'cot', 'rack', 'rug', 'hearth', 'armchair', 'cat', 'shutcase', 'altarledge', 'bog', 'spire', 'pennant', 'sitframe']);
+const BACK_KINDS = new Set(['alchbench', 'jarshelf', 'carboys', 'alchsign', 'gravepit', 'frozenfall', 'battlement', 'gatehouse', 'column', 'waterfall', 'spill', 'portrait', 'cog', 'pendulum', 'animgear', 'orlojtower', 'keepgate', 'bridgetower', 'citygate', 'chandelier', 'icicles', 'crystals', 'voidpit', 'vaultback', 'table', 'stool', 'cot', 'rack', 'rug', 'hearth', 'armchair', 'cat', 'shutcase', 'altarledge', 'bog', 'spire', 'pennant', 'sitframe']);
 // Is this piece of scenery drawn over a hazard (a spike tile)?  Nothing may stand in front of a hazard: the room drops such pieces when it loads.
 export function decoCoversHazard(d, spikes) {
   if (isBack(d)) return false; let x0, y0, w, h;
@@ -113,11 +114,12 @@ function drawCog(g, x, y, r, n, ang, a) {
 // NEVER draw the signs traditionally used for male and female (Mars, a circle with an arrow, which is also iron; Venus, a circle on a cross, which is also copper) or anything that reads like them: the user asked for them
 // to be avoided.  The Clockwork Lord's sigil was Mars's sign and the Mire Mother's was Mercury's (a circle on a cross, which reads as Venus's), so they are now AIR (a triangle with a bar) and WATER (a triangle
 // pointing down).  The names of the metals stay in the game's TEXT (the Keys of Iron, Copper and Mercury); only the pictures are avoided.
-const SIGIL_OF = { boss_h4: 'sulphur', boss_ib: 'water', boss_u3: 'salt', boss_kb: 'air', skulls_done: 'skull', boss_og: 'earth' };
+const SIGIL_OF = { got_athanor: 'furnace', boss_h4: 'sulphur', boss_ib: 'water', boss_u3: 'salt', boss_kb: 'air', skulls_done: 'skull', boss_og: 'earth' };
 const SIGILS_BY_ORDER = ['sulphur', 'water', 'salt', 'air'];
 function glyph(g, name, x, y) {
   g.beginPath();
   if (name === 'sulphur') { g.moveTo(x, y - 6); g.lineTo(x + 4.6, y + 1); g.lineTo(x - 4.6, y + 1); g.closePath(); g.moveTo(x, y + 1); g.lineTo(x, y + 6.5); g.moveTo(x - 2.6, y + 3); g.lineTo(x + 2.6, y + 3); g.moveTo(x - 2.6, y + 5.4); g.lineTo(x + 2.6, y + 5.4); }          // a triangle on a double cross
+  else if (name === 'furnace') { g.moveTo(x - 4.6, y + 6); g.lineTo(x - 4.6, y - 1); g.arc(x, y - 1, 4.6, Math.PI, 0); g.lineTo(x + 4.6, y + 6); g.closePath(); g.moveTo(x, y - 5.6); g.lineTo(x, y - 7.6); g.moveTo(x - 1.8, y + 6); g.lineTo(x - 1.8, y + 2.4); g.arc(x, y + 2.4, 1.8, Math.PI, 0); g.lineTo(x + 1.8, y + 6); }          // a domed furnace with its mouth: the Athanor
   else if (name === 'water') { g.moveTo(x - 5.2, y - 4.4); g.lineTo(x + 5.2, y - 4.4); g.lineTo(x, y + 5.4); g.closePath(); }          // a triangle pointing down: water (the Mire Mother's swamp)
   else if (name === 'salt') { g.arc(x, y, 4.6, 0, Math.PI * 2); g.moveTo(x - 6, y); g.lineTo(x + 6, y); }          // a circle cut by a bar
   else if (name === 'air') { g.moveTo(x, y - 5.6); g.lineTo(x + 5.2, y + 4.4); g.lineTo(x - 5.2, y + 4.4); g.closePath(); g.moveTo(x - 3.4, y + 0.8); g.lineTo(x + 3.4, y + 0.8); }          // a triangle pointing up with a bar across it: air (the Clockwork Lord)
@@ -150,10 +152,63 @@ function vaultStone(d) {          // painted once for each size and place
 }
 
 const CHANDELIER = [[-23, 0], [-13, 5], [13, 5], [23, 0], [-12, -14], [12, -14]];          // where its candles stand, from the middle of the lower ring
+// THE WAY DOWN INTO THE DEEP GRAVES, seen from the Quiet Corner: a pit the gravedigger opened and left, with a door half uncovered in its floor (levelgen.js digPit).  The earth is the ground's own tile and the spade, the
+// ladder and the heaps are the Graveyard pack's, like the headstones.  x = the pit's left edge, y = the top of the ground.  First what lies IN the pit, behind the ground and the hero: the cut earth of its far side, its
+// ragged edges, and the ladder leaning against the right-hand wall.
+let pitCache = null, ladderCache = null, ladderFrom = null;
+const canvasOf = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+function pitArt(w, d) {
+  if (pitCache && pitCache.width === w && pitCache.height === d) return pitCache;
+  const c = canvasOf(w, d), g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+  const n = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
+  const box = (x, y, bw, bh, col) => { g.fillStyle = col; g.fillRect(x, y, bw, bh); };
+  for (let j = 0; j * 16 < d; j++) for (let i = 0; i * 16 < w; i++) g.drawImage(IMG.cemetery_tileset, n(i, j) < 0.2 ? 16 : 32, 96, 16, 16, i * 16, j * 16, 16, 16);
+  box(0, 0, w, d, 'rgba(7,4,9,0.58)');          // (set back in shadow)
+  const gr = g.createLinearGradient(0, 0, 0, d); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.35)'); g.fillStyle = gr; g.fillRect(0, 0, w, d);
+  box(0, 0, w, 2, 'rgba(0,0,0,0.6)'); box(0, 2, w, 2, 'rgba(0,0,0,0.3)');          // (the shadow under the lip)
+  for (let i = 0; i < 16; i++) { const x = 6 + Math.floor(n(i, 1) * (w - 14)), y = 7 + Math.floor(n(i, 2) * (d - 14)), bw = 2 + Math.floor(n(i, 3) * 3); box(x, y + 1, bw, 2, '#0d080d'); box(x, y, bw, 2, '#2f2730'); box(x, y, bw - 1, 1, '#4b414a'); }          // (stones)
+  for (const [x0, len, sw] of [[14, 17, 1], [52, 12, -1], [68, 22, -1]]) for (let k = 0; k < len; k++) { const x = x0 + Math.round(Math.sin(k * 0.45 + x0) * 2 + k * 0.18 * sw); box(x, 3 + k, k < len / 2 ? 2 : 1, 1, '#3b2a1e'); box(x, 3 + k, 1, 1, '#5a4030'); }          // (old roots)
+  for (let j = 0; j < d; j += 2) for (const right of [0, 1]) {          // (the sides, cut ragged by the spade)
+    const out = 2 + Math.floor(n(j, right + 3) * 4) + (j >= d - 6 ? 2 : 0); box(right ? w - out : 0, j, out, 2, '#3a2a20'); box(right ? w - out : out - 1, j, 1, 2, n(j, right + 9) > 0.55 ? '#80614a' : '#5c4534'); box(right ? w - out - 1 : out, j, 1, 2, 'rgba(0,0,0,0.45)');
+  }
+  return (pitCache = c);
+}
+// the ladder, leaning: each row of the picture is slid across by a whole pixel or so (never turned as a bitmap), and it darkens as it goes down into the pit
+function leanLadder() {
+  const im = IMG.gy_ladder; if (!im) return null; if (ladderCache && ladderFrom === im) return ladderCache;
+  const LEAN = 12, c = canvasOf(im.width + LEAN, im.height), g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+  for (let r = 0; r < im.height; r++) g.drawImage(im, 0, r, im.width, 1, Math.round(LEAN * (1 - r / (im.height - 1))), r, im.width, 1);
+  g.globalCompositeOperation = 'source-atop'; const gr = g.createLinearGradient(0, 0, 0, im.height); gr.addColorStop(0, 'rgba(6,4,10,0)'); gr.addColorStop(1, 'rgba(6,4,10,0.45)'); g.fillStyle = gr; g.fillRect(0, 0, c.width, c.height);
+  ladderFrom = im; return (ladderCache = c);
+}
+function drawGravePit(g, d, x, y) {
+  g.drawImage(pitArt(d.w, d.d), x, y);
+  const L = leanLadder(); if (L) g.drawImage(L, x + d.w - L.width + 1, y + d.d - L.height + 3);
+}
+// ...and what stands above, over the ground: the dug earth, the spade still standing in it, a few thrown clods
+function drawGraveDig(g, d, x, y) {
+  const put = (name, mid, foot, sc = 1) => { const im = IMG[name]; if (!im) return; const w = Math.round(im.width * sc), h = Math.round(im.height * sc); g.drawImage(im, Math.round(mid - w / 2), foot - h, w, h); };
+  put('gy_mound', x - 36, y + 3); put('gy_spade', x - 13, y + 5); put('gy_mound', x + d.w + 9, y + 2, 0.55);
+  for (const [dx, dy, sz] of [[-52, -1, 2], [-47, -2, 3], [-17, -1, 2], [-3, -2, 3], [2, 0, 2], [d.w - 4, -2, 3], [d.w + 22, -1, 2]]) { g.fillStyle = '#1c1310'; g.fillRect(x + dx, y + dy, sz, sz); g.fillStyle = '#5a4030'; g.fillRect(x + dx, y + dy, sz - 1, 1); }
+}
+// the door in the pit's floor: the ordinary door, only its upper part dug clear, loose earth lying across its foot.  (x = its middle, y = the pit's floor)
+function drawPitDoor(g, x, y) {
+  const im = IMG.dg_door, SUNK = 11;
+  const arch = IMG.dg_arch;          // (the ordinary doorway, open: the dark of the passage in it, and the door itself swung back against the left-hand jamb)
+  if (arch && im) { const w = Math.round(arch.width * 0.5), h = Math.round(arch.height * 0.5), left = Math.round(x - w / 2), top = y - h + SUNK; g.drawImage(arch, 0, 0, arch.width, (h - SUNK) * 2, left, top, w, h - SUNK); g.drawImage(im, 12, 14, 38, (h - SUNK) * 2 - 14, left + 6, top + 7, 7, h - SUNK - 7); }
+  if (IMG.gy_mound) g.drawImage(IMG.gy_mound, Math.round(x - 20), y - 7, 40, 9);
+}
+
 export function drawDeco(g, d, cx, cy, t, room) {
   const x = Math.round(d.x - cx), y = Math.round(d.y - cy);
   if (x < -150 || x > 540) return;
   switch (d.t) {
+    case 'gravepit': drawGravePit(g, d, x, y); break;
+    case 'alchbench': drawBench(g, x, y); break;
+    case 'jarshelf': drawShelf(g, x, y, d.v); break;
+    case 'carboys': drawCarboys(g, x, y); break;
+    case 'alchsign': drawEmblem(g, x, y); break;
+    case 'gravedig': drawGraveDig(g, d, x, y); break;
     case 'citygate': g.drawImage(cityGateBack(), x - CG_W / 2, y - CG_H); break;          // (the gate on the Hill: the town wall and the passage, behind the stones ...)
     case 'citygatefront': { const cg = cityGateFront(); if (cg) { g.drawImage(cg, x - CG_W / 2, y - CG_H); drawPennants(g, x, y, t); } break; }          // (... and the gatehouse's face and towers, over them: citygate.js)
     case 'chandelier': {          // a gilt chandelier on its chain (y: where it hangs from; len: tiles of chain): two rings of candles and strings of crystal; its flames are lit by roomFlames
@@ -178,7 +233,11 @@ export function drawDeco(g, d, cx, cy, t, room) {
     case 'table': {          // the Warder's table: planks on two legs, a stub of candle, a mug and an open ledger.  x = its middle, y = the floor
       g.fillStyle = '#2a1a10'; g.fillRect(x - 13, y - 13, 3, 13); g.fillRect(x + 10, y - 13, 3, 13); g.fillRect(x - 12, y - 6, 24, 2);
       g.fillStyle = '#6b4a2b'; g.fillRect(x - 16, y - 16, 32, 4); g.fillStyle = '#91683e'; g.fillRect(x - 16, y - 16, 32, 1); g.fillStyle = '#3a2615'; g.fillRect(x - 16, y - 13, 32, 1);
-      g.fillStyle = '#d9cfae'; g.fillRect(x - 12, y - 18, 10, 2); g.fillStyle = '#8c806a'; g.fillRect(x - 7, y - 18, 1, 2);          // the ledger
+      if (d.tome) {          // (in the Book Nook: a great book lying open, a red ribbon down its middle)
+        const p = (c, bx, by, w, h) => { g.fillStyle = c; g.fillRect(x + bx, y + by, w, h); };
+        p('#2a0d10', -16, -20, 19, 5); p('#5e1c22', -15, -19, 17, 3); p('#efe4c2', -14, -22, 7, 5); p('#efe4c2', -6, -22, 7, 5); p('#fff8de', -14, -22, 6, 1); p('#fff8de', -5, -22, 6, 1); p('#b7a983', -7, -21, 1, 4);
+        for (const ly of [-20, -18]) { p('#6d604a', -13, ly, 5, 1); p('#6d604a', -5, ly, 4, 1); } p('#b01a24', -7, -22, 1, 7); p('#b01a24', -8, -15, 1, 2);
+      } else { g.fillStyle = '#d9cfae'; g.fillRect(x - 12, y - 18, 10, 2); g.fillStyle = '#8c806a'; g.fillRect(x - 7, y - 18, 1, 2); }          // the ledger
       g.fillStyle = '#7b7f8c'; g.fillRect(x + 1, y - 21, 5, 5); g.fillRect(x + 6, y - 20, 2, 3); g.fillStyle = '#a9aebc'; g.fillRect(x + 1, y - 21, 5, 1);          // the mug
       g.fillStyle = '#e7ddc0'; g.fillRect(x + 11, y - 21, 3, 5); const f = Math.sin(t * 0.3 + d.x) > 0 ? 1 : 0; g.fillStyle = '#ffb347'; g.fillRect(x + 11, y - 25 - f, 3, 4 + f); g.fillStyle = '#fff1b0'; g.fillRect(x + 12, y - 23, 1, 2); break; }
     case 'stool': { g.fillStyle = '#2a1a10'; g.fillRect(x - 5, y - 8, 2, 8); g.fillRect(x + 3, y - 8, 2, 8); g.fillStyle = '#6b4a2b'; g.fillRect(x - 6, y - 10, 12, 3); g.fillStyle = '#91683e'; g.fillRect(x - 6, y - 10, 12, 1); break; }
@@ -338,6 +397,7 @@ export function drawDeco(g, d, cx, cy, t, room) {
     case 'sitframe': drawSitFrame(g, d, cx, cy, room); break;          // (the great pictures of the Sitters' Room: sitterart.js)
     case 'door': {
       if (d.hid && !(room && room.flags && room.flags[d.hid])) break;          // (a hidden door: not there until its flag is set)
+      if (d.kind === 'pit') { drawPitDoor(g, x, y); break; }
       const sprite = d.kind === 'crypt' ? IMG.dg_arch : IMG.dg_door; if (sprite) { const w = Math.round(sprite.width * 0.5), h = Math.round(sprite.height * 0.5); g.drawImage(sprite, Math.round(x - w / 2), y - h, w, h); break; }
       const wood = d.kind === 'wood', w = 30, h = 44;
       g.fillStyle = '#0a0612'; g.fillRect(x - w / 2, y - h, w, h); g.beginPath(); g.arc(x, y - h, w / 2, Math.PI, 0); g.fill();

@@ -1,4 +1,5 @@
 // Regular enemies.  Every enemy: x,y = feet centre; flying ones use y = centre + h/2.
+import { volley } from './difficulty.js';
 import { Entity, moveX, moveY, groundAhead, wallAhead } from './entity.js';
 import { drawSheet } from './assets.js';
 import { Audio_ as A } from './audio.js';
@@ -139,12 +140,15 @@ export class Zombie extends Enemy {
   }
 }
 
+// what a monster that lets fly one thing at a time lets fly: usually that one; on the harder levels now and then two or three (difficulty.js).  Gives a number for each: 0 the true aim, -1 and 1 to either side of it
+const volleyAt = g => { const n = volley(g.level); if (n === 1) return [0]; const s = Math.random() < 0.5 ? 1 : -1; return n === 2 ? [0, s] : [0, s, -s]; };
+
 // ------------------------------------------------------------------------------------------------ SKELETON
 class Skeleton extends Enemy {
   constructor(g, x, y, o) { super(g, x, y, 14, 34, o); this.hp = this.maxHp = 10; this.dmg = 7; this.xp = 7; this.cool = 60 + rand(60); this.wind = 0; this.dir = Math.random() < 0.5 ? -1 : 1; this.name = 'skeleton'; this.deathFx = COLORS.white; }
   ai(g) {
     const p = g.player;
-    if (this.wind > 0) { this.wind--; this.vx = 0; if (this.wind === 0) { A.sfx('bone'); g.addProjectile(Object.assign(new Projectile(this.x + this.dir * 8, this.y - 28, this.dir * 1.5, -3.1, 'bone'), { owner: 'enemy' })); } return; }
+    if (this.wind > 0) { this.wind--; this.vx = 0; if (this.wind === 0) { A.sfx('bone'); for (const k of volleyAt(g)) g.addProjectile(Object.assign(new Projectile(this.x + this.dir * 8, this.y - 28, this.dir * 1.5 * (1 + 0.4 * k), -3.1, 'bone'), { owner: 'enemy' })); } return; }
     const near = Math.abs(this.dx()) < 140 && Math.abs(p.y - this.y) < 44;
     if (near) this.dir = this.dx() > 0 ? 1 : -1;
     if (near && --this.cool <= 0) { this.wind = 16; this.cool = 110 + rand(50); this.vx = 0; return; }
@@ -191,7 +195,7 @@ class Wraith extends Enemy {
     const p = g.player; this.face(); const d = Math.abs(this.dx());
     const ty = p.y - 44 + Math.sin(this.t * 0.03 + this.phase) * 20;
     this.vx = approach(this.vx, d > 90 ? this.dir * 0.4 : d < 60 ? -this.dir * 0.3 : 0, 0.02); this.vy = approach(this.vy, clamp((ty - this.cy) * 0.02, -0.4, 0.4), 0.02);
-    if (--this.cool <= 0 && d < 190) { this.cool = 150; A.sfx('cast'); const a = Math.atan2(p.y - 18 - (this.y - 22), p.x - this.x); g.addProjectile(new Projectile(this.x + this.dir * 10, this.y - 22, Math.cos(a) * 1.25, Math.sin(a) * 1.25, 'orb', { dmg: 8, life: 260 })); g.fx.glow(this.x + this.dir * 10, this.y - 22, 26, [0.7, 0.4, 1], 0.9, 6); }
+    if (--this.cool <= 0 && d < 190) { this.cool = 150; A.sfx('cast'); const a = Math.atan2(p.y - 18 - (this.y - 22), p.x - this.x); for (const k of volleyAt(g)) g.addProjectile(new Projectile(this.x + this.dir * 10, this.y - 22, Math.cos(a + k * 0.28) * 1.25, Math.sin(a + k * 0.28) * 1.25, 'orb', { dmg: 8, life: 260 })); g.fx.glow(this.x + this.dir * 10, this.y - 22, 26, [0.7, 0.4, 1], 0.9, 6); }
     g.fx.glow(this.x - this.dir * 8, this.y - 22, 16, [1, 0.5, 0.25], 0.4); g.fx.light(this.x, this.y - 22, 40, 0.5);
   }
   physics() { const room = this.g.room, nx = this.x + this.vx, ny = this.y + this.vy; if (!room.solid(Math.floor(nx / T), Math.floor(this.cy / T))) this.x = nx; else this.vx = 0; if (!room.solid(Math.floor(this.x / T), Math.floor((ny - this.h) / T)) && !room.solid(Math.floor(this.x / T), Math.floor(ny / T))) this.y = ny; else this.vy = 0; if (this.flashT > 0) this.flashT--; }
@@ -259,7 +263,7 @@ export class Wizard extends Enemy {
       if (d < 56 && this.st > 20) { this.state = 'fade'; this.st = 0; A.sfx('ghost'); }
       else if (--this.cool <= 0 && d < 230 && Math.abs(p.y - this.y) < 90) { this.state = 'cast'; this.st = 0; A.sfx('cast'); }
     } else if (this.state === 'cast') {
-      this.face(); if (this.st === 30) { const a = Math.atan2(p.y - 20 - (this.y - 28), p.x - (this.x + this.dir * 14)); const sp = this.shotSpd || 1.9; g.addProjectile(new Projectile(this.x + this.dir * 14, this.y - 28, Math.cos(a) * sp, Math.sin(a) * sp, this.shot || 'fire', { dmg: this.shotDmg || 10, life: 220 })); A.sfx('fireball'); g.fx.burst(this.x + this.dir * 14, this.y - 28, 8, COLORS.fire, { speed: 1.5 }); }
+      this.face(); if (this.st === 30) { const a = Math.atan2(p.y - 20 - (this.y - 28), p.x - (this.x + this.dir * 14)); const sp = this.shotSpd || 1.9; for (const k of volleyAt(g)) g.addProjectile(new Projectile(this.x + this.dir * 14, this.y - 28, Math.cos(a + k * 0.26) * sp, Math.sin(a + k * 0.26) * sp, this.shot || 'fire', { dmg: this.shotDmg || 10, life: 220 })); A.sfx('fireball'); g.fx.burst(this.x + this.dir * 14, this.y - 28, 8, COLORS.fire, { speed: 1.5 }); }
       if (this.st > 52) { this.state = 'idle'; this.st = 0; this.cool = 120 + rand(60); }
     } else if (this.state === 'fade') {
       this.invuln = true; this.harmless = true; this.alpha = Math.max(0, 1 - this.st / 20);
@@ -325,7 +329,7 @@ class Wyrm extends Enemy {
       const mx = this.x + Math.cos(this.ang) * 10, my = this.cy + Math.sin(this.ang) * 10, k = this.st / 40;
       g.fx.glow(mx, my, 10 + 14 * k, this.glowC, 0.25 + 0.55 * k); if (this.st === 28) A.sfx('tell');
       if (this.st >= 42) {
-        if (this.spits && Math.random() < 0.55) { const a = Math.atan2(py - my, px - mx); A.sfx('fireball'); g.addProjectile(new Projectile(mx, my, Math.cos(a) * 1.7, Math.sin(a) * 1.7, 'fire', { dmg: 9, life: 220 })); g.fx.burst(mx, my, 8, COLORS.fire, { speed: 1.5 }); this.begin('rec'); this.cool = 120 + rand(60); }
+        if (this.spits && Math.random() < 0.55) { const a = Math.atan2(py - my, px - mx); A.sfx('fireball'); for (const k of volleyAt(g)) g.addProjectile(new Projectile(mx, my, Math.cos(a + k * 0.26) * 1.7, Math.sin(a + k * 0.26) * 1.7, 'fire', { dmg: 9, life: 220 })); g.fx.burst(mx, my, 8, COLORS.fire, { speed: 1.5 }); this.begin('rec'); this.cool = 120 + rand(60); }
         else { this.begin('lunge'); A.sfx('slash'); }
       }
     } else if (this.state === 'lunge') {
@@ -430,7 +434,7 @@ const spellOf = v => SPELLS[ROW_SPELL[v >> 2]];
 function castSpell(g, e, sp) {          // what comes out of an open book
   const p = g.player, base = Math.atan2(p.y - 16 - e.cy, p.x - e.x), at = (a, s) => [Math.cos(a) * s, Math.sin(a) * s];
   if (sp === SPELLS.fire) { A.sfx('fire'); for (let i = -1; i <= 1; i++) { const [vx, vy] = at(base + i * 0.24, 1.9); g.addProjectile(new Projectile(e.x, e.cy, vx, vy, 'fire', { dmg: 6, life: 200 })); } }
-  else if (sp === SPELLS.flame || sp === SPELLS.arcane) { A.sfx('cast'); const [vx, vy] = at(base, 1.2); g.addProjectile(new HomingWisp(e.x, e.cy, vx, vy, 7, sp === SPELLS.arcane ? 'purple' : 'fire')); }
+  else if (sp === SPELLS.flame || sp === SPELLS.arcane) { A.sfx('cast'); for (const k of volleyAt(g)) { const [vx, vy] = at(base + k * 0.7, 1.2); g.addProjectile(new HomingWisp(e.x, e.cy, vx, vy, 7, sp === SPELLS.arcane ? 'purple' : 'fire')); } }
   else if (sp === SPELLS.ice) { A.sfx('freeze'); for (let i = -1; i <= 1; i++) { const [vx, vy] = at(base + i * 0.2, 2.5); g.addProjectile(new IceShard(e.x, e.cy, vx, vy, 7)); } }
   else if (sp === SPELLS.bolt) { A.sfx('cast'); for (const dx of [0, p.x < e.x ? -46 : 46]) { const bx = Math.max(24, Math.min(g.room.pw - 24, p.x + dx)); g.addProjectile(new SkyBolt(bx, g.groundBelow(bx, p.y - 8), { warn: 40 + (dx ? 12 : 0), dmg: 9 })); } }
   g.fx.burst(e.x, e.cy, 8, [sp.glow, [1, 1, 0.9]], { speed: 1.8, s0: 8 });
