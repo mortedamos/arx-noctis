@@ -40,6 +40,7 @@ const JATK_CY = [59, 49, 34, 27.5, 22.5, 29.5];
 export const SPELLS = {
   ember: { name: 'SULPHUR', cost: 12, icon: 'ember', cd: 24 },
   thunder: { name: 'VITRIOL', cost: 28, icon: 'thunder', cd: 50 },
+  crystal: { name: 'WHITE CRYSTAL', cost: 56, icon: 'whitecrystal', cd: 40 },          // (about two fifths of the mana a hero has by the end of the castle: it heals as a Panacea does - see the cast below)
 };
 
 export class Player extends Entity {
@@ -102,7 +103,7 @@ export class Player extends Entity {
   setSpell(s) { this.spell = s; }
   // the hotbar: unlocked spells first, then every carried item (in a fixed order)
   hotbar() { const out = this.unlockedSpells().map(id => ({ kind: 'spell', id })); for (const id of ITEM_ORDER) if (itemCount(this.S, id) > 0) out.push({ kind: 'item', id }); return out; }
-  unlockedSpells() { const S = this.S.abilities, r = []; if (S.ember) r.push('ember'); if (S.thunder) r.push('thunder'); return r; }
+  unlockedSpells() { const S = this.S.abilities, r = []; if (S.ember) r.push('ember'); if (S.thunder) r.push('thunder'); if (this.S.flags.got_whitecrystal) r.push('crystal'); return r; }
 
   // ------------------------------------------------------------------ sword enchantments
   setEnchant(type) {
@@ -195,7 +196,8 @@ export class Player extends Entity {
       if (I.pressed.spell && cur && !this.castT && !this.atk && this.castCd === 0) {
         if (cur.kind === 'spell') {
           const sp = SPELLS[cur.id];
-          if (S.mp >= sp.cost) { S.mp -= sp.cost; this.spell = cur.id; this.castT = 20; this.castCd = sp.cd; this.castFired = false; A.sfx('cast'); } else { g.popup(this.x, this.y - 42, 'NO MANA', '#6aa8ff'); A.sfx('back'); }
+          if (cur.id === 'crystal' && S.hp >= S.maxHp - 0.5) { g.popup(this.x, this.y - 42, 'HP FULL', '#9fe8a8'); A.sfx('back'); }          // (nothing to mend: no mana is spent)
+          else if (S.mp >= sp.cost) { S.mp -= sp.cost; this.spell = cur.id; this.castT = 20; this.castCd = sp.cd; this.castFired = false; A.sfx('cast'); } else { g.popup(this.x, this.y - 42, 'NO MANA', '#6aa8ff'); A.sfx('back'); }
         } else if (canUseItem(g, this, cur.id)) { this.castT = 18; this.castCd = 14; this.castFired = true; this.castItem = cur.id; }      // the item leaves your hand mid-animation
       }
       // ---- attack (a press near the end of a swing is remembered, so combos flow)
@@ -245,6 +247,7 @@ export class Player extends Entity {
         this.castFired = true; const sp = this.spell;
         if (sp === 'ember') { const fire = new Fireball(this.x + this.dir * 16, this.y - 24, this.dir, this.atkPower + 8, 'player'); if (this.S.flags.got_brimstone) fire.brim = torchBurn(this.atkPower, this.S.flags.tinct); g.addProjectile(fire); A.sfx('fireball'); g.fx.burst(this.x + this.dir * 14, this.y - 24, 8, COLORS.fire, { speed: 1.5 }); }
         else if (sp === 'thunder') g.castThunder(this);
+        else if (sp === 'crystal') { const S = this.S; this.healT = 100; this.healPer = S.maxHp * 0.35 / 100; A.sfx('heal'); g.fx.ring(this.x, this.y - 18, 26, [0.9, 0.95, 1], 22, 0.25); g.fx.sparks(this.x, this.y - 22, 12, [[1, 1, 1], [0.75, 0.85, 1]], 2, { gy: -0.05 }); g.popup(this.x, this.y - 42, 'THE WHITE CRYSTAL', '#e8f0ff'); }          // (as much as a Panacea: a third and a bit of the hero's life over a second and a half)
       }
     }
     if (this.atk > 0) {

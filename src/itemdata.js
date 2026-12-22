@@ -15,8 +15,8 @@ export const VAS_NAME = { dagger: 'DAGGERS', marrow: 'MAGIC ARROWS', torch: 'TOR
 export const itemMax = (S, id) => { const n = Math.min(VAS[id].length, (S && S.flags && S.flags['vas_' + id]) || 0); return n ? VAS[id][n - 1] : ITEMS[id].max; };
 // take one such find: the limit goes up, and the new room comes filled.  -> the new limit
 export function takeVas(S, id) { const was = itemMax(S, id); S.flags['vas_' + id] = Math.min(VAS[id].length, (S.flags['vas_' + id] || 0) + 1); const now = itemMax(S, id); addItem(S, id, now - was); return now; }
-// TINCTURA EXALTATIONIS: a find that makes every thrown item (dagger, magic arrow, torch and its fire, Sal Terrae) strike this much harder.  Nine to be found; the save counts them in the flag 'tinct'.
-export const TINCT = 0.03, TINCT_COUNT = 9;
+// TINCTURA EXALTATIONIS: a find that makes every thrown item (dagger, magic arrow, torch and its fire, Sal Terrae) strike this much harder.  Thirteen to be found; the save counts them in the flag 'tinct'.
+export const TINCT = 0.03, TINCT_COUNT = 13;
 // what a thrown item's damage v becomes with n of them: the fraction left over is thrown for, so that every one of them counts (6 points and 3% is 6, and now and then 7: 6.18 in the long run)
 export const exalt = (v, n) => { if (!n) return v; const x = v * (1 + TINCT * n), f = Math.floor(x + 1e-6); return f + (Math.random() < x - f ? 1 : 0); };
 

@@ -27,6 +27,9 @@ import { KEYS } from './itemdata.js';
 import { Projectile, Shockwave, FirePatch } from './projectiles.js';
 import { Skull, SKULL_COUNT, Bell, LitCandle, Statue, Barrel, Altar, Waystone, Tablet, GONE_TABLETS, GATE_TABLETS, Chest, Lever, Upgrade, Relic, Pickup, chestGift, ABILITIES, UPGRADES, SecretCase, BookPull } from './props.js';
 import { ColorStone } from './colorstones.js';
+import { RiddleStatue, YearSlab, Carillon, CarillonBell } from './riddles.js';
+import { PipeWorks, PipeGear } from './steampipes.js';
+import { LimnerFrame, LimnerLetter } from './limner.js';
 import { Furnace, FurnaceTally } from './furnaces.js';
 import { PuzzleLever, puzzlePiece, puzzleDress } from './puzzleprops.js';
 import { drawDeco, isBack, roomFlames, drawFlames2D, drawFireWall, decoCoversHazard, platesOver, sigilOf, drawSigilCard, unstack } from './decor.js';
@@ -59,8 +62,8 @@ const CHASE_DELAY = 140 + 180;          // steps (60 a second) from the Bell Tow
 const DOOR_CLEAR = 200;          // px: no enemy starts within this distance of a door you have just come through (about half a screen)
 const FLYERS = new Set(['bat', 'ghost', 'wraith', 'fireskull', 'wyrm', 'greatwyrm', 'frostwyrm', 'emberwyrm', 'tome', 'grimoire', 'dancers']);
 const ITEM_IDS = ['br_hp', 'g2_hp', 'g2_atk', 'h2_mp', 'h2_hp', 'c1_chest_u', 'u1_hp', 'u2_atk', 't1_mp', 'v2_atk', 'v3_hp', 'g4_mp', 'w1_hp', 'w2_mp', 'w3_atk', 'bu_vb', 'bu_wb', 'stk_atk', 'kp_chest_u', 'vy_chest_u', 'wv_chest_u', 'lz_chest_u', 'dg_chest_u', 'af_chest_u', 'got_djump', 'got_dash', 'got_ember', 'got_thunder',
-  // the nineteen finds, all out of chests (nine Tinctura, ten Vas): '<chest>_u' is set when its gift is taken up
-  ...['pn_tinct', 'rl_tinct', 'sit_tinct', 'wst_tinct', 'u4_tinct', 'bh_tinct', 'h5_tinct', 'hp_tinct', 'g2_tinct', 'uh_vas', 'sit_vas', 'wst_vas', 'u4_vas1', 'u4_vas2', 'bh_vas1', 'bh_vas2', 'dv_vas', 'well_vas_torch', 'k1_vas'].map(id => id + '_u')];
+  // the twenty-three finds, all out of chests (thirteen Tinctura, ten Vas): '<chest>_u' is set when its gift is taken up
+  ...['pn_tinct', 'rl_tinct', 'sit_tinct', 'wst_tinct', 'u4_tinct', 'bh_tinct', 'h5_tinct', 'hp_tinct', 'g2_tinct', 'yr_tinct', 'cr_tinct', 'kq_tinct', 'lk_tinct', 'uh_vas', 'sit_vas', 'wst_vas', 'u4_vas1', 'u4_vas2', 'bh_vas1', 'bh_vas2', 'dv_vas', 'well_vas_torch', 'k1_vas'].map(id => id + '_u')];
 
 const newSave = world => ({
   diff: 0, game: Math.random().toString(36).slice(2, 10),          // (diff: the difficulty, difficulty.js; game: tells one game from another, whatever castle it is in)
@@ -366,7 +369,7 @@ export class Game {
     if (code !== 'all') return; const S = this.save;
     this.song = true; try { localStorage.setItem('shadowkeep.song', '1'); } catch { /* private mode: for this visit only */ }
     for (const k of Object.keys(S.abilities)) S.abilities[k] = true;
-    for (const f of ['got_mantle', 'got_lantern', 'got_shard', 'got_spring', 'got_alembic', 'got_astrolabe', 'got_ouroboros', 'got_shoes', 'got_athanor', 'got_signet', 'got_brimstone', 'got_ignis']) S.flags[f] = true;
+    for (const f of ['got_mantle', 'got_lantern', 'got_shard', 'got_spring', 'got_alembic', 'got_astrolabe', 'got_ouroboros', 'got_shoes', 'got_athanor', 'got_signet', 'got_brimstone', 'got_ignis', 'got_whitecrystal']) S.flags[f] = true;
     for (let n = 1; n <= PAGE_COUNT; n++) { S.flags['page' + n] = true; markPage(n); }
     for (const id of this.world.stones || []) S.flags['tp_' + id] = true;
     for (const K of KEYS) S.flags['has_' + K.id] = true;          // (every key is in the pocket: the doors still have to be opened, and the keys that lie in the castle are marked as taken, below)
@@ -393,7 +396,8 @@ export class Game {
   respawn() { // after death: back to the last save
     const s = this.loadSave(); if (s) this.useSave(s); else { const diff = diffOf(this.save); this.save = newSave(this.world); this.save.flags.opening_seen = true; this.save.diff = diff; } this.player = new Player(this, 0, 0); this.boss = null; this.slow = 0; this.save.hp = this.save.maxHp; this.save.mp = this.save.maxMp; this.beginPlay(true);
   }
-  useSave(s) { if (s.flags && s.flags.got_tide) { s.flags.got_alembic = true; delete s.flags.got_tide; }          // (Aqua Regia became the Alembic Strike: whoever had the one has the other)
+  useSave(s) { if (s.flags && s.flags.got_tide) { s.flags.got_alembic = true; delete s.flags.got_tide; }
+    if (s.flags && s.abilities && s.abilities.ember) s.flags.got_ember = true;          // (the Sulphur door of the Deep Graves asks for the flag: whoever has the fire has it)          // (Aqua Regia became the Alembic Strike: whoever had the one has the other)
     if (s.items && s.items.holy) { s.items.salt = Math.min(6, (s.items.salt || 0) + s.items.holy); delete s.items.holy; } if (s.sel === 'holy') s.sel = 'salt';          // (Aqua Vitae became Sal Terrae: the flasks you carried are salt now)
     s.items ||= {}; s.bestiary ||= {}; delete s.items.caltrops; delete s.items.axe; if (s.sel === 'caltrops' || s.sel === 'axe') s.sel = 'dagger'; this.save = s; this.world = buildWorld(s.seed || 0);
     if (s.gv !== GEN_VERSION || !this.world.rooms[s.room]) { s.gv = GEN_VERSION; s.room = this.world.start.room; s.spawnX = this.world.start.x * 16 + 8; s.spawnY = this.world.start.gy * 16; s.visited = {}; s.flags.opening_seen = true; }          // (a save made before the castle's layout last changed: the rooms are not where they were, so the hero wakes at the start with everything they carry; the maps fill in again)
@@ -452,6 +456,14 @@ export class Game {
       else if (s.type === 'bellpull') this.props.push(new BellPull(x, y, o));
       else if (s.type === 'bookpull') this.props.push(new BookPull(x, y, { ...o, open: !!S.flags[o.id] }));
       else if (s.type === 'colorstone') this.props.push(new ColorStone(x, y, o, S.flags));
+      else if (s.type === 'riddlestatue') this.props.push(new RiddleStatue(x, y, o, S.flags));          // (the Household Vaults' three riddles: riddles.js)
+      else if (s.type === 'yearslab') this.props.push(new YearSlab(x, y, o, S.flags));
+      else if (s.type === 'pipeworks') this.props.push(new PipeWorks(x, y, o, S.flags));          // (the Steam Manifold: steampipes.js)
+      else if (s.type === 'pipegear') this.props.push(new PipeGear(x, y, o));
+      else if (s.type === 'limnerframe') this.props.push(new LimnerFrame(x, y, o, S.flags));          // (the Limner's Room: limner.js)
+      else if (s.type === 'limnerletter') this.props.push(new LimnerLetter(x, y, o));
+      else if (s.type === 'carillon') this.props.push(new Carillon(x, y, o, S.flags));
+      else if (s.type === 'carillonbell') this.props.push(new CarillonBell(x, y, o));
       else if (s.type === 'furnace') this.props.push(new Furnace(x, y, o, S.flags));
       else if (s.type === 'furnacetally') this.props.push(new FurnaceTally(x, y));
       else if (s.type === 'itemspawn') { if (!S.flags[o.id]) { const pk = new Pickup('it_' + o.item, x, y - 6, 0, 0); pk.qty = o.qty || pk.qty; pk.flagId = o.id; pk.life = 1e9; this.pickups.push(pk); } }
@@ -538,6 +550,7 @@ export class Game {
     if (n.d.lock) {                                          // a door sealed until bosses fall: one sigil for each
       const left = n.d.lock.filter(f => !this.save.flags[f]);
       if (left.length && left[0] === 'skulls_done') { A.sfx('back'); return true; }          // (the door of the Reliquary says nothing: the skulls are a secret)
+      if (left.length && left[0] === 'got_ember') { A.sfx('back'); this.showDialog(dtext('sulphur door') || 'THE DOOR IS COLD IRON, AND A FLAME IS CUT INTO IT. IT WAITS FOR THE TOUCH OF SULPHUR.'); return true; }
       if (left.length && left[0] === 'got_athanor') { A.sfx('back'); this.showDialog(dtext('athanor door') || 'THE DOOR IS COLD IRON, AND A FURNACE IS CUT INTO IT. IT WAITS FOR THE FIRE OF THE ATHANOR.'); return true; }
       if (left.length) { A.sfx('back'); this.showDialog((dtext('door sigils') || 'THE DOOR WILL NOT OPEN. {LIT} OF {TOTAL} SIGILS BURN. {HINTS}').replace('{LIT}', n.d.lock.length - left.length).replace('{TOTAL}', n.d.lock.length).replace('{HINTS}', left.map(f => dtext('lockhint ' + f) || LOCK_HINTS[f]).filter(Boolean).join(' ') || n.d.lockText || '')); return true; }          // (and it says where each master that still lives is to be found)
     }

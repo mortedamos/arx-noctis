@@ -236,7 +236,7 @@ export function releaseItem(g, p, id) {            // called mid-animation
     case 'torch': g.addProjectile(new ThrownTorch(g, x, y - 2, d, hit(2.6, 1), torchBurn(atk, S.flags.tinct))); A.sfx('cast'); break;
     case 'marrow': g.addProjectile(new MagicArrow(g, x, y, d, hit(5.36, 2))); A.sfx('cast'); break;
     case 'salt': g.addProjectile(new SaltThrow(g, x, y - 2, d, hit(1.96, 1))); A.sfx('cast'); break;
-    case 'bandage': p.healT = 100; p.healPer = S.maxHp * 0.35 / 100; A.sfx('heal'); g.fx.ring(p.x, p.y - 18, 20, [0.95, 0.95, 0.9], 18, 0.2); g.popup(p.x, p.y - 42, 'PANACEA', '#f2efe6'); break;
+    case 'bandage': S.flags.panacea = (S.flags.panacea || 0) + 1; p.healT = 100; p.healPer = S.maxHp * 0.35 / 100; A.sfx('heal'); g.fx.ring(p.x, p.y - 18, 20, [0.95, 0.95, 0.9], 18, 0.2); g.popup(p.x, p.y - 42, 'PANACEA', '#f2efe6'); break;
   }
   if (S.items[id] <= 0) delete S.items[id];
 }

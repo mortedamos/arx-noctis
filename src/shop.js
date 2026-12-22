@@ -19,6 +19,7 @@ import * as D from './dialogue.js';
 const kl = (k, d) => D.lines('keeper ' + k) || d, pickOf = a => a[Math.floor(Math.random() * a.length)];          // (the Keeper's words are read from assets/dialogue.txt; the lists here are only what he says if a section is missing)
 const POOR = ['YOUR POCKETS ARE AS EMPTY AS THIS CASTLE.', 'COME BACK WITH MORE. I AM PATIENT.', 'I TAKE GOLD. ONLY GOLD. NOT PROMISES.'];
 const FULL = ["YOU CAN'T CARRY ANY MORE OF THAT ITEM.", 'YOU HAVE ALL OF THAT YOU CAN CARRY.', 'NO MORE OF THAT. KEEP YOUR GOLD FOR NOW.'];
+const CRYSTAL_READY = 20, SPELL_COST = 56;          // (Panacea a hero must have used before the Keeper will sell the White Crystal; what its spell costs - the same number as SPELLS.crystal in player.js)
 const PRICE_CUT = 0.8;          // every Keeper's prices are this fraction of the list below (a fifth off), taken after the zone's mark-up and rounded to the nearest 5 gold
 
 // THE KEEPER'S POSES (the cloaked vendor of CraftPix's "Free City Trader" set: see CREDITS.md).  He idles; now and then he waves, or folds his arms; when he speaks he opens his cloak on what he sells
@@ -66,6 +67,7 @@ export class ShopScreen {
     const g = this.g, S = g.save, p = g.player, k = 1 + 0.12 * (this.keeper.tier || 0), pr = n => Math.round(n * k * PRICE_CUT / 5) * 5, out = [];
     const once = (key, name, price, desc, fn) => out.push({ name, tag: 'ONCE', price: pr(price), desc, can: () => (S.flags[this.flag(key)] ? 'SOLD' : ''), buy: () => { S.flags[this.flag(key)] = true; fn(); g.fx.flash([0.8, 0.6, 1], 0.25); g.fx.ring(p.x, p.y - 16, 40, [0.8, 0.6, 1], 24); } });
     if (this.keeper.wares.includes('seal')) once('seal', 'TEMPORAL SEAL', 1250, 'THE POWERS THAT TAKE HOLD OF YOUR SWORD LAST ' + TUNE.sealTime / 60 + ' SECONDS LONGER, FOR GOOD. THIS STALL OFFERS IT ONLY ONCE.', () => { S.flags.seals = (S.flags.seals || 0) + 1; if (p.ench) p.ench.t += TUNE.sealTime; });          // (at the head of the list, at the one stall that has it)
+    if (this.keeper.wares.includes('crystal')) out.push({ name: 'THE WHITE CRYSTAL', tag: 'RELIC', price: pr(1000), said: 'crystal sold', desc: 'A THIRD POWER BESIDE SULPHUR AND VITRIOL: IT HEALS YOU AS A PANACEA WOULD, FOR ' + SPELL_COST + ' MANA. HE SELLS IT ONLY TO ONE WHO HAS MASTERED THE HEALING ARTS: ' + CRYSTAL_READY + ' PANACEA USED.', can: () => (S.flags.got_whitecrystal ? 'SOLD' : (S.flags.panacea || 0) < CRYSTAL_READY ? 'NOT READY' : ''), buy: () => { S.flags.got_whitecrystal = true; g.banner('THE WHITE CRYSTAL', 'A THIRD POWER. Q / V CHOOSE IT; C HEALS FOR ' + SPELL_COST + ' MANA.'); g.fx.flash([0.9, 0.95, 1], 0.3); g.fx.ring(p.x, p.y - 16, 40, [0.9, 0.95, 1], 24); } });          // (the Keeper under Prague alone: the stall off the Cooper's cellar)
     const lasts = ' LASTS ' + Math.round(enchTime(S.flags.seals) / 60) + ' SECONDS; BUY AGAIN TO ADD ' + TUNE.addTime / 60 + ' MORE.';
     const topped = type => { const E = p.ench; return !!E && E.type === type && E.t > enchTime(S.flags.seals) + TUNE.addTime - 120; };          // (the blade holds all it can of this: another would buy nothing)
     const ench = (type, price, blurb) => ({ name: ENCH[type].title, tag: 'BLADE', price: pr(price), desc: blurb + lasts, can: () => (topped(type) ? 'FULL' : ''), buy: () => p.setEnchant(type) });
@@ -84,9 +86,9 @@ export class ShopScreen {
   close() { this.g.state = 'play'; A.sfx('back'); }
   buy() {
     const g = this.g, S = g.save, e = this.stock[this.sel], why = e.can();
-    if (why) { A.sfx('back'); this.speak(why === 'SOLD' ? 'THAT, I HAVE ALREADY SOLD YOU.' : why === 'FULL' ? pickOf(kl('full', FULL)) : 'YOU HAVE ALL YOU CAN CARRY OF THAT.'); return; }
+    if (why) { A.sfx('back'); this.speak(why === 'SOLD' ? 'THAT, I HAVE ALREADY SOLD YOU.' : why === 'NOT READY' ? pickOf(kl('crystal refuse', ['YOU ARE NOT READY. COME BACK WHEN YOU HAVE MASTERED THE HEALING ARTS.'])) : why === 'FULL' ? pickOf(kl('full', FULL)) : 'YOU HAVE ALL YOU CAN CARRY OF THAT.'); return; }
     if (S.gold < e.price) { A.sfx('back'); this.speak(pickOf(kl('poor', POOR))); return; }
-    S.gold -= e.price; e.buy(); A.sfx('coin', { power: 1.3 }); this.speak(pickOf(kl('thanks', THANKS))); this.pose.play(SEQ_THANKS); this.stock = this.build();          // (the coins alone: the finding-a-treasure jingle that used to play with them drowned them)
+    S.gold -= e.price; e.buy(); A.sfx('coin', { power: 1.3 }); this.speak(pickOf(kl(e.said || 'thanks', THANKS))); this.pose.play(SEQ_THANKS); this.stock = this.build();          // (the coins alone: the finding-a-treasure jingle that used to play with them drowned them)
     this.sel = Math.min(this.sel, this.stock.length - 1);          // (a ware that is gone once bought - the folded page - leaves the list a row shorter: the cursor must not be left below its end, or the next frame draws a ware that is not there and the screen freezes)
   }
   speak(s) { this.say = s; this.shown = 0; this.type = {}; this.spoken = {}; }

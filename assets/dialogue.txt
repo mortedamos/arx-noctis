@@ -688,6 +688,17 @@ Come back with more. I am patient.
 I take gold. Only gold. Not promises.
 
 ; (said when you try to buy more of a thing than you can hold)
+; (said when you try to buy the White Crystal before twenty Panacea have been used)
+[keeper crystal refuse]
+Not yet. That stone mends, and it will not be put in hands that have not learned to mend.
+You have not mastered the healing arts. Use the Panacea. Learn what it asks of you, and come back.
+I do not sell that to a hero who still runs from a wound. Heal, and heal again; then we will talk.
+
+; (said when the White Crystal is sold)
+[keeper crystal sold]
+There. It remembers every wound it has ever closed. Let it close yours.
+You are ready. Carry it well; it is the last thing I will sell you that was ever alive.
+
 [keeper full]
 You can't carry any more of that item.
 You have all of that you can carry.
@@ -822,3 +833,47 @@ come with a full measure, or do not come.
 ; said at the door there, while the hero has not yet got the Athanor
 [athanor door]
 The door is cold iron, and a furnace is cut into it. It waits for the fire of the Athanor.
+
+; ---------------------------------------------------------------------------------------------------------------------
+;  THE RIDDLE ROOMS (the Household Vaults, the Knell Chamber, the Steam Manifold, the Limner's Room): each keeps a Tinctura Exaltationis.  (a line holding only ~ begins a new box)
+; ---------------------------------------------------------------------------------------------------------------------
+
+; over the arch where the vaults begin
+[tablet tabvaults]
+Cut over the arch: THE HOUSEHOLD KEPT ITS OWN.
+~
+Below it, worn nearly smooth: A year.
+
+; the statue in the Hall of Years: the first time, and for a hero who has not yet answered
+[statue year]
+...Ah. Someone has come. Forgive me, I do not move, and I do not see well, but I hear.
+~
+Time passes strangely when you are a statue. A day is a breath. A century is a blink. After a while you forget things, even the simple things.
+~
+Tell me... what year is it? I had it a moment ago, and now it is gone.
+~
+There are four stones by my feet. Strike one with your blade, and it will cut the next numeral into its face. Cut me the year, and I will remember what I was set here to keep.
+
+[statue year again]
+What year is it? I know I had it. Strike the stones by my feet, and cut it for me.
+
+[statue year after]
+Fifteen forty-one. Yes. Of course. The summer the fire came to Prague.
+~
+Thank you, stranger. What I was set here to keep is in the chest. It is yours.
+
+; in the Steam Manifold: the plate by the door
+[tablet tabpipes]
+A brass plate, green with age: LET THE STEAM THROUGH, FROM THE BOILER TO THE VENT.
+~
+The wheels on the floor turn the pipes above. Strike one, and see which it moves.
+
+; in the Knell Chamber: the plate on the beam
+[tablet tabknell]
+A plate on the beam: STRIKE A BELL, AND THE HOUSEHOLD RINGS ITS KNELL.
+~
+Answer it, bell for bell. It rings a little longer each time.
+
+; said at the door of the Great Work, while the hero has not yet got the Sulphur
+[sulphur door]
+The door is cold iron, and a flame is cut into it. It waits for the touch of Sulphur.
