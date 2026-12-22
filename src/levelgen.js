@@ -80,7 +80,7 @@ const SPEC = {
   v3: { kind: 'tower', zone: 6, name: 'The Bell Tower', bell: true, chase: true, w: [28, 32], h: [34, 38], top: [8, 10], opts: { ...LOOK[6], ambient: 0.4 },
     mods: [{ t: 'tablet', id: 'tab10', text: 'HE CALLS IT MERCY, TO BURN WHAT HE CANNOT PROTECT. THE WARDEN WAITS IN THE SQUARE BELOW THE HILL ROAD.' }], topItem: { kind: 'hpup', id: 'v3_hp' }, candles: [3, 4], mix: { bat: [2, 3], fireskull: [2, 3], zombie: [1, 2] } },          // (a max HP up on the top landing, where a max MP up used to lie)
   // THE BELL TOWER DESCENT: back down to street level.  In at the top on the left (off the Bell Tower's top landing), down a ragged serpentine, out along the floor on the right into the Burning Square.  As tall as the Bell Tower.
-  vd: { kind: 'shaft', sameHeightAs: 'v3', open: true, trapFloor: { room: 'vdh', tx: 13, gy: 3 }, bottomEdge: true, S: 6, G: 8, zone: 6, name: 'Bell Tower Descent', w: [34, 35], h: [34, 38], top: [8, 10], opts: { ...LOOK[6], ambient: 0.4 }, torchEvery: 1, barrels: [1, 1], foes: [['bat', 2], ['fireskull', 1], ['zombie', 1]] },
+  vd: { kind: 'shaft', sameHeightAs: 'v3', open: true, trapFloor: { room: 'vdh', tx: 13, gy: 3 }, bottomEdge: true, S: 6, G: 8, zone: 6, name: 'Bell Tower Descent', w: [34, 35], h: [34, 38], top: [8, 10], opts: { ...LOOK[6], ambient: 0.4, weather: '' }, torchEvery: 1, barrels: [1, 1], foes: [['bat', 2], ['fireskull', 1], ['zombie', 1]] },
   // under its foot, through a stretch of cracked floor (the Alembic Strike): one room with a hoard in it, and a door back up
   vdh: { kind: 'hoardwell', zone: 6, name: "The Bellfounder's Cache", parent: 'vd', below: 'vd' },
   vb: { kind: 'arena', zone: 6, name: 'The Burning Square', w: [40, 46], outdoor: true, boss: 'cinder', reward: 'mantle', plats: 2, rise: 3, seal: 'both', candles: [3, 3], decor: 'village',
@@ -360,9 +360,9 @@ const SPEC = {
   // THE HOUSEHOLD VAULTS and the other RIDDLE ROOMS (late: placed on the map after the packing, by joinVaults and joinNear): each keeps a Tinctura Exaltationis behind a riddle (riddles.js, steampipes.js, limner.js)
   cv: { kind: 'vaults', zone: 4, name: 'The Household Vaults', late: true, abilities: ['djump', 'dash', 'ember'], opts: { ...LOOK[4], ambient: 0.36 } },
   yr: { kind: 'riddle', riddle: 'year', slot: 0, tinct: 'yr_tinct', zone: 4, name: 'The Hall of Years', parent: 'cv', late: true, abilities: ['djump', 'dash', 'ember'], opts: { ...LOOK[4], ambient: 0.4 } },
-  cr: { kind: 'riddle', riddle: 'carillon', tinct: 'cr_tinct', zone: 6, name: 'The Knell Chamber', parent: 'vd', late: true, abilities: [], opts: { ...LOOK[6], ambient: 0.4 } },
+  cr: { kind: 'riddle', riddle: 'carillon', tinct: 'cr_tinct', zone: 6, name: 'The Belfry', parent: 'vd', late: true, abilities: [], opts: { ...LOOK[6], ambient: 0.4, weather: '' } },
   kq: { kind: 'riddle', riddle: 'pipes', tinct: 'kq_tinct', zone: 8, name: 'The Steam Manifold', parent: 'k1', late: true, abilities: ['djump', 'dash', 'ember'], opts: { ...LOOK[8], ambient: 0.4 } },
-  lk: { kind: 'riddle', riddle: 'likeness', tinct: 'lk_tinct', zone: 2, name: "The Limner's Room", parent: 'h2', late: true, abilities: [], opts: { ...LOOK[2], ambient: 0.4 } },
+  lk: { kind: 'riddle', riddle: 'likeness', tinct: 'lk_tinct', zone: 2, name: "The Limner's Room", parent: 'h2', late: true, abilities: [], opts: { ...LOOK[2], ambient: 0.22 } },          // (a low darkness: the faces have to be read)
   vu: { kind: 'interior', zone: 4, name: "The Count's Treasury", parent: 'u1', look: 'vault', theme: 'chapel', ambient: 0.4, tint: [0.0, 0.05, 0.06], npcs: [0, 0], chest: { kind: 'atkup', id: 'vu_chest' } },
 
   // ======== ZONE 5 - THE SHADOW THRONE (the waystone chamber is the last thing before the Shadow Lord)
@@ -2583,22 +2583,22 @@ function joinBarrow(rooms) {
 // ------------------------------------------------------------------------------------------------ THE HOUSEHOLD VAULTS, AND THE RIDDLE ROOMS
 // Four rooms that each keep a Tinctura Exaltationis behind a riddle (the words are in dialogue.txt):
 //   the Hall of Years, at the end of the Household Vaults under the Catacombs (riddles.js): a statue that has forgotten the year, and four slabs to carve a numeral into;
-//   the Knell Chamber, off the top of the Bell Tower Descent (riddles.js): four bells, to be answered bell for bell;
+//   the Belfry, over the two bell towers, its door at the head of the Bell Tower Descent (belfry.js): four bells, to be answered bell for bell;
 //   the Steam Manifold, off the Escapement (steampipes.js): three wheels that turn the pipes over the wall, and steam to bring through;
 //   the Limner's Room, off the Portrait Gallery (limner.js): five painted faces to be set as a letter in the Lady's hand says they were.
 // Late rooms: the map places them after everything else (joinVaults, joinNear), so no other room is moved by them, and the door each gets in an old room is set on clear floor with no random number drawn.
 export const VAULTS = { w: 72, at: [66], rooms: ['yr'] };          // (the hall's doors, and the room each one leads to)
-const LATE = { cr: { parents: ['vd'], top: true, kind: 'wood' }, kq: { parents: ['k1', 'k3', 'k2'], kind: 'wood' }, lk: { parents: ['h2', 'h1'], kind: 'wood' } };          // (where the others hang: the room they are off, and the door's look.  top: by the way in at the top of a shaft)
-const RIDDLES = { year: { w: 34, lock: 'yr_set' }, carillon: { w: 30, lock: 'cr_set' }, pipes: { w: 38, lock: 'pp_set' }, likeness: { w: 36, lock: 'lk_set' } };
+const LATE = { cr: { parents: ['vd'], top: true, right: true, over: ['v3', 'vd'], kind: 'wood' }, kq: { parents: ['k1', 'k3', 'k2'], kind: 'wood' }, lk: { parents: ['h2', 'h1'], kind: 'wood' } };          // (where the others hang: the room they are off, and the door's look.  top: by the way in at the top of a shaft)
+const RIDDLES = { year: { w: 34, lock: 'yr_set' }, carillon: { w: 48, lock: 'cr_set' }, pipes: { w: 38, lock: 'pp_set' }, likeness: { w: 52, lock: 'lk_set' } };
 function genVaults(id, spec, r) {
   const V = VAULTS, W = V.w, H = 14, BASE = 12;
   const b = new B(id, spec.name, spec.zone, W, H, { ...spec.opts, horizon: BASE, indoor: true });
   b.floor(0, W, BASE).ceil(0, W, 2).door(3, BASE, 'u4', 3, BASE, 'crypt');          // (the way back up; its place in the Catacombs is set by joinVaults)
   V.at.forEach((x, i) => b.door(x, BASE, V.rooms[i], 3, BASE, 'crypt'));
   b.torches([10, 24, 44, 60], 6);
+  b.e('watcher', 34, BASE, { spots: [130, 362, 570, 746, 944] });          // (something in the dark of the back wall, between the pillars: watcher.js)
   for (const x of [14, 30, 40, 52]) b.d('column', x, BASE, { back: true });
   for (const x of [19, 35, 56]) b.d('img', x, BASE, { img: 'dg_urn_' + r.i(1, 3), back: true });
-  b.e('tablet', 8, BASE, { id: 'tabvaults', narr: true, text: 'Cut over the arch: THE HOUSEHOLD KEPT ITS OWN. ~ Below it, worn nearly smooth: A year.' });
   b.e('skeleton', 20, BASE).e('skeleton', 47, BASE).e('ghost', 34, 8).e('bat', 66, 6);
   b.def.meta = { abilities: [...(spec.abilities || [])], entry: {}, start: { tx: 3, gy: BASE }, must: V.at.map(x => ({ tx: x, gy: BASE, name: 'door' })), items: [] }; b.def.entries = {};
   const v = validateRoom(b.def); if (!v.ok) return { ok: false, errs: v.errs, def: b.def };
@@ -2611,8 +2611,8 @@ function genRiddle(id, spec, r) {
   const K = spec.riddle, W = RIDDLES[K].w, H = 14, BASE = 12, chest = W - 4, lock = RIDDLES[K].lock;
   const b = new B(id, spec.name, spec.zone, W, H, { ...spec.opts, horizon: BASE, indoor: true });
   b.floor(0, W, BASE).ceil(0, W, 2).door(3, BASE, spec.parent, K === 'year' ? VAULTS.at[spec.slot] : 0, BASE, K === 'year' ? 'crypt' : LATE[id].kind);          // (its place in the old room it is off is set by joinNear)
-  b.torches([K === 'likeness' ? 6 : 7, chest - 3], 6);
-  if (K !== 'likeness') b.d('column', 5.5, BASE, { back: true });
+  b.torches(K === 'likeness' ? [6, 45] : [7, chest - 3], 6);
+  if (K !== 'likeness' && K !== 'carillon') b.d('column', 5.5, BASE, { back: true });
   if (K === 'year') {
     b.e('riddlestatue', 10, BASE, { flag: lock });
     const v = [0, 1, 2, 3].map(() => r.i(0, 9)); if (v.join('') === '1541') v[0] = 2;          // (the slabs start at some other year)
@@ -2620,20 +2620,22 @@ function genRiddle(id, spec, r) {
     b.d('img', 27, BASE, { img: 'dg_urn_' + r.i(1, 3), back: true });
   } else if (K === 'carillon') {
     const seq = []; for (let i = 0; i < 6; i++) { let n = r.i(0, 3); if (n === seq[i - 1] && r.chance(0.7)) n = (n + 1 + r.i(0, 2)) % 4; seq.push(n); }
-    b.e('carillon', 17, BASE, { seq, flag: lock, w: 256 });
-    for (let i = 0; i < 4; i++) b.e('carillonbell', 11 + i * 4, BASE, { i });
-    b.e('tablet', 7, BASE, { id: 'tabknell', narr: true, text: 'A plate on the beam: STRIKE A BELL, AND THE HOUSEHOLD RINGS ITS KNELL. ~ Answer it, bell for bell. It rings a little longer each time.' });
+    const AT = [15, 21, 27, 33];          // (four arches, and a bell in each: near enough together to be seen at once)
+    b.e('belfrywall', 24, BASE, { w: W * 16, arches: AT });
+    b.e('carillon', 24, BASE, { seq, flag: lock });
+    AT.forEach((x, i) => b.e('carillonbell', x, BASE, { i }));
+    b.e('tablet', 7, BASE, { id: 'tabknell', narr: true, plate: true, text: 'A brass plate: STRIKE A BELL, AND THE HOUSEHOLD RINGS ITS KNELL. ~ Answer it, bell for bell. It rings a little longer each time.' });
   } else if (K === 'pipes') {
     const P = makePipes(r); if (!P) return { ok: false, errs: ['no pipes could be laid'], def: b.def };
     b.e('pipeworks', 19, BASE, { cells: P.cells, inRow: P.inRow, outRow: P.outRow, flag: lock });
     [14, 19, 24].forEach((x, i) => b.e('pipegear', x, BASE, { i }));
-    b.e('tablet', 7, BASE, { id: 'tabpipes', narr: true, text: 'A brass plate, green with age: LET THE STEAM THROUGH, FROM THE BOILER TO THE VENT. ~ The wheels on the floor turn the pipes above. Strike one, and see which it moves.' });
+    b.e('tablet', 7, BASE, { id: 'tabpipes', narr: true, plate: true, text: 'A brass plate, green with age: LET THE STEAM THROUGH, FROM THE BOILER TO THE VENT. ~ The wheels on the floor turn the pipes above. Strike one, and see which it moves.' });
   } else {
     const who = r.shuffle([1, 2, 4, 7, 8, 9, 10]).slice(0, 5), goal = who.map(() => r.i(0, 3)), start = goal.map(g => (g + r.i(1, 3)) % 4);          // (five of the castle's painted people; every face starts wrong)
-    who.forEach((ci, i) => b.e('limnerframe', 11 + i * 4, BASE, { i, ci, frame: r.i(0, 4), m: start[i], goal: goal[i], flag: lock }));
-    const says = goal.map((g, i) => 'The ' + ORDINAL[i] + ' of us ' + MOOD_WORDS[g][r.i(0, 2)] + '.');
-    const text = ['A letter lies open on the desk, in a hand you know.', 'The limner came at the end of that summer, and made us sit for him, one by one.', 'I have forgotten the faces we wore, and so have the pictures. Hear how it was.',
-      says[0] + ' ' + says[1], says[2] + ' ' + says[3], says[4], 'Set each face as it was painted, and the house will remember us.'].join(' ~ ');
+    who.forEach((ci, i) => b.e('limnerframe', 13 + i * 7, BASE, { i, ci, frame: r.i(0, 4), m: start[i], goal: goal[i], flag: lock }));
+    const says = goal.map((g, i) => 'The ' + ORDINAL[i] + ' ' + MOOD_WORDS[g][r.i(0, 2)] + '.');
+    const text = ['A journal lies open on the desk. No name is written in it.', 'The limner came at the end of that summer, and had the five of them sit for him, one by one.', 'The faces have slipped since. Here is how each one looked, from the left.',
+      says[0] + ' ' + says[1], says[2] + ' ' + says[3], says[4], 'Set them as they were painted, and the house may remember itself.'].join(' ~ ');
     b.d('table', 8, BASE, { tome: true }); b.e('limnerletter', 8, BASE, { id: 'tablimner', text });
   }
   b.e('chest', chest, BASE, { contents: 'tinctura', id: spec.tinct, lock });
@@ -2668,6 +2670,17 @@ function joinVaults(rooms) {
   Object.assign(best.door, { tag: 'vaults', tx: 3, tgy: 12 }); Object.assign(cv.doors.find(d => d.room === 'u4'), { tx: best.door.x, tgy: best.door.gy });
   return [];
 }
+// THE LEDGE ON THE RIGHT at the head of the Bell Tower Descent lies across the shaft from the way in, and in some castles out of a jump's reach: a short plank half way (the first place that serves) sets that right
+function bridgeRight(P, st, ground) {
+  const reached = def => { const { S, seen } = ground(def); for (let x = P.w - 9; x < P.w - 1; x++) if (def.tiles[st.gy * P.w + x] === TILE.SOLID && seen.has(S.id[st.gy * P.w + x])) return true; return false; };
+  if (reached(P)) return;
+  for (const [len, dy] of [[2, 1], [3, 1], [2, 2], [3, 2], [3, 0], [4, 0], [6, 0]]) for (let px = 13; px <= P.w - 12 - len; px++) {
+    const tiles = Uint8Array.from(P.tiles); let free = true;
+    for (let i = 0; i < len; i++) { const at = (st.gy + dy) * P.w + px + i; if (tiles[at] !== TILE.EMPTY) free = false; tiles[at] = TILE.PLAT; }
+    if (free && reached({ ...P, tiles }) && validateRoom({ ...P, tiles }).ok) { P.tiles = tiles; return; }
+  }
+}
+
 // A RIDDLE ROOM OFF AN OLD ROOM (LATE): the nearest free cells of the map to that room (beside it, over it, under it), and a door on clear floor of its own, near the cells it lies in (or at the top of a shaft, by the way in).  No random
 // numbers.  If the first room has no floor to spare (a lever or a tablet crowding the stretch he can walk to), the next in the list is tried.
 function joinNear(rooms, id) {
@@ -2678,6 +2691,7 @@ function joinNear(rooms, id) {
     const P = rooms[pid]; if (!P || !P.map) continue;
     const st = (P.meta && P.meta.start) || { tx: 3, gy: P.h - 2 }, ab = (P.meta && P.meta.abilities) || [], cands = [];
     const ground = def => { const walk = roomOf(def), S = surfaces(walk); return { S, seen: reach(walk, S, [S.id[st.gy * P.w + st.tx]], ab) }; };
+    if (L.right) bridgeRight(P, st, ground);
     const ways = [ground(P)]; if (P.tiles.includes(TILE.GATE)) ways.push(ground(openGates(P)));          // (the floor he can walk to as it is: and, failing that, with every lever's gate in the room opened)
     for (let dy = -5; dy <= ch(P) + 4; dy++) for (let dx = -4; dx <= cw(P) + 3; dx++) {
       const x = P.map.x + dx, y = P.map.y + dy; let free = x >= 0 && y >= 0;          // (the map has no cells above or left of its first)
@@ -2687,8 +2701,13 @@ function joinNear(rooms, id) {
       cands.push({ x, y, score: gap * 10 + (L.top ? Math.abs(y - P.map.y) * 3 : 0) + Math.abs(dx - (cw(P) - 1) / 2) * 0.1 });
     }
     cands.sort((a, z) => a.score - z.score);
+    if (L.over && L.over.every(o => rooms[o] && rooms[o].map)) {          // (first choice: lying across the top of these)
+      const x = Math.min(...L.over.map(o => rooms[o].map.x)), y = Math.min(...L.over.map(o => rooms[o].map.y)) - ch(R); let free = y >= 0;
+      for (let j = 0; j < ch(R) && free; j++) for (let i = 0; i < cw(R); i++) if (taken.has((x + i) + ',' + (y + j))) { free = false; break; }
+      if (free) cands.unshift({ x, y });
+    }
     for (const { S, seen } of ways) for (const c of cands.slice(0, 40)) {
-      const target = Math.round(clamp((c.x + cw(R) / 2 - P.map.x) / cw(P), 0, 1) * P.w), spots = [];
+      const target = L.right ? P.w - 5 : Math.round(clamp((c.x + cw(R) / 2 - P.map.x) / cw(P), 0, 1) * P.w), spots = [];
       for (const gy of L.top ? [st.gy, st.gy + 1, st.gy - 1] : Array.from({ length: P.h - 4 }, (_, k) => P.h - 2 - k)) for (let tx = 6; tx < P.w - 6; tx++) spots.push([tx, gy]);
       spots.sort((a, z) => Math.abs(a[0] - target) - Math.abs(z[0] - target));
       const trial = { ...P, doors: [...P.doors], decos: [...P.decos], spawns: [...P.spawns] }, as = Object.assign(Object.create(B.prototype), { def: trial, w: P.w, h: P.h });

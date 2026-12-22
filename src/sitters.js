@@ -2,7 +2,7 @@
 //  * Walk in, and one by one the people in the pictures climb down, in full view, with every lamp burning.
 //  * Once their feet are on the floor they move only while his back is turned.  Look at one and it stands, stock still, looking back.
 //  * A touch hurts.  A blow of the sword sends one back into its frame for a while; nothing kills them.
-//  * Hold UP under a rope to pull it: it is slow work, done facing the wall.  With BOTH pulled the bells ring them back into their pictures for good, and the chests are unlocked.  Save flag: sit_done.
+//  * Press UP under a rope to pull it: the haul takes a moment, done facing the wall (a step away, a jump or a touch lets it go).  With BOTH pulled the bells ring them back into their pictures for good, and the chests are unlocked.  Save flag: sit_done.
 // Her words: [lady sitters] in assets/dialogue.txt.
 import { Enemy } from './enemies.js';
 import { sitter, stand, glints, faceOf, greatFrame, SIT_PIC_FW, LIFT, SIT_FRAMES, SIT_COUNT } from './sitterart.js';
@@ -11,7 +11,7 @@ import { Input } from './input.js';
 import { T, clamp, rand, overlap } from './util.js';
 
 export const SIT_DONE = 'sit_done';
-const SPEED = 0.62, CLIMB = 96, BACK = 34, REST = 420, PULL = 96;
+const SPEED = 0.62, CLIMB = 96, BACK = 34, REST = 420, PULL = 48;
 const WAKE = 11 * T;          // how far into the room he walks before the first of them stirs
 const ease = q => { q = clamp(q, 0, 1); return q * q * (3 - 2 * q); };
 
@@ -90,17 +90,17 @@ export class SecretPortrait {
   }
 }
 
-// A BELL-ROPE: hold UP beneath it to pull it down.
+// A BELL-ROPE: press UP beneath it to haul it down.
 export class BellPull {
   constructor(x, y, o = {}) { this.x = x; this.y = y; this.i = o.i || 0; this.p = 0; this.holding = false; this.done = false; this.dead = false; this.t = 0; this.ring = 0; }
   get box() { return { x: this.x - 12, y: this.y - 44, w: 24, h: 44 }; }
   get open() { return this.done; }          // (Game.nearInteractable leaves an `open` thing alone)
-  interact(g) { if (this.done || g.save.flags[SIT_DONE]) return false; this.holding = true; return true; }
+  interact(g) { if (this.done || g.save.flags[SIT_DONE]) return false; if (!this.holding) { this.holding = true; A.sfx('click'); } return true; }
   update(g) {
     this.t++; if (this.ring > 0) this.ring--;
     if (g.save.flags[SIT_DONE]) { this.done = true; return; }
     const p = g.player, near = Math.abs(p.x - this.x) < 16 && p.onGround && !p.dead && !g.playerFrozen;
-    if (this.holding && near && (Input.held.up || Input.held.interact)) {
+    if (this.holding && near && !Input.held.left && !Input.held.right && !p.hurtT) {
       this.p++; p.vx = 0; p.dir = this.x < g.room.w * T / 2 ? -1 : 1;          // (he faces the wall to haul on it)
       if (this.p % 16 === 1) A.sfx('click');
       if (this.p >= PULL) this.pulled(g);
@@ -112,7 +112,7 @@ export class BellPull {
     if (ropes.every(o => o.done)) {
       g.save.flags[SIT_DONE] = true; g.saveGame();
       g.after(36, () => { A.sfx('toll'); A.sfx('unseal'); g.shake(2.5, 24); g.fx.flash([1, 0.9, 0.6], 0.25); g.popup(g.player.x, g.player.y - 52, 'THE CHESTS ARE UNLOCKED', '#e8d8a0'); });
-    } else g.popup(this.x, this.y - 54, 'ONE BELL', '#e8d8a0');
+    } else g.popup(this.x, this.y - 54, 'ONE BELL - NOW THE OTHER', '#e8d8a0');
   }
   draw(ctx, cx, cy) {
     const x = Math.round(this.x - cx), top = Math.round(2 * T - cy), drop = this.done ? 9 : Math.round(this.p / PULL * 9), end = Math.round(this.y - cy) - 34 + drop;

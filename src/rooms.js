@@ -294,7 +294,7 @@ export function arrangeCandelabras(def) {
   b.plat(57, 4, 8);                                                          // ...and a platform beyond it, to jump on from the top of the stack
   b.d('img', 22, 12, { img: 'forest_tree_3', back: true }).d('img', 29, 12, { img: 'forest_tree_1', back: true });
   b.d('img', 11, 12, { img: 'cemetery_bush-small' }).d('img', 17, 12, { img: 'cemetery_bush-small' }).d('img', 24, 12, { img: 'cemetery_bush-large', back: true });          // (bushes by the road)
-  b.d('img', 31, 12, { img: 'town_lamp' }).d('img', 48, 12, { img: 'town_lamp' }).d('img', 62, 12, { img: 'town_lamp' });          // the first street lamps
+  b.d('img', 31, 12, { img: 'town_lamp' }).d('img', 50, 12, { img: 'town_lamp' }).d('img', 62, 12, { img: 'town_lamp' });          // the first street lamps
   b.d('img', 45, 12, { img: 'town_cart' }).d('img', 39, 12, { img: 'town_crates', back: true });          // the carter's wagon (a wheel off), and crates stacked behind him
   b.house(67, 12, 'town_house_3', [], false);          // the first house of the city, not yet burning (its small fires are lit only when Prague burns)
   b.e('barrel', 19, 12, { drop: 'coin' }).e('barrel', 50, 12, { drop: 'coin' });          // (barrels you can smash)

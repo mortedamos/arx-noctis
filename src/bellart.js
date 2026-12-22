@@ -127,3 +127,31 @@ export function bellRope(ctx, x0, y0, x1, y1, sway) {
   const x = Math.round(x1), y = Math.round(y1);
   box(ctx, x - 2, y - 1, 5, 5, '#140c06'); box(ctx, x - 1, y, 3, 3, '#7c643c'); box(ctx, x - 1, y, 2, 1, '#b09660'); for (const [dx, h] of [[-1, 3], [0, 5], [1, 2]]) box(ctx, x + dx, y + 4, 1, h, dx ? '#5a4426' : '#8a7048');
 }
+
+// A BELL OF ANY SIZE, without its frame (the Belfry's four): the same shape, rings, lettering and green, k times as big.  Its crown loops are at the top, the lip 6 pixels above the bottom of the canvas.
+const SIZED = new Map();
+export function sizedBell(k) {
+  let c = SIZED.get(k); if (c) return c;
+  const H = Math.round(29 * k), half = Math.ceil(17.5 * k), CX = half + 1, TOP = 7;
+  c = canvasOf(half * 2 + 3, TOP + H + 8); const g = c.getContext('2d');
+  const L = [-0.52, -0.5, 0.69], wide = t => reach(t) * k, sag = x => Math.round((1 - (x / (18 * k)) * (x / (18 * k))) * 2 * k), cells = new Map();
+  for (let row = 0; row <= H; row++) {
+    const t = row / H, hw = wide(t), slope = Math.atan((wide(Math.min(1, t + 0.05)) - wide(Math.max(0, t - 0.05))) / (0.1 * H));
+    for (let x = Math.ceil(-hw); x <= Math.floor(hw); x++) {
+      const u = x / (hw + 0.4), nz = Math.sqrt(Math.max(0, 1 - u * u)), cs = Math.cos(slope), d = u * cs * L[0] + -Math.sin(slope) * L[1] + nz * cs * L[2];
+      const v = 0.9 + Math.max(0, d) * 4.6 + Math.max(0, 1 - Math.abs(u + 0.46) / 0.14) * 1.5 + (u > 0.78 && u < 0.95 ? 0.9 : 0) + (hash(x + k * 31, row) - 0.5) * 0.9, y = TOP + row + sag(x);
+      cells.set(x + ',' + y, { x, y, v, green: false }); if (row === H) cells.set(x + ',' + (y + 1), { x, y: y + 1, v: v - 2.2, green: false });
+    }
+  }
+  const at = (x, row) => (Math.abs(x) > wide(row / H) ? null : cells.get(x + ',' + (TOP + row + sag(x)))), lift = (x, row, dv) => { const q = at(x, row); if (q) q.v += dv; }, R = v => Math.round(v * H / 29);
+  for (let x = -half; x <= half; x++) { for (const row of [4, 10, 21]) { lift(x, R(row), 1.7); lift(x, R(row) + 1, -1.6); } lift(x, R(27), 1.6); lift(x, R(27) + 1, -0.8); }
+  for (let x = Math.round(-9 * k), i = 0; x <= 8 * k; i++) { const tall = k > 0.9 ? 3 : 2; for (let dy = 0; dy < tall; dy++) if (hash(i * 5 + k, dy) > 0.14) lift(x, R(6) + dy, 2); if (k > 0.7 && hash(i, 7) > 0.5) lift(x + 1, R(6) + tall - 1, 2); x += 2 + (hash(i, 11) > 0.6 ? 1 : 0); }          // the worn lettering
+  for (let x = Math.round(-12 * k); x <= 12 * k; x++) { const m = (x + 40) % 4; if (m < 3) lift(x, R(12), 1.8); if (m === 1) { lift(x, R(12) + 1, 1.8); if (k > 0.7) lift(x, R(12) + 2, 1); } }          // the frieze of points
+  for (const [from, n] of [[11, 4], [22, 5]]) for (let j = 0; j < n; j++) { const x = Math.round((hash(from + k, j) * 2 - 1) * (wide(from / 29) - 1)), len = 2 + Math.floor(hash(j, from) * 7 * k); for (let q = R(from) + 1; q < Math.min(H + 1, R(from) + 1 + len); q++) { const cell = at(x, q); if (cell) cell.green = true; } }
+  for (const q of cells.values()) { const u = q.x / (18 * k); if (u > 0.3 && hash(Math.floor((q.x + q.y) / 4) + k, Math.floor(q.y / 3)) < (u - 0.3) * 1.25 && hash(q.x, q.y) > 0.16) q.green = true; }
+  for (const q of cells.values()) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!cells.has((q.x + dx) + ',' + (q.y + dy))) box(g, CX + q.x + dx, q.y + dy, 1, 1, '#100904');
+  for (const q of cells.values()) { const ramp = q.green ? GREEN : BRONZE, v = q.green ? q.v * 0.72 : q.v, n = Math.floor(v + (((q.x + q.y) & 1) && v % 1 > 0.62 ? 0.5 : 0)); box(g, CX + q.x, q.y, 1, 1, ramp[Math.max(0, Math.min(ramp.length - 1, n))]); }
+  const lw = Math.max(3, Math.round(5 * k));
+  for (const ox of [-Math.round(8 * k), -Math.round(lw / 2), Math.round(8 * k) - lw]) { box(g, CX + ox, 0, lw, TOP + 1, '#100904'); box(g, CX + ox + 1, 1, lw - 2, TOP, BRONZE[ox < 0 ? 5 : 3]); }
+  SIZED.set(k, c); return c;
+}

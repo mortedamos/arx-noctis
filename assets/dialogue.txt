@@ -835,14 +835,8 @@ come with a full measure, or do not come.
 The door is cold iron, and a furnace is cut into it. It waits for the fire of the Athanor.
 
 ; ---------------------------------------------------------------------------------------------------------------------
-;  THE RIDDLE ROOMS (the Household Vaults, the Knell Chamber, the Steam Manifold, the Limner's Room): each keeps a Tinctura Exaltationis.  (a line holding only ~ begins a new box)
+;  THE RIDDLE ROOMS (the Household Vaults, the Belfry, the Steam Manifold, the Limner's Room): each keeps a Tinctura Exaltationis.  (a line holding only ~ begins a new box)
 ; ---------------------------------------------------------------------------------------------------------------------
-
-; over the arch where the vaults begin
-[tablet tabvaults]
-Cut over the arch: THE HOUSEHOLD KEPT ITS OWN.
-~
-Below it, worn nearly smooth: A year.
 
 ; the statue in the Hall of Years: the first time, and for a hero who has not yet answered
 [statue year]
@@ -868,9 +862,9 @@ A brass plate, green with age: LET THE STEAM THROUGH, FROM THE BOILER TO THE VEN
 ~
 The wheels on the floor turn the pipes above. Strike one, and see which it moves.
 
-; in the Knell Chamber: the plate on the beam
+; in the Belfry: the brass plate by the door
 [tablet tabknell]
-A plate on the beam: STRIKE A BELL, AND THE HOUSEHOLD RINGS ITS KNELL.
+A brass plate: STRIKE A BELL, AND THE HOUSEHOLD RINGS ITS KNELL.
 ~
 Answer it, bell for bell. It rings a little longer each time.
 

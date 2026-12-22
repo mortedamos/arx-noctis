@@ -3,6 +3,7 @@
 import { PORTRAIT } from './assets.js';
 
 const FB0 = 4;
+export const BIGW = 64, BIGH = 80;          // the easel pictures in the Limner's Room (portraits_big.png)
 export const PW = 26, PH = 33, FB = FB0, FW = PW + FB * 2, FH = PH + FB * 2;        // the picture, the frame's width, and the whole framed thing (34 x 41)
 export const EMO = { happy: 0, neutral: 1, sad: 2, angry: 3, extra: 4 };         // columns of the atlas (the fifth is that person's own: wistful, proud, uncanny...)
 export const CHARS = 15, FRAME_N = 5;
@@ -35,16 +36,18 @@ export const drawFrameRect = (g, x, y, w, h, style = 0, band = FB0) => drawFrame
 // o: { rot, alpha, flash, tint (css colour laid over the picture) }
 export function drawFramedPortrait(g, cx, bottom, p, o = {}) {
   g.save(); g.translate(Math.round(cx), Math.round(bottom - FH / 2)); if (o.rot) g.rotate(o.rot); if (o.alpha !== undefined) g.globalAlpha *= o.alpha; g.imageSmoothingEnabled = false;
-  drawFrame(g, -FW / 2, -FH / 2, FW, FH, FRAMES[p.frame % FRAMES.length]);
-  const ix = -PW / 2, iy = -PH / 2;
-  if (PORTRAIT.img) {
-    g.drawImage(PORTRAIT.img, p.a * PW, p.ci * PH, PW, PH, ix, iy, PW, PH);
-    if (p.b !== undefined && p.t > 0.01) { const ga = g.globalAlpha; g.globalAlpha = ga * Math.min(1, p.t); g.drawImage(PORTRAIT.img, p.b * PW, p.ci * PH, PW, PH, ix, iy, PW, PH); g.globalAlpha = ga; }
-  } else { g.fillStyle = '#3a2c3a'; g.fillRect(ix, iy, PW, PH); }
-  if (o.tint) { g.fillStyle = o.tint; g.fillRect(ix, iy, PW, PH); }
-  g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(ix, iy, PW, 1); g.fillRect(ix, iy, 1, PH);                                       // the picture sits a little way back in its frame
+  const pw = o.big ? BIGW : PW, ph = o.big ? BIGH : PH, fw = pw + FB * 2, fh = ph + FB * 2, atlas = o.big ? PORTRAIT.big : PORTRAIT.img;          // (big: the whole picture, one painted pixel to a game pixel)
+  if (o.big) g.translate(0, (FH - fh) / 2);
+  drawFrame(g, -fw / 2, -fh / 2, fw, fh, FRAMES[p.frame % FRAMES.length]);
+  const ix = -pw / 2, iy = -ph / 2;
+  if (atlas) {
+    g.drawImage(atlas, p.a * pw, p.ci * ph, pw, ph, ix, iy, pw, ph);
+    if (p.b !== undefined && p.t > 0.01) { const ga = g.globalAlpha; g.globalAlpha = ga * Math.min(1, p.t); g.drawImage(atlas, p.b * pw, p.ci * ph, pw, ph, ix, iy, pw, ph); g.globalAlpha = ga; }
+  } else { g.fillStyle = '#3a2c3a'; g.fillRect(ix, iy, pw, ph); }
+  if (o.tint) { g.fillStyle = o.tint; g.fillRect(ix, iy, pw, ph); }
+  g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(ix, iy, pw, 1); g.fillRect(ix, iy, 1, ph);                                       // the picture sits a little way back in its frame
   g.fillStyle = 'rgba(255,255,255,0.07)'; g.beginPath(); g.moveTo(ix, iy); g.lineTo(ix + 12, iy); g.lineTo(ix, iy + 17); g.closePath(); g.fill();       // a glint of glass
-  if (o.flash) { g.fillStyle = 'rgba(255,255,255,0.7)'; g.fillRect(-FW / 2, -FH / 2, FW, FH); }
+  if (o.flash) { g.fillStyle = 'rgba(255,255,255,0.7)'; g.fillRect(-fw / 2, -fh / 2, fw, fh); }
   g.restore();
 }
 

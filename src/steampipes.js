@@ -112,8 +112,8 @@ const WHEELS = [{ R: 13, n: 10, style: 0 }, { R: 11, n: 9, style: 1 }, { R: 12, 
 export class PipeGear {
   constructor(x, y, o) { this.x = x; this.y = y; this.i = o.i; this.w = WHEELS[o.i % 3]; this.ang = o.i * 0.7; this.to = this.ang; this.cool = 0; this.dead = false; }
   get box() { return { x: this.x - 15, y: this.y - 32, w: 30, h: 32 }; }
-  hit(g) {
-    const works = g.props.find(p => p instanceof PipeWorks); if (this.cool > 0 || !works || works.solved) return false;
+  hit(g, dmg, dir, pr) {
+    const works = g.props.find(p => p instanceof PipeWorks), blow = pr || g.player.atkId; if (this.cool > 0 || this.struck === blow || !works || works.solved) return false; this.struck = blow;          // (once a swing)
     this.cool = 20; this.to += TAU * 3 / this.w.n; works.turn(g, this.i); return false;          // (no bounce, and no mana)
   }
   update() { if (this.cool > 0) this.cool--; this.ang += (this.to - this.ang) * 0.2; if (Math.abs(this.to - this.ang) < 0.01) this.ang = this.to; }

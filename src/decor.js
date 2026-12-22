@@ -59,6 +59,12 @@ function flatBox(d) {
   }
   return null;
 }
+// FEWER OF THE ODDS AND ENDS.  The things the generators strew about (lights, urns, crates, graves, statues, banners) are also held apart: two of a kind by the distance here (pixels, middle to middle), any two of
+// them by a small clear gap.  Carts, wells, signs and authored furniture are not strewn things: they are never thinned, and a cart, a well or a sign is never left out for any reason (the carter keeps his cart).
+const SPREAD = { light: 112, urn: 112, crates: 96, statue: 112, banner: 72, grave: 34 };
+const strewn = d => d.keep ? null : d.t === 'brazier' || d.t === 'cdl' ? 'light' : d.t === 'banner' || (d.t === 'hang' && isBanner(d)) ? 'banner' : d.t !== 'img' ? null
+  : /^dg_urn/.test(d.img) ? 'urn' : /crate/.test(d.img) ? 'crates' : /^cemetery_statue/.test(d.img) ? 'statue' : /^(gy_st\d|cemetery_stone)/.test(d.img) ? 'grave' : null;
+const crowds = (q, k) => { const a = q.b[0], c = k.b[0]; if (Math.min(a[3], c[3]) - Math.max(a[1], c[1]) <= 0) return false; const apart = Math.abs((a[0] + a[2]) - (c[0] + c[2])) / 2; return q.kind === k.kind ? apart < SPREAD[q.kind] : q.kind !== 'grave' && Math.max(a[0], c[0]) - Math.min(a[2], c[2]) < 18; };
 export function unstack(decos, def) {
   const at = s => ({ x: s.x * T + 8, y: s.y * T }), spawns = def.spawns || [];
   const haunted = spawns.filter(s => /portrait$/.test(s.type)).map(at), cases = spawns.filter(s => s.type === 'secretcase' || s.type === 'bookpull').map(at);
@@ -66,18 +72,18 @@ export function unstack(decos, def) {
   const hung = haunted.concat(decos.filter(d => d.t === 'portrait'));
   const pillar = d => d.t === 'img' && /^dg_pillar/.test(d.img), holds = (d, p) => pillar(d) && Math.abs(p.x - d.x) < 24 && p.y <= d.y && p.y > d.y - 130;
   const secret = cases.length > 0 || decos.some(d => d.t === 'shutcase');
-  const rank = d => (d.t === 'img' && (/^town_sign/.test(d.img) || read.some(p => Math.abs(p.x - d.x) < 20 && p.y === d.y)) ? 99 : hung.some(p => holds(d, p)) ? 95 : d.t === 'img' && /^(gy_st\d|cemetery_statue)/.test(d.img) ? 93 : d.t === 'column' ? 92 : d.t === 'cdl' || d.t === 'brazier' ? 90
+  const rank = d => (d.t === 'img' && /^town_(cart|well)/.test(d.img) ? 99 : d.t === 'img' && (/^town_sign/.test(d.img) || read.some(p => Math.abs(p.x - d.x) < 20 && p.y === d.y)) ? 99 : hung.some(p => holds(d, p)) ? 95 : d.t === 'img' && /^(gy_st\d|cemetery_statue)/.test(d.img) ? 93 : d.t === 'column' ? 92 : d.t === 'cdl' || d.t === 'brazier' ? 90
     : d.t === 'bookcase' ? (secret ? 91 : 60) : d.t === 'img' ? (/^town_(lamp|well)/.test(d.img) ? 85 : pillar(d) ? 50 : /stone/.test(d.img) ? 40 : /cart/.test(d.img) ? 30 : 20) : 55);
   const kept = haunted.map(p => ({ b: [[p.x - 18, p.y - 40, p.x + 18, p.y + 4]], p }));
   for (const p of cases) kept.push({ b: [[p.x - 16, p.y - 48, p.x + 16, p.y]] });
   for (const d of decos) { if (d.t === 'shutcase') kept.push({ b: [[d.x - 16, d.y - 48, d.x + 16, d.y]] }); const s = SET_PIECE[d.t]; if (s) kept.push({ b: [[d.x - s[0], d.y - s[1], d.x + s[0], d.y]] }); }
   const gone = new Set(), list = [];
-  for (const d of decos) { const b = madeBoxes(d); if (b) list.push({ d, b, r: rank(d) }); }
+  for (const d of decos) { const b = madeBoxes(d); if (b) list.push({ d, b, r: rank(d), kind: strewn(d) }); }
   const one = (q, k) => (k.p && holds(q.d, k.p)) || (q.d.t === 'portrait' && k.d && holds(k.d, q.d));          // (a picture and its pillar)
   const column = q => q.d && q.d.t === 'column';
   const clash = (q, k) => q.b.some(a => k.b.some(c => !(column(q) && column(k) && (a[4] || c[4])) && Math.min(a[2], c[2]) - Math.max(a[0], c[0]) > 5 && Math.min(a[3], c[3]) - Math.max(a[1], c[1]) > 5));
   for (const q of list.sort((a, z) => z.r - a.r)) {
-    if (q.r < 99 && kept.some(k => !one(q, k) && clash(q, k))) gone.add(q.d); else kept.push(q);
+    if (q.r < 99 && kept.some(k => !one(q, k) && (clash(q, k) || (q.kind && k.kind && crowds(q, k))))) gone.add(q.d); else kept.push(q);
   }
   for (const d of decos) if (d.t === 'portrait' && decos.some(p => gone.has(p) && holds(p, d))) gone.add(d);          // (what hung on a pillar that goes, goes with it)
   return gone.size ? decos.filter(d => !gone.has(d)) : decos;
@@ -201,7 +207,8 @@ function drawPitDoor(g, x, y) {
 
 export function drawDeco(g, d, cx, cy, t, room) {
   const x = Math.round(d.x - cx), y = Math.round(d.y - cy);
-  if (x < -150 || x > 540) return;
+  const half = d.t === 'rug' ? (d.w || 96) / 2 : 0;          // (a long runner is on the screen long before its middle is)
+  if (x < -150 - half || x > 540 + half) return;
   switch (d.t) {
     case 'gravepit': drawGravePit(g, d, x, y); break;
     case 'alchbench': drawBench(g, x, y); break;

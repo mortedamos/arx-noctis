@@ -330,11 +330,11 @@ class Wyrm extends Enemy {
       g.fx.glow(mx, my, 10 + 14 * k, this.glowC, 0.25 + 0.55 * k); if (this.st === 28) A.sfx('tell');
       if (this.st >= 42) {
         if (this.spits && Math.random() < 0.55) { const a = Math.atan2(py - my, px - mx); A.sfx('fireball'); for (const k of volleyAt(g)) g.addProjectile(new Projectile(mx, my, Math.cos(a + k * 0.26) * 1.7, Math.sin(a + k * 0.26) * 1.7, 'fire', { dmg: 9, life: 220 })); g.fx.burst(mx, my, 8, COLORS.fire, { speed: 1.5 }); this.begin('rec'); this.cool = 120 + rand(60); }
-        else { this.begin('lunge'); A.sfx('slash'); }
+        else { this.begin('lunge'); A.sfx('slash'); this.spd = 3.3 * this.fast; this.reach = clamp(Math.round((dist(this.x, this.cy, px, py) + 40) / this.spd), 20, 44); }          // (it leaves at full speed - from a standstill it went nowhere - and carries past where he stood)
       }
     } else if (this.state === 'lunge') {
       spd = 3.3; rate = 0; g.fx.glow(this.x, this.cy, 16, this.glowC, 0.4);
-      if (this.st > 26 || this.blocked) { this.begin('rec'); this.cool = 110 + rand(70); }
+      if (this.st > (this.reach || 26) || this.blocked) { this.begin('rec'); this.cool = 110 + rand(70); }
     } else if (this.state === 'rec') {      // winded: slow, and a good moment to strike back
       spd = 0.45 + Math.min(0.5, this.st * 0.012); if (this.st > 44) this.begin('weave');
     }

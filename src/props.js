@@ -371,8 +371,21 @@ export class Waystone {
 export const GONE_TABLETS = new Set(['tab1', 'tabcharnel', 'tab4', 'tab5', 'tab9', 'tab14', 'tab19']);
 // "The gate is worked from the other side": where the lever's flag is `<room>_gate`.  Once that is thrown the stone fades away (and is not set up again).
 export const GATE_TABLETS = new Set(['tabdrowned', 'tabplunge', 'tabparapet']);
+// A BRASS PLATE on an iron stake, for words that are read where there is no stone to read them from (the Steam Manifold): browned brass, green at the corners, four rivets, lines of worn lettering.
+let PLAQUE = null;
+function plaqueArt() {
+  if (PLAQUE) return PLAQUE;
+  const c = document.createElement('canvas'); c.width = 30; c.height = 32; const g = c.getContext('2d'), r = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+  r(12, 19, 6, 13, '#0b0a0e'); r(13, 19, 4, 12, '#2c2a33'); r(13, 19, 1, 12, '#8a8794'); r(9, 29, 12, 3, '#0b0a0e'); r(10, 30, 10, 1, '#57545f');
+  r(0, 0, 30, 21, '#0d0906'); r(1, 1, 28, 19, '#6c4b1b'); r(1, 1, 28, 1, '#e3cd8c'); r(1, 1, 1, 19, '#bf9a52'); r(1, 19, 28, 1, '#241609'); r(28, 1, 1, 19, '#46300f');
+  r(3, 3, 24, 15, '#957030'); r(3, 3, 24, 1, '#46300f'); r(3, 17, 24, 1, '#bf9a52');
+  for (const [y, from, to] of [[5, 7, 23], [8, 5, 25], [11, 6, 22], [14, 9, 20]]) for (let x = from; x < to; x += 2 + ((x * 7 + y) % 3 === 0 ? 1 : 0)) { r(x, y, 1, 2, '#241609'); r(x + 1, y + 1, 1, 1, '#d8b86a'); }
+  for (const [x, y] of [[2, 2], [26, 2], [2, 17], [26, 17]]) { r(x, y, 2, 2, '#e3cd8c'); r(x + 1, y + 1, 1, 1, '#241609'); }
+  for (const [x, y] of [[3, 16], [4, 16], [3, 15], [24, 4], [25, 4], [25, 5], [23, 16], [7, 3]]) r(x, y, 1, 1, '#3f6b57');
+  return PLAQUE = c;
+}
 export class Tablet {
-  constructor(x, y, o) { this.x = x; this.y = y; this.text = (o.sign && dtext('sign ' + o.sign)) || STORY.tablets[o.id] || o.text; this.id = o.id; this.sign = /^sign_/.test(o.id || ''); this.narr = !!o.narr; this.convo = STORY.convos && STORY.convos[o.id] || null; this.after = o.after || null; this.afterText = this.after ? STORY.tablets[o.id + ' after'] || o.afterText : null; this.t = 0; this.dead = false; this.gate = o.gate || null; this.fade = 0; }          // (gate: a flag - the lever's - that, once set and the gate risen, fades the stone away for good)          // (after: a flag of the save that changes what the stone says, to [tablet <id> after])          // (a signpost is a sign; every gravestone and tablet is her: see story.js)
+  constructor(x, y, o) { this.x = x; this.y = y; this.text = (o.sign && dtext('sign ' + o.sign)) || STORY.tablets[o.id] || o.text; this.id = o.id; this.sign = /^sign_/.test(o.id || ''); this.narr = !!o.narr; this.plate = !!o.plate; this.convo = STORY.convos && STORY.convos[o.id] || null; this.after = o.after || null; this.afterText = this.after ? STORY.tablets[o.id + ' after'] || o.afterText : null; this.t = 0; this.dead = false; this.gate = o.gate || null; this.fade = 0; }          // (gate: a flag - the lever's - that, once set and the gate risen, fades the stone away for good)          // (after: a flag of the save that changes what the stone says, to [tablet <id> after])          // (a signpost is a sign; every gravestone and tablet is her: see story.js)
   get box() { return this.narr ? { x: this.x - 20, y: this.y - 30, w: 40, h: 30 } : { x: this.x - 12, y: this.y - 26, w: 24, h: 26 }; }          // (a narr stone is only a place to read: the picture is the grave scenery already there, and the words are the game speaking, not her)
   get open() { return this.fade > 0; }          // (a stone that is fading is no longer read: Game.nearInteractable passes over whatever is `open`)
   update(g) { this.t++;
@@ -383,6 +396,7 @@ export class Tablet {
     if (this.narr) { const boxes = String(this.after && g.save.flags[this.after] ? this.afterText : this.text).split(' ~ '), run = i => { if (i < boxes.length) g.showDialog(boxes[i], { font: 'mixed', onClose: () => run(i + 1) }); }; run(0); A.sfx('select'); return true; }          /* (' ~ ' begins a new box) */ if (!this.sign) { if (g.save.flags.got_lantern) g.player.lanFlare = 260; else g.ghost.reveal(280); } if (this.sign) g.showDialog(this.text, {}); else { const [who, words, font] = voiced(this.text); g.showDialog(words, font ? { name: who, font } : { name: who }); }          A.sfx('select'); return true; }          // (her words are in her own handwriting)
   draw(ctx, cx, cy) { if (this.fade <= 0) { this.paint(ctx, cx, cy); return; } const a = ctx.globalAlpha; ctx.globalAlpha = a * (1 - this.fade); this.paint(ctx, cx, cy); ctx.globalAlpha = a; }
   paint(ctx, cx, cy) {
+    if (this.plate) { ctx.drawImage(plaqueArt(), Math.round(this.x - cx) - 15, Math.round(this.y - cy) - 31); return; }
     if (this.narr) return;
     const x = this.x - cx, y = this.y - cy;
     if (this.sign && IMG.signpost) { const im = IMG.signpost; ctx.drawImage(im, Math.round(x - im.width / 2), Math.round(y - im.height + 1)); return; }          // (a signpost is a wooden post and board - FreeGameSprites, CC0 - never a stone; her words are on the headstones below)

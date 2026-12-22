@@ -194,6 +194,18 @@ export const Audio_ = {
   bell(f = 220, vol = 0.18, dur = 2.4, delay = 0) {
     for (const [m, v, d] of [[1, 1, 1], [2.01, 0.5, 0.7], [2.76, 0.4, 0.5], [5.4, 0.2, 0.3]]) this.tone(f * m, f * m * 0.998, dur * d, 'sine', vol * v, delay);
   },
+  // the church bell recording (toll.mp3, from its second and clean stroke on) struck at any speed: a great bell at 1, a smaller one faster and higher
+  peal(rate = 1, vol = 0.7, delay = 0) {
+    if (!this.ctx || this.ctx.state !== 'running' || this.silent || this.blurred) return;
+    const b = this.fxBuf.toll && this.fxBuf.toll[0]; if (!b) { this.bell(147 * rate, vol * 0.4, 3, delay); this.loadFx(['toll']); return; }
+    const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = vol; s.connect(g); g.connect(this.sfxGain); s.start(this.ctx.currentTime + delay, 0.505);
+  },
+  // a chisel biting stone: the dry snap of the edge, the mallet's weight in the block, and grit falling after it
+  chisel(v = 1) {
+    if (!this.ctx || this.ctx.state !== 'running' || this.silent || this.blurred) return;
+    this.noise(0.028, 4200, 1700, 0.32 * v, 'bandpass', 1.6); this.tone(165, 68, 0.1, 'sine', 0.34 * v); this.noise(0.07, 950, 280, 0.36 * v, 'lowpass', 1, 0.004); this.noise(0.26, 2600, 650, 0.09 * v, 'bandpass', 0.8, 0.03);
+    for (const d of [0.1, 0.165, 0.25]) this.noise(0.016, 2500, 1900, 0.075 * v, 'bandpass', 3, d + Math.random() * 0.025);
+  },
   sfx(name, o = {}) {
     if (!this.ctx || this.ctx.state !== 'running' || this.silent || this.blurred) return;
     const now = performance.now(); const gap = { step: 90, hit: 30, coin: 30 }[name] ?? 24; if (now - (this.lastSfx[name] || 0) < gap) return; this.lastSfx[name] = now;

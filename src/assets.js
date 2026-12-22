@@ -8,7 +8,7 @@ import { restyleHair } from './herohair.js';
 
 export const SHEET = {};   // id -> { img, n, w, h, face, ax, ay }
 export const IMG = {};     // environment images by name
-export const PORTRAIT = { img: null, w: 48, h: 60, chars: [] };      // the pixelated portraits (see tools/pixelate-portraits.ps1): one atlas, a row per person, a column per expression
+export const PORTRAIT = { img: null, big: null, w: 48, h: 60, chars: [] };      // the pixelated portraits (see tools/pixelate-portraits.ps1): one atlas, a row per person, a column per expression
 
 const ENV = [
   'cemetery_tileset', 'cemetery_sky', 'cemetery_mountains', 'cemetery_graveyard',
@@ -20,7 +20,7 @@ const ENV = [
   'dusk_sky', 'dusk_far', 'dusk_mountains', 'dusk_trees', 'dusk_fore', 'forest_tree_1', 'forest_tree_2', 'forest_tree_3', 'forest_tree_4',
   'swamp_background', 'swamp_mid01', 'swamp_mid02', 'swamp_props', 'swamp_tileset', 'swamp_trees',
   // Anokolisa 'Final' (moonlit graveyard), The Sidescroller's Dungeon tiles (32px art)
-  'moon_sky', 'moon_tombs', 'moon_foliage1', 'moon_foliage2', 'dg_pillar_1', 'dg_pillar_2', 'dg_pillar_3', 'dg_pillar_4', 'dg_arch', 'dg_door', 'dg_crates', 'dg_urn_1', 'dg_urn_2', 'dg_urn_3', 'dg_banner_1', 'dg_banner_2', 'dg_banner_3', 'dg_banner_4', 'dg_banner_5', 'dg_banner_6',
+  'moon_sky', 'moon_tombs', 'moon_foliage1', 'moon_foliage2', 'dg_pillar_1', 'dg_pillar_2', 'dg_pillar_3', 'dg_pillar_4', 'dg_arch', 'dg_door', 'dg_crates', 'dg_urn_1', 'dg_urn_2', 'dg_urn_3', 'dg_banner_1', 'dg_banner_2', 'dg_banner_3', 'dg_banner_4', 'dg_banner_5', 'dg_banner_6', 'dg_statue',
   'town_sky', 'town_mid', 'town_house_1', 'town_house_2', 'town_house_3', 'town_barrel', 'town_crates', 'town_crate', 'town_lamp', 'town_cart', 'town_well', 'town_sign', 'crypt_tilemap',
   'gy_ladder', 'gy_spade', 'gy_mound', 'gy_stone', 'gy_stone_old', 'gy_lily', 'gy_daisy', 'gy_rose', 'gy_posy', 'gy_wreath', 'gy_willow', 'gy_cypress', 'gy_bush', 'gy_hedge', 'gy_bush_fl', 'gy_tuft', 'gy_wf_purple', 'gy_wf_tall', 'gy_wf_blue', 'gy_wf_poppy', 'gy_wf_white', 'gy_rock', 'gy_of_white', 'gy_of_red', 'gy_of_lav', 'gy_fence_a', 'gy_fence_b', 'gy_fence_c', 'gy_angel', 'cdl_a', 'cdl_b', 'signpost', 'gy_st1', 'gy_st3', 'gy_st4', 'gy_st5', 'gy_st6', 'gy_st7', 'gy_st8', 'orloj', 'orloj_small', 'orloj_calendar', 'gear_a', 'gear_b', 'gear_c', 'gear_d', 'gear_e',          // gear_*: strips of the Animated Gears pack (heosphorus, itch.io), packed by tools/pack-gears.ps1
            // orloj: the Prague astronomical clock, pixelated by tools/pixelate-orloj.ps1
@@ -89,7 +89,8 @@ export async function loadAll(progress = () => {}) {
     }),
     ...ENV.map(async name => { IMG[name] = await loadImg(`assets/env/${name}.png`); progress(++done / total); }),
     ...['hiero_smoke', 'hiero_smoke_still'].map(name => loadImg(`assets/sprites/${name}.png`).then(img => { IMG[name] = img; }).catch(() => {})),          // (where the smoke on the Hierophant's staff lies, frame by frame: drawn by three.js - tools/split-wizard-smoke.mjs)
-    loadImg('assets/portraits/pixel/portraits.png').then(img => { PORTRAIT.img = img; }).catch(() => {}),                                  // (without the atlas the portraits are just empty frames)
+    loadImg('assets/portraits/pixel/portraits.png').then(img => { PORTRAIT.img = img; }).catch(() => {}),
+    loadImg('assets/portraits/pixel/portraits_big.png').then(img => { PORTRAIT.big = img; }).catch(() => {}),          // (head and shoulders at twice the detail, for the Limner's Room)                                  // (without the atlas the portraits are just empty frames)
     fetch('assets/portraits/pixel/portraits.json').then(r => r.json()).then(j => { PORTRAIT.w = j.w; PORTRAIT.h = j.h; PORTRAIT.chars = j.chars.map(c => c.id); }).catch(() => {}),
     ...['stranger', 'lady'].map(id => loadImg(`assets/portraits/talk/${id}.png`).then(img => addFace(id, img)).catch(() => {})),          // (the faces beside their words: talkface.js; without them the boxes are plain)
   ]);

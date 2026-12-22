@@ -27,7 +27,9 @@ import { KEYS } from './itemdata.js';
 import { Projectile, Shockwave, FirePatch } from './projectiles.js';
 import { Skull, SKULL_COUNT, Bell, LitCandle, Statue, Barrel, Altar, Waystone, Tablet, GONE_TABLETS, GATE_TABLETS, Chest, Lever, Upgrade, Relic, Pickup, chestGift, ABILITIES, UPGRADES, SecretCase, BookPull } from './props.js';
 import { ColorStone } from './colorstones.js';
-import { RiddleStatue, YearSlab, Carillon, CarillonBell } from './riddles.js';
+import { RiddleStatue, YearSlab } from './riddles.js';
+import { BelfryWall, Carillon, CarillonBell } from './belfry.js';
+import { WatchingEye } from './watcher.js';
 import { PipeWorks, PipeGear } from './steampipes.js';
 import { LimnerFrame, LimnerLetter } from './limner.js';
 import { Furnace, FurnaceTally } from './furnaces.js';
@@ -429,7 +431,7 @@ export class Game {
     this.cloth.load(def, this.room);          // (Prague's banners and flags: cityflags.js)
     this.webs.load(def, this.room);           // (cobwebs and hanging chains: cobwebs.js)
     this.room.setPlatOver(platesOver(this.room));          // (a platform a crate, cart or lamp stands across is drawn over it: see Room.drawPlatsOver)
-    if (this.gaze) { this.gaze = null; this.playerFrozen = false; } this.gateAnims = []; this.grateAnim = null; for (const d of this.room.decos) if (d.t === 'grate') d.p = S.flags[d.lever] ? 1 : 0;          // (a grate whose lever has been thrown stays drawn back: p = how far it has slid, 0..1)
+    this.camFocus = null; if (this.gaze) { this.gaze = null; this.playerFrozen = false; } this.gateAnims = []; this.grateAnim = null; for (const d of this.room.decos) if (d.t === 'grate') d.p = S.flags[d.lever] ? 1 : 0;          // (a grate whose lever has been thrown stays drawn back: p = how far it has slid, 0..1)
     this.keyTold = null; this.wellShut = false; this.blackout = null; this.well = null; this.enemies = []; this.projectiles = []; this.pickups = []; this.props = []; this.popups = []; this.boss = null; this.delayed = []; this.fx.reset(); this.fx.skyClouds.set(def.aloft ? { w: def.w * 16, h: def.h * 16 } : null); this.fx.setWisps(def.wisps || 0); this.flames = roomFlames(this.room); this.smokeSpots = this.room.fireOut ? this.room.decos.filter(d => d.t === 'blaze' && !d.small).map(d => ({ x: d.x, y: d.y })) : []; this.falls = this.room.decos.filter(d => d.t === 'waterfall'); this.iceFalls = this.room.decos.filter(d => d.t === 'frozenfall'); this.fx.setWater(this.waterList()); this.mirrorView = def.mirror ? new MirrorView(def.mirror, !!S.flags['boss_' + id]) : null;          // (the Mirror Room: a great mirror - whole until you walk up to it)
     const dusk = def.zone === 6 && !S.flags.village_fire && !def.keepLook;          // Prague before the Cinder Warden's torches: a calm violet dusk, with golden dust in the air - the monsters are loose, but nothing burns yet
     A.hush = 1; if (!A.stingEl) A.duckTarget = 1;          /* (a scene may have hushed the music and been cut short: the Hierophant's knocking) */ this.fx.setShadowMask(this.room); this.fx.setAmbient(dusk ? Math.max(def.ambient, 0.42) : def.ambient, dusk ? [0.05, 0.03, 0.12] : this.room.fireOut ? [0.09, 0.05, 0.06] : def.tint, def.vig); if (def.dark) this.fx.setDark(); this.fx.setAmbientFx(dusk ? 'dust' : this.room.fireOut ? 'mist' : def.weather); A.setIndoor(def.indoor); this.fx.setStorm(def.storm, 0.0035);
@@ -463,6 +465,8 @@ export class Game {
       else if (s.type === 'limnerframe') this.props.push(new LimnerFrame(x, y, o, S.flags));          // (the Limner's Room: limner.js)
       else if (s.type === 'limnerletter') this.props.push(new LimnerLetter(x, y, o));
       else if (s.type === 'carillon') this.props.push(new Carillon(x, y, o, S.flags));
+      else if (s.type === 'belfrywall') this.props.push(new BelfryWall(x, y, o));
+      else if (s.type === 'watcher') this.props.push(new WatchingEye(x, y, o));
       else if (s.type === 'carillonbell') this.props.push(new CarillonBell(x, y, o));
       else if (s.type === 'furnace') this.props.push(new Furnace(x, y, o, S.flags));
       else if (s.type === 'furnacetally') this.props.push(new FurnaceTally(x, y));
@@ -1062,6 +1066,8 @@ export class Game {
     const p = this.player, r = this.room, c = this.camera, gz = this.gaze;
     this.fx.rainCount = 0.52; this.fx.rainK = r && r.id === 'v0' && p ? Math.max(0, Math.min(1, 1 - (p.x - r.pw * 0.38) / (r.pw * 0.5 - 24))) : 1;          // (the rain on the hill thins out as he walks towards the way down to Prague, and is gone by the time he reaches it)
     if (gz && gz.t < gz.pan + 62) { const tx = r.pw <= W ? (r.pw - W) / 2 : clamp(gz.x - W / 2, 0, r.pw - W), ty = r.ph <= H ? (r.ph - H) / 2 : clamp(gz.y - H / 2, 0, r.ph - H); c.x += (tx - c.x) * 0.12; c.y += (ty - c.y) * 0.12; return; }          // (a lever thrown: the camera looks at the gate it opens)
+    const look = this.camFocus;          // (a room asks for the view: the Belfry, while its bells are speaking)
+    if (look && this.frame < look.until) { const tx = r.pw <= W ? (r.pw - W) / 2 : clamp(look.x - W / 2, 0, r.pw - W), ty = r.ph <= H ? (r.ph - H) / 2 : clamp(look.y - H / 2, 0, r.ph - H); c.x += (tx - c.x) * 0.08; c.y += (ty - c.y) * 0.08; return; }
     this.lookAhead(p, r);
     c.x += (this.camTargetX(p, r) - c.x) * 0.1; c.y += (this.camTargetY(p, r) - c.y) * 0.12;
   }
