@@ -2585,11 +2585,11 @@ function joinBarrow(rooms) {
 //   the Hall of Years, at the end of the Household Vaults under the Catacombs (riddles.js): a statue that has forgotten the year, and four slabs to carve a numeral into;
 //   the Belfry, over the two bell towers, its door at the head of the Bell Tower Descent (belfry.js): four bells, to be answered bell for bell;
 //   the Steam Manifold, off the Escapement (steampipes.js): three wheels that turn the pipes over the wall, and steam to bring through;
-//   the Limner's Room, off the Portrait Gallery (limner.js): five painted faces to be set as a letter in the Lady's hand says they were.
+//   the Limner's Room, off the Portrait Gallery (limner.js): four painted faces to be set as a journal on the desk says they were.
 // Late rooms: the map places them after everything else (joinVaults, joinNear), so no other room is moved by them, and the door each gets in an old room is set on clear floor with no random number drawn.
 export const VAULTS = { w: 72, at: [66], rooms: ['yr'] };          // (the hall's doors, and the room each one leads to)
 const LATE = { cr: { parents: ['vd'], top: true, right: true, over: ['v3', 'vd'], kind: 'wood' }, kq: { parents: ['k1', 'k3', 'k2'], kind: 'wood' }, lk: { parents: ['h2', 'h1'], kind: 'wood' } };          // (where the others hang: the room they are off, and the door's look.  top: by the way in at the top of a shaft)
-const RIDDLES = { year: { w: 34, lock: 'yr_set' }, carillon: { w: 48, lock: 'cr_set' }, pipes: { w: 38, lock: 'pp_set' }, likeness: { w: 52, lock: 'lk_set' } };
+const RIDDLES = { year: { w: 34, lock: 'yr_set' }, carillon: { w: 48, lock: 'cr_set' }, pipes: { w: 38, lock: 'pp_set' }, likeness: { w: 45, lock: 'lk_set' } };
 function genVaults(id, spec, r) {
   const V = VAULTS, W = V.w, H = 14, BASE = 12;
   const b = new B(id, spec.name, spec.zone, W, H, { ...spec.opts, horizon: BASE, indoor: true });
@@ -2611,7 +2611,7 @@ function genRiddle(id, spec, r) {
   const K = spec.riddle, W = RIDDLES[K].w, H = 14, BASE = 12, chest = W - 4, lock = RIDDLES[K].lock;
   const b = new B(id, spec.name, spec.zone, W, H, { ...spec.opts, horizon: BASE, indoor: true });
   b.floor(0, W, BASE).ceil(0, W, 2).door(3, BASE, spec.parent, K === 'year' ? VAULTS.at[spec.slot] : 0, BASE, K === 'year' ? 'crypt' : LATE[id].kind);          // (its place in the old room it is off is set by joinNear)
-  b.torches(K === 'likeness' ? [6, 45] : [7, chest - 3], 6);
+  b.torches(K === 'likeness' ? [6, 38] : [7, chest - 3], 6);
   if (K !== 'likeness' && K !== 'carillon') b.d('column', 5.5, BASE, { back: true });
   if (K === 'year') {
     b.e('riddlestatue', 10, BASE, { flag: lock });
@@ -2631,11 +2631,11 @@ function genRiddle(id, spec, r) {
     [14, 19, 24].forEach((x, i) => b.e('pipegear', x, BASE, { i }));
     b.e('tablet', 7, BASE, { id: 'tabpipes', narr: true, plate: true, text: 'A brass plate, green with age: LET THE STEAM THROUGH, FROM THE BOILER TO THE VENT. ~ The wheels on the floor turn the pipes above. Strike one, and see which it moves.' });
   } else {
-    const who = r.shuffle([1, 2, 4, 7, 8, 9, 10]).slice(0, 5), goal = who.map(() => r.i(0, 3)), start = goal.map(g => (g + r.i(1, 3)) % 4);          // (five of the castle's painted people; every face starts wrong)
+    const who = r.shuffle([1, 2, 4, 7, 8, 9, 10]).slice(0, 4), goal = who.map(() => r.i(0, 3)), start = goal.map(g => (g + r.i(1, 3)) % 4);          // (four of the castle's painted people; every face starts wrong)
     who.forEach((ci, i) => b.e('limnerframe', 13 + i * 7, BASE, { i, ci, frame: r.i(0, 4), m: start[i], goal: goal[i], flag: lock }));
     const says = goal.map((g, i) => 'The ' + ORDINAL[i] + ' ' + MOOD_WORDS[g][r.i(0, 2)] + '.');
-    const text = ['A journal lies open on the desk. No name is written in it.', 'The limner came at the end of that summer, and had the five of them sit for him, one by one.', 'The faces have slipped since. Here is how each one looked, from the left.',
-      says[0] + ' ' + says[1], says[2] + ' ' + says[3], says[4], 'Set them as they were painted, and the house may remember itself.'].join(' ~ ');
+    const text = ['A journal lies open on the desk. No name is written in it.', 'The limner came at the end of that summer, and had the four of them sit for him, one by one.', 'The faces have slipped since. Here is how each one looked, from the left.',
+      says[0] + ' ' + says[1], says[2] + ' ' + says[3], 'Set them as they were painted, and the house may remember itself.'].join(' ~ ');
     b.d('table', 8, BASE, { tome: true }); b.e('limnerletter', 8, BASE, { id: 'tablimner', text });
   }
   b.e('chest', chest, BASE, { contents: 'tinctura', id: spec.tinct, lock });

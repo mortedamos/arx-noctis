@@ -608,7 +608,7 @@ export class PauseMenu {
 //   2. A web of lines between the rooms (channels, doors, one-way routes) was the worst of it, and it is gone.  A room shows its doors as small marks INSIDE it, where they really are.  Only the room you
 //      have selected shows where it leads: gold lines to its neighbours, and their names in the panel below.
 //   3. Everything was the same blue.  Each zone now has its own colour (and the name of the selected room's zone is written over that room).
-//   4. You had to nudge the map about with the arrows.  Now the arrows MOVE A CURSOR from room to room (the map follows), and a panel names what it rests on and what is in it.
+//   4. You had to nudge the map about with the arrows.  Now the arrows MOVE A CURSOR a block at a time (the map follows), and a panel names the room it rests on and what is in it.
 //   5. The whole room flashed white to say 'you are here'.  Now a small pulsing pip stands exactly where you stand in your room.
 //   6. (2026-11-20) The map is PACKED, and has no lines at all: rooms touch their parent zones and the zones touch each other, with no space between areas (the layout is in maplayout.js), and the cursor's room shows where it
 //      leads only in the panel below.  It zooms: the mouse wheel, + / - (or the page keys, or a controller's shoulder buttons), the two buttons at the corner of the map, or X for the whole castle.
@@ -630,11 +630,12 @@ export class MapScreen {
     if (this.tele) { this.sel = Math.max(0, this.stones.indexOf(this.here)); this.came = null; }          // (the choice starts on the stone you stand at: the arrows lead off from there)
     this.R = Object.fromEntries(Object.entries(g.world.rooms).filter(([, r]) => !r.hidden));          // (the map knows nothing of the secret rooms)
     this.lay = mapLayout(this.R); this.zoom = this.sc = this.lastZoom = clamp(1, this.fitScale(), ZOOM_MAX); this.selId = this.R[g.room.id] ? g.room.id : (g.room.exits.map(e => e.room).find(id => this.R[id]) || 'v0');
-    const c = this.centre(this.focusRoom()); this.cam = { x: c.x, y: c.y };
+    if (!this.tele) this.chart();
+    const c = this.focusPoint(); this.cam = { x: c.x, y: c.y };
   }
   rectOf(r) { const { cw, ch } = mapCells(r); return { x: r.map.x * CELL_W, y: r.map.y * CELL_H, w: cw * CELL_W, h: ch * CELL_H, cw, ch }; }
   centre(r) { const q = this.rectOf(r); return { x: q.x + q.w / 2, y: q.y + q.h / 2 }; }
-  focusRoom() { const g = this.g; return this.tele ? this.R[this.stones[this.sel]] : this.R[this.selId] || this.R.v0; }
+  focusRoom() { return this.tele ? this.R[this.stones[this.sel]] : this.R[this.selId] || null; }          // (null: the cursor is over uncharted dark)
   // ZOOM: this.zoom is how many screen pixels one map pixel is; it runs from the whole castle (fitScale) up to ZOOM_MAX
   fitScale() { const L = this.lay; return Math.min(1, 0.97 * W / L.w, (VIEW_Y1 - VIEW_Y0 - 4) / L.h); }
   get whole() { return this.zoom <= this.fitScale() * 1.04; }
@@ -648,15 +649,24 @@ export class MapScreen {
     for (const tp of [...Input.taps, ...Input.clicks]) for (const b of this.zoomRects()) if (tp.x >= b.x && tp.x < b.x + b.w && tp.y >= b.y && tp.y < b.y + b.h) { this.zoomBy(b.k); A.sfx('click'); }
   }
   toggleWhole() { if (this.whole) this.zoom = clamp(this.lastZoom > this.fitScale() * 1.04 ? this.lastZoom : 1, this.fitScale(), ZOOM_MAX); else { this.lastZoom = this.zoom; this.zoom = this.fitScale(); } A.sfx('select'); }
-  // the visited room nearest to the cursor in a direction (a room straight ahead beats one off to the side)
-  hop(dx, dy) {
-    const S = this.g.save, R = this.R, cur = this.centre(R[this.selId]); let best = null, bs = 1e9;
-    for (const r of Object.values(R)) {
-      if (!S.visited[r.id] || r.id === this.selId) continue; const c = this.centre(r), ax = (c.x - cur.x) * dx + (c.y - cur.y) * dy, off = Math.abs((c.x - cur.x) * dy) + Math.abs((c.y - cur.y) * dx);
-      if (ax < 3) continue; const s = ax + 2.4 * off; if (s < bs) { bs = s; best = r; }
+  // THE CURSOR is ONE BLOCK of the map (a cell: one screen of a room), and an arrow moves it one block.  It starts on the block he stands in, and may cross the dark between rooms, as far out as the
+  // furthest room he has seen; the room under it (if he has seen it) is the one the panel describes.
+  chart() {
+    const S = this.g.save, g = this.g; this.at = new Map(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (const r of Object.values(this.R)) {
+      if (!S.visited[r.id]) continue; const { cw, ch } = mapCells(r);
+      for (let i = 0; i < cw; i++) for (let j = 0; j < ch; j++) this.at.set((r.map.x + i) + ',' + (r.map.y + j), r.id);
+      x0 = Math.min(x0, r.map.x); y0 = Math.min(y0, r.map.y); x1 = Math.max(x1, r.map.x + cw - 1); y1 = Math.max(y1, r.map.y + ch - 1);
     }
-    if (best) { this.selId = best.id; A.sfx('click'); }
+    const r = this.R[this.selId] || this.R.v0, { cw, ch } = mapCells(r), inIt = r.id === g.room.id, fx = inIt ? clamp(g.player.x / g.room.pw, 0, 0.999) : 0.5, fy = inIt ? clamp(g.player.y / g.room.ph, 0, 0.999) : 0.5;
+    this.cur = { x: r.map.x + Math.floor(fx * cw), y: r.map.y + Math.floor(fy * ch) };
+    this.bounds = { x0: Math.min(x0, this.cur.x), y0: Math.min(y0, this.cur.y), x1: Math.max(x1, this.cur.x), y1: Math.max(y1, this.cur.y) };
   }
+  step(dx, dy) {
+    const B = this.bounds, x = clamp(this.cur.x + dx, B.x0, B.x1), y = clamp(this.cur.y + dy, B.y0, B.y1); if (x === this.cur.x && y === this.cur.y) return;
+    this.cur = { x, y }; this.selId = this.at.get(x + ',' + y) || null; A.sfx('click');
+  }
+  focusPoint() { return this.tele ? this.centre(this.focusRoom()) : { x: (this.cur.x + 0.5) * CELL_W, y: (this.cur.y + 0.5) * CELL_H }; }          // (what the camera follows)
   // WAYSTONES are chosen by direction, as they lie on the map (d: 0 left, 1 right, 2 up, 3 down): the nearest one that way - those within 45 degrees of the arrow before any further to the side - and the opposite
   // arrow, straight after a move, takes the move back.  (Every attuned stone can be reached with the four arrows, whichever of them are attuned.)
   seek(d, dx, dy) {
@@ -677,13 +687,13 @@ export class MapScreen {
       if (Input.pressed.map || Input.pressed.back || Input.pressed.pkey) g.resume();
     } else {
       let any = false;
-      for (const [k, dx, dy] of dirs) { if (Input.pressed[k]) { this.hop(dx, dy); this.rep = 0; } else if (Input.held[k]) { any = true; if (++this.rep > 16 && this.rep % 7 === 0) this.hop(dx, dy); } }
+      for (const [k, dx, dy] of dirs) { if (Input.pressed[k]) { this.step(dx, dy); this.rep = 0; } else if (Input.held[k]) { any = true; if (++this.rep > 14 && this.rep % 4 === 0) this.step(dx, dy); } }          // (held, it runs on)
       if (!any) this.rep = 0;
       // (one button is often two actions at once - X is 'attack' and 'back', Z is 'jump' and 'confirm' - so it is one thing or the other: on the touch pad OK shows the whole castle and BACK leaves; on the keys X, Z and Space show it)
       const P = Input.pressed, whole = Input.touchOn ? P.jump : P.attack || P.jump, leave = P.map || P.pause || (Input.touchOn ? P.back : (P.back || P.confirm) && !whole);
       if (leave) g.resume(); else if (whole) this.toggleWhole();
     }
-    this.stepZoom(); this.sc += (this.targetScale() - this.sc) * 0.25; const f = this.focusRoom(), fc = this.centre(f), L = this.lay;
+    this.stepZoom(); this.sc += (this.targetScale() - this.sc) * 0.25; const fc = this.focusPoint(), L = this.lay;
     // the camera follows the cursor, but never shows more than the map: a view wider than the map is centred on it
     const hx = W / 2 / this.sc, hy = (VIEW_Y1 - VIEW_Y0) / 2 / this.sc, keep = (v, lo, hi) => (lo > hi ? (lo + hi) / 2 : clamp(v, lo, hi));
     const wantX = keep(this.whole && !this.tele ? L.w / 2 : fc.x, hx, L.w - hx), wantY = keep(this.whole && !this.tele ? L.h / 2 : fc.y, hy, L.h - hy); this.cam.x += (wantX - this.cam.x) * 0.25; this.cam.y += (wantY - this.cam.y) * 0.25;
@@ -731,7 +741,11 @@ export class MapScreen {
     if (sel && !this.tele) {
       for (const e of sel.exits) { const t = ROOMS[e.room]; if (t) links.push({ id: t.id, seen: !!S.visited[t.id] }); }
       for (const d of sel.doors) { if (d.hid && !S.flags[d.hid]) continue; const t = ROOMS[d.room]; if (t) links.push({ id: t.id, seen: !!S.visited[t.id] }); }
-      const sq = rect(sel), pulse = 0.6 + 0.4 * Math.sin(this.t * 0.2); ctx.strokeStyle = `rgba(255,255,255,${pulse.toFixed(2)})`; ctx.lineWidth = 1.5 / Math.max(sc, 0.5); ctx.strokeRect(sq.x - 2, sq.y - 2, sq.w + 4, sq.h + 4);
+      const sq = rect(sel); ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 1 / Math.max(sc, 0.5); ctx.strokeRect(sq.x - 2, sq.y - 2, sq.w + 4, sq.h + 4);
+    }
+    if (!this.tele) {          // the cursor: one block, in gold, over a dark edge
+      const x = this.cur.x * CELL_W, y = this.cur.y * CELL_H, k = 1 / Math.max(sc, 0.5), pulse = 0.7 + 0.3 * Math.sin(this.t * 0.2);
+      ctx.lineWidth = 3 * k; ctx.strokeStyle = '#05030a'; ctx.strokeRect(x, y, CELL_W, CELL_H); ctx.lineWidth = 1.5 * k; ctx.strokeStyle = `rgba(255,224,138,${pulse.toFixed(2)})`; ctx.strokeRect(x, y, CELL_W, CELL_H);
     }
     if (this.tele) for (let i = 0; i < this.stones.length; i++) {       // brackets round every attuned waystone; the chosen one pulses
       const r = ROOMS[this.stones[i]]; if (!r) continue; const q = rect(r), on = i === this.sel, pad = on ? 3 + (Math.floor(this.t / 8) % 2) : 2;
@@ -767,7 +781,7 @@ export class MapScreen {
       if (tags.length) drawText(ctx, tags.join('   '), 8, VIEW_Y1 + 28, { color: '#e8c872' });
       const dest = [...new Set(links.filter(l => l.seen).map(l => ROOMS[l.id].name))].slice(0, 4), unk = links.filter(l => !l.seen).length;
       const lead = (dest.length ? 'LEADS TO: ' + dest.join(', ').toUpperCase() : '') + (unk ? (dest.length ? '   +' : '') + unk + ' UNEXPLORED' : ''); if (lead) wrapText(lead, W - 16, 1).slice(0, 2).forEach((ln, i) => drawText(ctx, ln, 8, VIEW_Y1 + 38 + i * 9, { color: '#9fb0e8' }));
-    }
+    } else drawText(ctx, 'UNCHARTED', 8, VIEW_Y1 + 5, { color: DIM });
     const sec = secretStats(g);
     if (astro) drawText(ctx, left ? `ASTROLABE: ${left} TREASURE${left === 1 ? '' : 'S'} LEFT (GOLD DIAMONDS)` : 'ASTROLABE: NO TREASURE LEFT IN ROOMS YOU HAVE SEEN', W / 2, 15, { align: 'center', color: '#e8c872' });
     drawText(ctx, `ROOMS ${Object.keys(S.visited).filter(id => ROOMS[id]).length}/${Object.keys(ROOMS).length}   SECRETS ${sec.found}/${sec.total}`, W - 8, VIEW_Y1 + 5, { align: 'right', color: PALE });
