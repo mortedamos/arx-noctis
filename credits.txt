@@ -46,6 +46,7 @@ The game's code was written with the help of an AI assistant (Claude, by Anthrop
 Special thanks to our Arx Noctis playtesters.
 
 Dix Colombes
+Gabe M. Ayala
 NedZep
 Alexander Nicolen
 Sarah Nicolen

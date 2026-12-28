@@ -12,6 +12,10 @@ const SAMPLES = { record_scratch: 'assets/sfx/record_scratch.mp3' };
 
 // the Graphics levels, lowest first (A.settings.gfx; see game.js, GRAPHICS)
 export const GFX = ['low', 'medium', 'high'];
+// The effects heard all the time (the hero, blows, pickups, menus): Audio_.ensureCommon keeps checking that their recordings are in
+const COMMON_SFX = ['slash', 'jump', 'djump', 'land', 'step', 'dash', 'hit', 'hurt', 'block', 'break', 'coin', 'pickup', 'item', 'heal', 'mana', 'cast', 'fireball', 'door', 'save', 'click', 'back', 'select', 'page'];
+// a recording that decoded to nothing would play as silence; throwing it out lets the built-in sound stand in until a later load works
+const audible = buf => { for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) if (d[i] > 0.001 || d[i] < -0.001) return true; } return false; };
 export const Audio_ = {
   ctx: null, master: null, sfxGain: null, noiseBuf: null,
   settings: { music: 0.7, sfx: 0.8, muted: false, cloak: true, buzz: true },     // buzz = the touch buttons vibrate (touch.js)
@@ -63,6 +67,7 @@ export const Audio_ = {
     }
     this.ctx.resume(); this.unlocked = true; this.applyVolumes();
     if (!this.deferFx) this.loadFx();          // (src/loader.js loads them a stage at a time instead)
+    this.ensureCommon();          // (the common ones first, without waiting for the loader's turn)
     if (this.wantSamples) { const w = [...this.wantSamples]; this.wantSamples.clear(); for (const n of w) this.loadSample(n); }          // (samples asked for before the first touch/key)
     if (this.cur && this.cur.el.paused) this.cur.el.play().catch(() => {});
   },
@@ -134,9 +139,19 @@ export const Audio_ = {
     const jobs = [];
     for (const [name, urls] of Object.entries(this.fxFiles)) {
       if (names && !names.includes(name)) continue;
-      for (const u of urls) { if (this.fxLoaded.has(u)) continue; this.fxLoaded.add(u); jobs.push(fetch(u).then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => this.ctx.decodeAudioData(b, ok, no))).then(buf => { (this.fxBuf[name] ||= []).push(buf); }).catch(() => { this.fxLoaded.delete(u); })); }
+      for (const u of urls) { if (this.fxLoaded.has(u)) continue; this.fxLoaded.add(u); jobs.push(fetch(u).then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => this.ctx.decodeAudioData(b, ok, no))).then(buf => { if (!audible(buf)) throw new Error('silent recording'); (this.fxBuf[name] ||= []).push(buf); }).catch(() => { this.fxLoaded.delete(u); })); }
     }
     return Promise.all(jobs);
+  },
+  // Are all the common effects' recordings in?  A load can fail or come back empty, and the loader does not try a sound twice: ask again for whatever is missing (loadFx leaves alone what is loaded or on its way)
+  commonLeft: 0, commonMisses: 0,
+  ensureCommon() {
+    this.commonLeft = 300;          // (look again in about five seconds: see update)
+    if (!this.ctx || !this.fxFiles) return;
+    const missing = COMMON_SFX.filter(n => (this.fxFiles[n] || []).length > (this.fxBuf[n] || []).length);
+    if (!missing.length) { this.commonMisses = 0; return; }
+    this.commonLeft = 300 * Math.min(12, ++this.commonMisses);          // (a file that will not load is asked for less and less often, down to once a minute)
+    this.loadFx(missing);
   },
   playFx(name, o) {
     const bufs = this.fxBuf[name]; if (!bufs || !bufs.length) return false;
@@ -169,6 +184,7 @@ export const Audio_ = {
   // let a sting that is still ringing die away (the YOU DIED sting, when the player moves on before it ends): it joins the tracks fading out, and the music it was ducking comes back
   stopSting(fade = 0.5) { const el = this.stingEl; if (!el) return; this.stingEl = null; this.duckTarget = 1; this.outgoing.push({ el, vol: 1, fadeTime: fade }); },
   update(dt) {
+    this.commonLeft -= dt; if (this.commonLeft <= 0) this.ensureCommon();
     const mv = this.silent ? 0 : this.settings.music; this.duck += (this.duckTarget - this.duck) * Math.min(1, dt * 0.08); this.indoor += (this.indoorTarget - this.indoor) * Math.min(1, dt * 0.05);
     const step = dt / 60;
     if (this.cur) { const c = this.cur; c.vol = Math.min(1, c.vol + step / Math.max(0.05, c.fadeTime)); c.el.volume = Math.max(0, Math.min(1, c.vol * mv * this.duck * this.indoor * this.hush)); }          // (hush: a room that takes the music away as you cross it - the Last Dark)
