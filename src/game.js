@@ -51,7 +51,8 @@ import { noteSeen, noteKill } from './bestiary.js';
 import { HUD, drawBanner, drawPopups, drawPrompt, drawExitArrow, Dialog, TitleScreen, PauseMenu, MapScreen, IntroCrawl, GameOver, Ending } from './ui.js';
 import { LetterReader, markPage, loadLetters, PAGE_COUNT } from './letters.js';
 import { loadDialogue, text as dtext, lines as dlines } from './dialogue.js';
-import { focus as loaderFocus } from './loader.js';
+import { focus as loaderFocus, begin as loaderBegin } from './loader.js';
+import { isNative } from './native.js';
 import { keepStorage } from './pwa.js';
 import { diffOf, levelOf, LEVELS } from './difficulty.js';
 import { openSavePanel } from './savefile.js';
@@ -133,6 +134,7 @@ export class Game {
     addEventListener('blur', lose); addEventListener('focus', gain);
     document.addEventListener('visibilitychange', () => (document.hidden ? lose() : gain()));
     if ((document.hidden || !document.hasFocus()) && !this.noAutoPause) A.focusLost();      // opened in a background window: start silent until it is focused
+    if (isNative()) this.wakeSound();          // (the app may make sound unprompted, and a player on a controller never touches the glass)
     this.state = 'title'; this.frame = 0; this.kills = 0; this.attackCounter = 0; this.hitstop = 0; this.shakeT = 0; this.shakeA = 0; this.slow = 0; this.save = null;
     this.enemies = []; this.projectiles = []; this.pickups = []; this.props = []; this.popups = []; this.flames = []; this.camera = { x: 0, y: 0 };
     this.bannerObj = null; this.dialog = null; this.boss = null; this.cutscene = null; this.trans = null; this.delayed = []; this.fade = 0; this.playerFrozen = false; this.zone = 0; this.room = null; this.ball = null; this.six = null; this.shade = null; this.ferry = null; this.wispTo = null;
@@ -407,6 +409,8 @@ export class Game {
     s.patch = PATCH.n;
   }                       // (caltrops were removed from the game)
   openShop(keeper) { this.state = 'shop'; this.shop = new ShopScreen(this, keeper); A.sfx('select'); }
+  // the effects need an audio context, and they and the loader otherwise wait for a touch, a click or a key - none of which a controller ever sends
+  wakeSound() { A.unlock(); loaderBegin(); }
   pause() { this.state = 'pause'; this.pauseMenu = new PauseMenu(this); A.sfx('select'); }
   resume() { if (this.state === 'pause' || this.state === 'map') { this.state = 'play'; A.sfx('back'); } }
   openMap(o = {}) { this.state = 'map'; this.mapScreen = new MapScreen(this, o); A.sfx('select'); }
@@ -887,7 +891,7 @@ export class Game {
 
   // -------------------------------------------------------------------------------- logic step
   step() {
-    this.frame++; Input.poll(); Touch.sync(this); A.update(1);
+    this.frame++; Input.poll(); if (Input.padPress) this.wakeSound(); Touch.sync(this); A.update(1);
     if (Input.pressed.mute) A.toggleMute();
     if (this.blackout) { const b = this.blackout; b.a += clamp(b.aT - b.a, -0.03, 0.03); b.r += clamp(b.rT - b.r, -2, 1.4); }
     for (let i = this.delayed.length - 1; i >= 0; i--) { const d = this.delayed[i]; if (--d.t <= 0) { this.delayed.splice(i, 1); d.fn(); } }

@@ -79,6 +79,8 @@ export const Input = {
       this.held[a] = now || this.pressed[a];      // a tap shorter than one poll still counts as held for a step
       this._padHeld[a] = padHeld;
     }
+    const padDown = !!pad && (pad.buttons.some(b => b && b.pressed) || Object.values(padNow).some(Boolean));
+    this.padPress = padDown && !this._padDown; this._padDown = padDown;          // (a controller sends the page no events: whoever must hear its first press reads this - see Game.update)
     this.anyKey = this._anyPend || Object.values(padNow).some(Boolean) && !this._padAny;
     this._padAny = Object.values(padNow).some(Boolean);
     this._anyPend = false; this.taps = this._taps; this._taps = []; this.clicks = this._clicks; this._clicks = []; this.hovered = this._hover; this._hover = null; this.wheel = this._wheel; this._wheel = 0;

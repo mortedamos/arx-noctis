@@ -108,8 +108,8 @@ export function focus(zone, near = []) {
   try { localStorage.setItem('shadowkeep.zone', String(zone)); } catch {}
   if (L.started) { trim(); run(); }
 }
-// the first touch or key press: begin at once
-function begin() {
+// the first touch, key press or controller button: begin at once
+export function begin() {
   if (L.started) return; L.started = true;
   if (L.focusZone === null) { try { const z = parseInt(localStorage.getItem('shadowkeep.zone'), 10); if (z) L.focusZone = z; } catch {} }          // (a game that continues deep in the castle loads that part first)
   run();
